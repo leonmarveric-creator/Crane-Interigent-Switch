@@ -9,10 +9,13 @@
 export const HOLO_PAGE = "/cabin/holo/index.html";
 /** public/cabin/holo/index.html が読み込む JS (中身を作り直したら v を合わせる) */
 export const HOLO_JS = "/cabin/holo/holo.js?v=674f4f0643";
-/** ホログラムの画質: std = 標準 (iPad) / lite = 軽量 / ul = 超軽量 (画質 0.6 倍・30 コマ・にじみ無し。スマホの最初の値) */
-export type HoloQ = "std" | "lite" | "ul";
+/** ホログラムの画質: std = 標準 (iPad) / lite = 軽量 / ul = 超軽量 (画質 0.6 倍・30 コマ・にじみ無し)
+ *   xs = 最軽量 (画質 0.8 倍・30 コマ・にじみ無し・演出の間は後ろの画面を止める。スマホの最初の値。演出はそのまま全部出す) / off = 演出なし (今は選べない。前に選んでいたら xs として扱う) */
+export type HoloQ = "std" | "lite" | "ul" | "xs" | "off";
 export const HOLO_Q_KEY = "drvHoloQ";
-export const isHoloQ = (v: unknown): v is HoloQ => v === "std" || v === "lite" || v === "ul";
+export const isHoloQ = (v: unknown): v is HoloQ => v === "std" || v === "lite" || v === "ul" || v === "xs" || v === "off";
+/** 演出のページに渡す画質 (ページは std/lite/ul しか知らないので、xs は ul + xs=1) */
+export const holoQs = (q: string | undefined): string => (!q ? "" : q === "xs" || q === "off" ? "q=ul&xs=1" : `q=${q}`);
 /** 建物の模型があるお部屋 (Crane Nest の 春・夏・秋・冬) */
 export const HOLO_ROOMS = ["haru", "natsu", "aki", "fuyu"] as const;
 export type HoloRoom = (typeof HOLO_ROOMS)[number];
