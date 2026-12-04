@@ -4,9 +4,20 @@
 (function(){var s=(window.__Q||location.search||"")+"",m=s.match(/[?&]q=(std|lite|ul)/),q=m?m[1]:(/[?&](lite|lt)=?1?/.test(s)?"lite":"std");window.__HQ=q;
  var X=/[?&]xs=1/.test(s);if(q!=="std"){var pr=X?0.8:q==="ul"?0.6:1;try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return pr},configurable:true})}catch(e){}
   var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t)){o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"})}return gc.call(this,t,o)}}
- if(q==="ul"){var raf=window.requestAnimationFrame.bind(window),P=1000/30;window.requestAnimationFrame=function(cb){return raf(function f(t){if(Math.floor(t/P)===Math.floor((t-1000/60)/P))return raf(f);cb(t)})}}
+ if(q==="ul"||X){var raf=window.requestAnimationFrame.bind(window),P=1000/30;window.requestAnimationFrame=function(cb){return raf(function f(t){if(Math.floor(t/P)===Math.floor((t-1000/60)/P))return raf(f);cb(t)})}}
  var n=0,t0=0;(function c(t){window.requestAnimationFrame(c);n++;if(t-t0>1000){window.__fps=n;n=0;t0=t}})(0)})();
-</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crane Nest Hologram</title>
+</script>
+<script>/* 落ちないための見張り: xs=1 は大きな画像を半分の大きさで読む / safe=1 (前に落ちた演出) はさらに軽く / 3D が止まったら親に知らせてすぐ閉じる */
+(function(){var s=(window.__Q||location.search||"")+"",X=/[?&]xs=1/.test(s),SF=/[?&]safe=1/.test(s);window.__XS=X;window.__SAFE=SF;
+ if(X||SF){var S="fbb4b1920f733fdb db54b3b1e7d2e359 f22b932799d2262a 8ba4ba4742e44fd1 26ffe35a16e72a8d e176ce2dc8fde243 94f63cb6be0bb4c4 9c440e2031376f96 9b4ac8d8c7a0aa80 654db7a98b0e82a3 ec9925878e81cc68 1cfb322df217a683",d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");
+  if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{get:d.get,set:function(u){u=String(u);var m=/\/cabin\/air\/a\/([0-9a-f]{16})\.jpg$/.exec(u);if(m&&S.indexOf(m[1])>=0)u=u.replace(/\.jpg$/,".s.jpg");d.set.call(this,u)},configurable:true})}
+ if(SF){window.__HQ="ul";try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return .65},configurable:true})}catch(e){}
+  var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t))o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"});return gc.call(this,t,o)}}
+ var tell=function(){try{parent.__cabAirLost&&parent.__cabAirLost()}catch(e){}try{parent.postMessage({holo:1,lost:1},location.origin)}catch(e){}};
+ addEventListener("webglcontextlost",function(){setTimeout(tell,200)},true);
+ window.__cabFree=function(){try{document.querySelectorAll("audio,video").forEach(function(a){try{a.pause();a.removeAttribute("src");a.load()}catch(e){}})}catch(e){}
+  try{document.querySelectorAll("canvas").forEach(function(c){try{var g=c.getContext("webgl2")||c.getContext("webgl");var x=g&&g.getExtension("WEBGL_lose_context");x&&x.loseContext();c.width=c.height=1}catch(e){}})}catch(e){}};
+})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crane Nest Hologram</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">

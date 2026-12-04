@@ -1,7 +1,7 @@
 /* 車内 iPad (/cabin): 声・効果音・部屋の写真・地図の部品を iPad に保存して、2 回目からは通信なし・待ち時間なしで出す。
  * 対象: /cabin/** の静的ファイル と Supabase に上げた部屋の写真 (driver-music/rooms/)。ページ本体や API は保存しない (いつも最新)。
  * 中身を差し替えたら VERSION を上げる。 */
-const VERSION = "cabin-static-v6"; // v6: ホログラムのページ (/cabin/holo・/cabin/air) と 3D の部品 (three.js) も保存 // v5: 声を元に戻す (聞き取りやすくはスマホでその場で)、BOOST の起動音を選べるように
+const VERSION = "cabin-static-v9"; // v9: 衛星リンクにセリフと暗号化の場面を追加 // v7: 演出のページから声・画像を外へ出した (/cabin/air/a/)。ページが軽くなり落ちにくい // v6: ホログラムのページ (/cabin/holo・/cabin/air) と 3D の部品 (three.js) も保存 // v5: 声を元に戻す (聞き取りやすくはスマホでその場で)、BOOST の起動音を選べるように
 // v3: 入り方ガイドの声 (外から・スマホの電池切れのとき)
 
 self.addEventListener("install", () => { self.skipWaiting(); });
@@ -18,7 +18,7 @@ const THREE_CDN = (u) => /^https:\/\/(cdnjs\.cloudflare\.com\/ajax\/libs\/three\
 const keyOf = (u) => isPage(u) ? u.origin + u.pathname : u.origin + u.pathname + u.search;
 const isStatic = (u) =>
   isPage(u) || THREE_CDN(u) ||
-  (u.origin === self.location.origin && /^\/cabin\/.+\.(mp3|webp|jpg|png|js|css|json)$/.test(u.pathname)) || // ホログラムの JS (/cabin/holo/holo.js?v=…) もここ
+  (u.origin === self.location.origin && /^\/cabin\/.+\.(mp3|webp|jpg|png|js|css|json|bin)$/.test(u.pathname)) || // ホログラムの JS (/cabin/holo/holo.js?v=…) もここ
   /\/storage\/v1\/object\/public\/driver-music\/rooms\//.test(u.pathname);
 
 /* 「この iPad に保存」ボタン: 渡された URL を全部保存 */
