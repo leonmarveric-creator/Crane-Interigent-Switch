@@ -7,6 +7,7 @@
 import QRCode from "qrcode";
 import type { GLang } from "@/lib/cabinGeo";
 import { holoQs } from "@/lib/cabinHolo";
+import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
 
 const GUIDE_L: Record<GLang, string> = { zh: "zh-hans", ja: "ja", en: "en", ko: "ko" };
 
@@ -22,7 +23,8 @@ export interface AirportCtx {
 
 export function createAirport(c: AirportCtx) {
   let imgs: string[] = [];
-  let el: HTMLElement | null = null, fr: HTMLIFrameElement | null = null, duckT = 0, closeT = 0, maxT = 0;
+  let el: HTMLElement | null = null, fr: HTMLIFrameElement | null = null, duckT = 0, closeT = 0, maxT = 0, dogT = 0, cur: string | null = null;
+  fxSafeInit();
   /** 衛星リンクの演出: new (最新・既定) / v1 / old */
   const satMode = (): "new" | "v1" | "old" => { try { const v = localStorage.getItem("cabSat"); return v === "old" || v === "v1" ? v : "new"; } catch { return "new"; } };
   const satNew = () => satMode() !== "old";
@@ -30,30 +32,50 @@ export function createAirport(c: AirportCtx) {
   function mount() {
     if (el) return;
     el = document.createElement("div"); el.className = "airov";
-    el.innerHTML = `<iframe title="airport" allow="autoplay"></iframe><button class="airx" aria-label="close">✕</button>`;
-    el.classList.add("fix"); document.body.appendChild(el); fr = el.querySelector("iframe"); // 画面全体 (iPad / iPhone の縦・横に合わせる) (el.querySelector(".airx") as HTMLElement).onclick = () => close();
+    el.innerHTML = `<button class="airx" aria-label="close">✕</button>`;
+    el.classList.add("fix"); document.body.appendChild(el); // 画面全体 (iPad / iPhone の縦・横に合わせる)
+    (el.querySelector(".airx") as HTMLElement).onclick = () => close();
   }
+  /** 演出ごとに新しい iframe (前の演出のメモリを持ち越さない) */
+  function frame() {
+    mount(); if (!el) return null;
+    if (!fr) { fr = document.createElement("iframe"); fr.title = "airport"; fr.allow = "autoplay"; el.insertBefore(fr, el.firstChild); }
+    return fr;
+  }
+  /** 見張り: 落ちた印・3D が止まったら閉じる・固まったら閉じる。k = どの演出か (安全モードの印に使う) */
+  function guard(k: string) {
+    cur = k; fxRun(k);
+    const w = window as any; w.__cabAirLost = () => { if (cur) fxMark(cur); close(); };
+    clearInterval(dogT); let low = 0; const t0 = Date.now();
+    dogT = window.setInterval(() => {
+      if (document.hidden || Date.now() - t0 < 8000) { low = 0; return; }
+      let f = 99; try { f = (fr?.contentWindow as any)?.__fps ?? 99; } catch { /* */ }
+      low = f < 4 ? low + 1 : 0;
+      if (low >= 6) { if (cur) fxMark(cur); close(); } // 6 秒ほぼ止まったまま → 無理せず閉じて次へ (次からこの演出は安全モード)
+    }, 1000);
+  }
+  const sq = (k: string) => (fxSafe(k) ? "&safe=1" : "");
   /** スマホ: 演出が出ている間は、うしろの車内画面 (地図・HUD) を描かない (重さを半分に)。終わったら戻す */
   const fx = (on: boolean) => { const w = window as any; if (!w.__CAB_LITE) return; w.__CAB_FX = on; w.__CAB_BG = on ? true : !!w.__CAB_BGP; document.documentElement.classList.toggle("fxon", on); try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } };
   /** スマホで「演出なし」: 3D は出さずに、終わったことにして次 (QR など) へ */
   const off = () => (window as any).__CAB_HQ === "off";
   function skip() { mount(); if (!el) return; el.classList.add("on"); setTimeout(close, 60); }
   function close() {
-    if (!el) return; fx(false);
-    clearInterval(duckT); clearTimeout(closeT); clearTimeout(maxT); duckT = closeT = maxT = 0;
-    el.classList.remove("on"); const f = fr; setTimeout(() => { if (f && !el?.classList.contains("on")) f.src = "about:blank"; }, 500);
+    if (!el) return; fx(false); fxRun(null); cur = null;
+    clearInterval(duckT); clearTimeout(closeT); clearTimeout(maxT); clearInterval(dogT); duckT = closeT = maxT = dogT = 0;
+    el.classList.remove("on"); const f = fr; setTimeout(() => { if (f && f === fr && !el?.classList.contains("on")) { fr = null; freeFrame(f); } }, 500); // 3D と音を捨てて iframe ごと消す
     c.duck(1); // すぐ音楽を戻す (1 秒後)
     try { c.onClose?.(); } catch { /* */ }
   }
   function open(cmd: string) {
-    mount(); if (!el || !fr) return; fx(true);
+    const fr = frame(); if (!el || !fr) return; fx(true); guard("cmp");
     const w = window as any; w.__cabAC = c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const l = c.lang(), gl = GUIDE_L[l] ?? "en";
     const guestUrl = `${location.origin}/airport/guide.html#${gl}`;
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 45000); }; // 比較が終わったら QR を 45 秒見せて閉じる
     let src: string;
     const hq = (window as any).__CAB_HQ as string | undefined, qq = hq ? `&${holoQs(hq)}${hq !== "std" ? "&lt=1" : ""}` : "";
-    if (cmd === "airport_how") src = `/cabin/air/${lite() ? "arrive" : "arrive-full"}.html?s=cmp&l=${l}${qq}`; // 新しい比較 (ルート A: 車 → 乗り換え → 電車)
+    if (cmd === "airport_how") src = `/cabin/air/${lite() ? "arrive" : "arrive-full"}.html?s=cmp&l=${l}${qq}${sq("cmp")}`; // 新しい比較 (ルート A: 車 → 乗り換え → 電車)
     else {
       const d = cmd.slice(8); // r1 r2 t1 t2
       src = d === "r1" || d === "r2" ? `/airport/guide.html#cab&l=${gl}&m=train&d=t1&r=${d === "r2" ? 2 : 1}&s=2` : `/airport/guide.html#cab&l=${gl}&m=car&d=${d}&r=1&s=3`;
@@ -69,10 +91,10 @@ export function createAirport(c: AirportCtx) {
   /** 到着のホログラム演出 (お見送り: 着いたとき自動 / お迎え: 迎え先に近づいたとき)。最後に「詳しいナビ」ボタンと QR、お見送りはアストレアの最後のひとこと */
   function arrive(o: { s: "t1" | "t2" | "r1" | "r2" | "hin" | "pick" | "pick2" | "pickh" | "pickr1" | "pickr2" | "dep_t1" | "dep_t2" | "dep_r" | "dep_h"; name?: string | null; flight?: string | null; room?: string | null; pax?: number | null; lang?: GLang; /** 終わってから閉じるまで (ms)。出発の演出はすぐ閉じて地図へ */ closeMs?: number }) {
     if (off()) { skip(); return; }
-    mount(); if (!el || !fr) return; fx(true);
+    const fr = frame(); if (!el || !fr) return; fx(true); const gk = "arr_" + o.s; guard(gk);
     const w = window as any; w.__cabAC = c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const l = o.lang ?? c.lang(), gl = GUIDE_L[l] ?? "en";
-    const q = new URLSearchParams({ s: o.s, l }); const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "lite" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); if (hq !== "std") q.set("lt", "1"); } if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax));
+    const q = new URLSearchParams({ s: o.s, l }); const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "lite" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); if (hq !== "std") q.set("lt", "1"); } if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax)); if (fxSafe(gk)) q.set("safe", "1");
     const guestUrl = /^(pick|dep_)/.test(o.s) || o.s === "hin" ? null : `${location.origin}/airport/guide.html#${gl}`; // 日根野駅は詳しいナビがまだ無い (出発の演出は QR なし)
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, o.closeMs ?? 60000); };
     fr.onload = async () => {
@@ -91,22 +113,22 @@ export function createAirport(c: AirportCtx) {
    *     old        = starlink.html … 以前の演出 (約 45 秒) */
   function starlink() {
     if (off()) { skip(); return; }
-    mount(); if (!el || !fr) return; fx(true);
+    const fr = frame(); if (!el || !fr) return; fx(true); const gk = "sat_" + satMode(); guard(gk);
     const w = window as any; w.__cabAC = c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const hq = (window as any).__CAB_HQ as string | undefined;
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1200); };
     fr.onload = null;
-    fr.src = `/cabin/air/${({ new: "satlink", v1: "satlink1", old: "starlink" } as const)[satMode()]}.html?l=${c.lang()}${hq ? `&${holoQs(hq)}` : ""}`; el.classList.add("on");
+    fr.src = `/cabin/air/${({ new: "satlink", v1: "satlink1", old: "starlink" } as const)[satMode()]}.html?l=${c.lang()}${hq ? `&${holoQs(hq)}` : ""}${sq(gk)}`; el.classList.add("on");
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
   }
   /** 🌏 WELCOME, ○○ FAMILY (お迎え: 車の中でパスポート登録が済んだら)。public/cabin/air/welcome.html */
   function welcome(o: { name: string | null; cc: string | null; pax: number }) {
     if (off()) { skip(); return; }
-    mount(); if (!el || !fr) return; fx(true);
+    const fr = frame(); if (!el || !fr) return; fx(true); guard("welcome");
     const w = window as any; w.__cabAC = c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const hq = (window as any).__CAB_HQ as string | undefined;
-    const q = new URLSearchParams({ l: c.lang() }); if (o.name) q.set("nm", o.name); if (o.cc) q.set("cc", o.cc); if (o.pax) q.set("np", String(o.pax)); if (hq) { q.set("q", hq === "xs" || hq === "off" ? "lite" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); }
+    const q = new URLSearchParams({ l: c.lang() }); if (o.name) q.set("nm", o.name); if (o.cc) q.set("cc", o.cc); if (o.pax) q.set("np", String(o.pax)); if (hq) { q.set("q", hq === "xs" || hq === "off" ? "lite" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); } if (fxSafe("welcome")) q.set("safe", "1");
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1200); };
     fr.onload = null;
     fr.src = `/cabin/air/welcome.html?${q}`; el.classList.add("on");

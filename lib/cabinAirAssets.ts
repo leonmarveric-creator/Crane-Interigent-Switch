@@ -4,6 +4,8 @@
  *   作り直したら public/cabin/air/a/ と合わせてこの一覧も作り直す
  */
 export const AIR_ASSETS: string[] = [
+  "/cabin/air/a/771530bedd06d019.mp3", "/cabin/air/a/3f4f4fd392a3e38b.mp3", "/cabin/air/a/be133f39ffc122aa.mp3", "/cabin/air/a/92f0b3c6cb1c972a.mp3",
+  "/cabin/air/a/1cfb322df217a683.s.jpg", "/cabin/air/a/26ffe35a16e72a8d.s.jpg", "/cabin/air/a/654db7a98b0e82a3.s.jpg", "/cabin/air/a/8ba4ba4742e44fd1.s.jpg", "/cabin/air/a/94f63cb6be0bb4c4.s.jpg", "/cabin/air/a/9b4ac8d8c7a0aa80.s.jpg", "/cabin/air/a/9c440e2031376f96.s.jpg", "/cabin/air/a/db54b3b1e7d2e359.s.jpg", "/cabin/air/a/e176ce2dc8fde243.s.jpg", "/cabin/air/a/ec9925878e81cc68.s.jpg", "/cabin/air/a/f22b932799d2262a.s.jpg", "/cabin/air/a/fbb4b1920f733fdb.s.jpg",
 "/cabin/air/a/010334b438aa5c1d.mp3",
 "/cabin/air/a/033e7d0d4c9c5638.mp3",
 "/cabin/air/a/03504d7d6987614a.mp3",

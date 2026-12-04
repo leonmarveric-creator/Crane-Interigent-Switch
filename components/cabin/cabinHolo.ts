@@ -3,6 +3,7 @@
  *   ページ (public/cabin/holo/index.html) は音を鳴らさず「この声 / この効果音」と知らせてくるので、
  *   送迎画面の say / sfx (= お父さんの iPhone から。来ていなければ iPad から) で流す。
  */
+import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
 import { HOLO_PAGE, HOLO_LEN_MS, isHoloSfx, isHoloVoice, holoQs, type HoloRoom } from "@/lib/cabinHolo";
 
 export interface Holo { on(): boolean; start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }): boolean; stop(): void; eta(min: number): void }
@@ -16,6 +17,7 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     if (m.ready && opts) { send({ start: 1, ...opts }); fr.classList.add("on"); }
     else if (isHoloVoice(m.say)) c.say(m.say);
     else if (isHoloSfx(m.sfx)) c.sfx(m.sfx);
+    else if (m.lost) { fxMark("holo"); stop(); } // 3D が止まった → 閉じる (次から安全モード)
     else if (m.end) stop();
   }
   /** スマホ (軽量): ホログラムの間は、うしろの地図を描かない */
@@ -23,14 +25,14 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
   function stop() {
     timers.forEach(clearTimeout); timers = []; window.removeEventListener("message", onMsg);
     const f = fr; fr = null; opts = null; if (!f) return;
-    f.classList.remove("on"); setTimeout(() => f.remove(), 700); // ゆっくり消して、地図に戻る
+    f.classList.remove("on"); fxRun(null); setTimeout(() => freeFrame(f), 700); // ゆっくり消して、地図に戻る
     lite(false);
     c.onEnd?.();
   }
   function start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }) {
     const host = c.host(); if (!host || fr) return false;
-    opts = o; window.addEventListener("message", onMsg);
-    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ) : ""); fr.title = "Crane Nest hologram";
+    fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo");
+    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ) + (fxSafe("holo") ? "&safe=1" : "") : (fxSafe("holo") ? "?safe=1" : "")); fr.title = "Crane Nest hologram";
     fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
     host.appendChild(fr); lite(true);
     timers.push(setTimeout(() => { if (fr && !fr.classList.contains("on")) stop(); }, 9000)); // 読み込めない (電波が無い) → やめる

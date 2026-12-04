@@ -704,7 +704,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function flushPoi() { if (!arrived) poiLater.splice(0).forEach((k, i) => setTimeout(() => { if (trip && !arrived && !holo.on() && !air.on()) { chime(); cap(k); void say(`en-${k}`); } }, 800 + i * 400)); else poiLater.length = 0; }
   /* ---------- 🛰 Starlink の衛星リンク (お迎え: 部屋紹介が終わったあと → コンシェルジュ / Wi-Fi の QR)。1 回の送迎で 1 回。
      着くまでに終わらないとき・BOOST (橋) が近いときは出さずに、すぐ QR */
-  const slLen = () => ({ new: 28, v1: 24, old: 48 } as const)[air.satMode()]; // 演出の長さ + 読み込み (秒)
+  const slLen = () => ({ new: 34, v1: 24, old: 48 } as const)[air.satMode()]; // 演出の長さ + 読み込み (秒)
   let slDone = false, slPending = false, slNext: (() => void) | null = null;
   /* ---------- 🌏 WELCOME, ○○ FAMILY (パスポート登録が済んだら)。ほかの声・演出・BOOST が無いときに出す。1 回の送迎で 1 回 ---------- */
   let lastWc: { name: string | null; cc: string | null; pax: number } | null = null;
@@ -890,6 +890,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     for (let i = 0; i < 40 && (voiceN > 0 || ai.busy()); i++) await new Promise((r) => setTimeout(r, 250));
     await new Promise((r) => setTimeout(r, 700));
     if (trip?.id !== id || arrived || air.on() || airEarly) return;
+    holo.stop(); // 3D の演出は 1 つずつ (重ねない = 落ちない)
     air.arrive({ s, name: gInfo?.name, pax: gInfo?.pax, room: room ? `${room.kanji} ${room.en}`.trim() : null, closeMs: 2500 });
   }
   /* ---------- 送迎の開始・終了 ---------- */
@@ -1025,7 +1026,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (k === "ck") { showCheckin(); return !!checkinUrl; }
     if (k === "wifi") { showWifi(); return true; }
     /* 🛰 衛星リンクの演出を試しに流す (メニューで選んでいる版) */
-    if (k === "sat") { air.starlink(); return true; }
+    if (k === "sat") { holo.stop(); air.starlink(); return true; }
     /* エントランスの鍵 (スマートキー) の QR: ゲストが自分のスマホで読んで開ける。到着画面と同じもの */
     if (k === "keyqr") { if (!qrLinks().key) return false; void showKeyQr(); return true; }
     /* コンシェルジュ (鍵・お部屋・地図の入口) の QR */
@@ -1065,6 +1066,6 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     setArriveImgs: (u) => { air.setImgs(u); },
     airOn: () => air.on(),
     welcome: (g) => { if (!trip || trip.dir !== "in" || arrived || wcDone) return; wcWant = g; },
-    pickArrive: (g) => { if (!arriveNew()) return; airTrip = g.tripId ?? null; air.arrive({ s: g.place === "rinku" ? "pickr1" : g.place === "r833" ? "pickr2" : g.hineno ? "pickh" : g.t2 ? "pick2" : "pick", name: g.name, flight: g.flight, room: g.room, lang: "ja" }); },
+    pickArrive: (g) => { if (!arriveNew()) return; holo.stop(); airTrip = g.tripId ?? null; air.arrive({ s: g.place === "rinku" ? "pickr1" : g.place === "r833" ? "pickr2" : g.hineno ? "pickh" : g.t2 ? "pick2" : "pick", name: g.name, flight: g.flight, room: g.room, lang: "ja" }); },
     setCheckin: (u) => { ckSet = u; checkinUrl = u || ckDefault; const b = root.querySelector<HTMLElement>('#aq [data-q="ck"]'); if (b) b.style.display = checkinUrl ? "" : "none"; } };
 }
