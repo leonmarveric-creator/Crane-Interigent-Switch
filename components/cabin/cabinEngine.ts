@@ -82,7 +82,7 @@ export interface Engine {
   /** お父さんから ASTRAEA への指示 */
   aiCommand(cmd: { c: string; n: number; auto?: boolean } | null): void;
   /** 待機中に ⚙ から手動でガイドを流す (トイレの前・ドアの前で)。送迎中は false */
-  manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "stop", room: CabinRoom | null, lang: GLang): boolean;
+  manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "stop", room: CabinRoom | null, lang: GLang): boolean;
   /** このお部屋で「お部屋の開け方」が使えるか */
   hasRoomGuide(room: CabinRoom | null): boolean;
   /** チェックイン QR の画像 (全員共通) */
@@ -310,11 +310,13 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let anim = 0;
   function moveCar(to: LL) {
     const from = carLL ?? to; carLL = to; const t0 = performance.now(); const id = ++anim;
+    const W = window as any;
+    if (W.__CAB_BG) return; // 演出中・裏にいる間は地図を動かさない (次の位置で追いつく)
     const f = (n: number) => {
       if (id !== anim || !car) return; const u = Math.min(1, (n - t0) / 900);
       car.setLatLng([from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u]); if (u < 1) requestAnimationFrame(f);
     };
-    requestAnimationFrame(f);
+    if (W.__CAB_LITE) car?.setLatLng(to); else requestAnimationFrame(f); // スマホ: 毎コマの動きは省く (地図ごと滑らかに動く)
     if (dist(from, to) > 2) {
       const y = Math.sin(((to[1] - from[1]) * Math.PI) / 180) * Math.cos((to[0] * Math.PI) / 180);
       const x = Math.cos((from[0] * Math.PI) / 180) * Math.sin((to[0] * Math.PI) / 180) - Math.sin((from[0] * Math.PI) / 180) * Math.cos((to[0] * Math.PI) / 180) * Math.cos(((to[1] - from[1]) * Math.PI) / 180);
@@ -702,7 +704,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function flushPoi() { if (!arrived) poiLater.splice(0).forEach((k, i) => setTimeout(() => { if (trip && !arrived && !holo.on() && !air.on()) { chime(); cap(k); void say(`en-${k}`); } }, 800 + i * 400)); else poiLater.length = 0; }
   /* ---------- 🛰 Starlink の衛星リンク (お迎え: 部屋紹介が終わったあと → コンシェルジュ / Wi-Fi の QR)。1 回の送迎で 1 回。
      着くまでに終わらないとき・BOOST (橋) が近いときは出さずに、すぐ QR */
-  const SL_LEN_S = 48;
+  const slLen = () => ({ new: 28, v1: 24, old: 48 } as const)[air.satMode()]; // 演出の長さ + 読み込み (秒)
   let slDone = false, slPending = false, slNext: (() => void) | null = null;
   /* ---------- 🌏 WELCOME, ○○ FAMILY (パスポート登録が済んだら)。ほかの声・演出・BOOST が無いときに出す。1 回の送迎で 1 回 ---------- */
   let lastWc: { name: string | null; cc: string | null; pax: number } | null = null;
@@ -717,8 +719,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
   function slOk() {
     if (!trip || trip.dir !== "in" || arrived || slDone || air.on() || holo.on() || bs.phase === "on" || warpOn || prepSt > 0) return false;
-    if (holoRemainS(Math.max(0, remNow - 200), vAvg) < SL_LEN_S * 0.6) return false; // もう着く (着いたら最後まで見せてから到着の画面)
-    return bridgeClear(SL_LEN_S + 20);
+    if (holoRemainS(Math.max(0, remNow - 200), vAvg) < slLen() * 0.6) return false; // もう着く (着いたら最後まで見せてから到着の画面)
+    return bridgeClear(slLen() + 20);
   }
   /** 橋 (BOOST の準備の場所) に着くまでに、sec 秒の演出が終わるか。橋を渡り終えたあと・橋の無い道は true */
   function bridgeClear(sec: number) {
@@ -1014,7 +1016,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
 
   /* ---------- 待機中の手動ガイド (⚙ から。お部屋と言語を選んで押したときだけ流れる) ---------- */
-  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "stop", r: CabinRoom | null, l: GLang): boolean {
+  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "stop", r: CabinRoom | null, l: GLang): boolean {
     if (trip) return false;
     qrHide(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin();
     if (k === "stop") return true;
@@ -1022,6 +1024,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     unlock();
     if (k === "ck") { showCheckin(); return !!checkinUrl; }
     if (k === "wifi") { showWifi(); return true; }
+    /* 🛰 衛星リンクの演出を試しに流す (メニューで選んでいる版) */
+    if (k === "sat") { air.starlink(); return true; }
     /* エントランスの鍵 (スマートキー) の QR: ゲストが自分のスマホで読んで開ける。到着画面と同じもの */
     if (k === "keyqr") { if (!qrLinks().key) return false; void showKeyQr(); return true; }
     /* コンシェルジュ (鍵・お部屋・地図の入口) の QR */

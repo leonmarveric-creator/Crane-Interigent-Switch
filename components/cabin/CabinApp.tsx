@@ -48,8 +48,8 @@ const THREE_URLS = ["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.
 /* 確認用: /cabin?phone=1&test=kix-in でテスト走行。&lite=0 で iPad と同じ (軽量にしない) */
 const TEST = typeof window !== "undefined" ? (location.search.match(/[?&]test=(kix|kix2|rinku|r833|hineno)-(in|out)/) ?? null) : null;
 if (PHONE && !/[?&]lite=0/.test(location.search)) {
-  const W = window as any; W.__CAB_LITE = 1; { const m = location.search.match(/[?&]hq=(std|lite|ul)/); W.__CAB_HQ = m ? m[1] : "ul"; } document.documentElement.classList.add("lite");
-  window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BG = e.data.cabBg; document.documentElement.classList.toggle("bg", e.data.cabBg); } });
+  const W = window as any; W.__CAB_LITE = 1; { const m = location.search.match(/[?&]hq=(std|lite|ul|xs|off)/); W.__CAB_HQ = m ? m[1] : "xs"; } document.documentElement.classList.add("lite");
+  window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BGP = e.data.cabBg; W.__CAB_BG = e.data.cabBg || !!W.__CAB_FX; document.documentElement.classList.toggle("bg", e.data.cabBg); } });
 }
 const toParent = (m: Record<string, unknown>) => { try { if (window.parent !== window) window.parent.postMessage({ cab: 1, ...m }, location.origin); } catch { /* ignore */ } };
 
@@ -60,6 +60,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const [arrMode, setArrMode] = useState<"new" | "old">("new");
   useEffect(() => { try { if (localStorage.getItem("cabArrive") === "old") setArrMode("old"); } catch { /* ignore */ } }, []);
   const setArr = (m: "new" | "old") => { setArrMode(m); try { localStorage.setItem("cabArrive", m); } catch { /* ignore */ } };
+  // 🛰 衛星リンク (Starlink) の演出: 新しい版 (ホログラムの地球 + 衛星群) / 以前の版
+  const [satMode, setSatMode] = useState<"new" | "v1" | "old">("new");
+  useEffect(() => { try { const v = localStorage.getItem("cabSat"); if (v === "old" || v === "v1") setSatMode(v); } catch { /* ignore */ } }, []);
+  const setSat = (m: "new" | "v1" | "old") => { setSatMode(m); try { localStorage.setItem("cabSat", m); } catch { /* ignore */ } };
   const dhRef = useRef<Deadhead | null>(null);
   const ckLink = useRef<{ link: string; img: string | null } | null>(null); // 予約つきチェックイン QR // 回送モード (ゲストなし: 迎えに行く途中・送ったあとの帰り道)
   const [dev, setDev] = useState<{ id: string; name: string } | null>(null);
@@ -345,7 +349,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       ...Object.keys(DH_LINES).map(dhAudio), "/cabin/audio/boost-sfx.mp3", e.boostSfxUrl(),
       "/cabin/leaflet/leaflet.js", "/cabin/leaflet/leaflet.css",
       // ホログラム (部屋紹介・到着・比較) のページと 3D の部品も保存 → 走行中は通信なしで出る
-      "/cabin/holo/index.html", "/cabin/air/arrive.html", "/cabin/air/starlink.html", "/cabin/air/welcome.html", ...welcomeAssets((((window as any).__CAB_HQ as WelcomeQ | undefined) ?? "std")).slice(1), ...THREE_URLS, "/cabin/routes.json", "/cabin/bay.webp", "/cabin/rooms/r1.webp", "/cabin/rooms/r2.webp", "/cabin/rooms/r3.webp", "/cabin/rooms/r4.webp",
+      "/cabin/holo/index.html", "/cabin/air/arrive.html", "/cabin/air/starlink.html", "/cabin/air/satlink.html", "/cabin/air/satlink1.html", "/cabin/air/welcome.html", ...welcomeAssets(((q: string) => (q === "xs" || q === "off" ? "ul" : q) as WelcomeQ)(((window as any).__CAB_HQ as string | undefined) ?? "std")).slice(1), ...THREE_URLS, "/cabin/routes.json", "/cabin/bay.webp", "/cabin/rooms/r1.webp", "/cabin/rooms/r2.webp", "/cabin/rooms/r3.webp", "/cabin/rooms/r4.webp",
       ...rooms.map((r) => r.photo).filter((x): x is string => !!x && x.startsWith("http"))].map((u) => new URL(u, location.href).href);
     setProg({ label: "声・効果音・写真", p: 0 });
     const reg = await navigator.serviceWorker?.ready.catch(() => null);
@@ -372,7 +376,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const [mMsg, setMMsg] = useState("");
   const wake = useWake(menu);
   const [wkOpen, setWkOpen] = useState(false);
-  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr") {
+  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat") {
     const e = eng.current; if (!e) return;
     if (inTrip) { setMMsg("送迎中は使えません（到着画面のボタンを使ってください）"); return; }
     const ok = e.manual(k, rooms.find((r) => r.id === mRoom) ?? null, mLang);
@@ -451,6 +455,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           <h4>到着の演出</h4>
           <div className="row gsel"><button className={arrMode === "new" ? "on" : ""} onClick={() => setArr("new")}>✨ 新しいホログラム</button><button className={arrMode === "old" ? "on" : ""} onClick={() => setArr("old")}>🗂 以前の到着画面</button></div>
           <small>お見送り（りんくう・関空）で着いたときと、お迎えで関空の手前に来たときの演出。「以前」にすると前の到着画面だけになります。</small>
+          <h4>衛星リンク（Starlink）の演出</h4>
+          <div className="row gsel"><button className={satMode === "new" ? "on" : ""} onClick={() => setSat("new")}>✨ 最新（レーザー網）</button><button className={satMode === "v1" ? "on" : ""} onClick={() => setSat("v1")}>🌐 ホログラムの地球</button><button className={satMode === "old" ? "on" : ""} onClick={() => setSat("old")}>🛰 以前の演出</button></div>
+          <div className="row"><button onClick={() => manual("sat")}>▶ 選んだ版を試しに流す</button></div>
+          <small>お迎えのとき、部屋紹介のあとに出る演出です。最新は約 22 秒、ホログラムの地球は約 18 秒、以前の演出は約 45 秒。この iPad ごとに覚えます。</small>
           <h4>設定</h4>
           <div className="row"><button onClick={() => void rename()}>✎ 名前を変える</button><button onClick={() => { setMenu(false); }}>閉じる</button></div>
           <small>GPS: {gpsState === "yes" ? "この iPad の GPS を使います" : gpsState === "no" ? "GPS が無いので、お父さんのスマホの位置を使います" : "確認中…"}</small>

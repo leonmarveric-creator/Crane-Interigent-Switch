@@ -67,12 +67,17 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
      この画面に戻ったときに出す。15 分たっても戻らなければ出さない (声と字幕でもう伝えてある)
      声と重ねない: 確認の声 (confirmSay) は演出が終わってから。車内画面の声が流れている間は、演出の効果音を鳴らさない */
   const fxQ = useRef<{ o: RoomHudFx2; at: number } | null>(null);
+  const cabFx = useRef(false); // スマホの車内画面で出発・到着などの演出中 (重ねると iPhone がカクつくので、終わってから出す)
   const fxTry = useCallback(() => {
     const q = fxQ.current; if (!q) return;
     if (Date.now() - q.at > 15 * 60e3) { fxQ.current = null; return; }
-    if (document.hidden) return;
+    if (document.hidden || cabFx.current) return;
     fxQ.current = null; return roomHudFx2({ ...q.o, sound: !cabVoiceOn });
   }, []);
+  useEffect(() => {
+    const f = (e: MessageEvent) => { if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || typeof e.data.fx !== "boolean") return; cabFx.current = e.data.fx; if (!e.data.fx) setTimeout(() => { void fxTry(); }, 1500); };
+    window.addEventListener("message", f); return () => window.removeEventListener("message", f);
+  }, [fxTry]);
   /** 演出を出す。終わったら (取っておいたときはすぐ) 解決する。最大 9 秒で先へ (声が遅れすぎないように) */
   const roomFx = useCallback((kind: "on" | "off", roomKey: string, name: string, parts: string[]): Promise<void> => {
     const holo = /^(haru|natsu|aki|fuyu)$/.test(roomKey) ? roomKey : "room";
@@ -907,15 +912,15 @@ function PhoneCabin({ hidden, cab, t }: { hidden: boolean; cab: Cabin; t: T }) {
 }
 
 /** スマホだけのときのホログラムの画質 (このスマホに保存。最初は超軽量) */
-function holoQ(): HoloQ { try { const v = localStorage.getItem(HOLO_Q_KEY); if (isHoloQ(v)) return v; } catch { /* ignore */ } return "ul"; }
+function holoQ(): HoloQ { try { const v = localStorage.getItem(HOLO_Q_KEY); if (isHoloQ(v)) return v === "off" ? "xs" : v; } catch { /* ignore */ } return "xs"; }
 export function HoloQPick({ t }: { t: T }) {
-  const [q, setQ] = useState<HoloQ>("ul");
+  const [q, setQ] = useState<HoloQ>("xs");
   useEffect(() => { setQ(holoQ()); }, []);
-  const L: [HoloQ, string][] = [["std", t("標準")], ["lite", t("軽量")], ["ul", t("超軽量")]];
+  const L: [HoloQ, string][] = [["std", t("標準")], ["lite", t("軽量")], ["ul", t("超軽量")], ["xs", t("最軽量")]];
   return (
     <div className="hqp"><span>{t("ホログラムの画質（スマホだけのとき）")}</span>
       <div>{L.map(([k, n]) => <button key={k} className={q === k ? "on" : ""} onClick={() => { sfx.tick(); setQ(k); try { localStorage.setItem(HOLO_Q_KEY, k); } catch { /* ignore */ } }}>{n}</button>)}</div>
-      <small>{t("超軽量 = 画質を下げて 1 秒 30 コマ（iPhone 12 など）。次の送迎から変わります")}</small></div>
+      <small>{t("最軽量 = 画質をうんと下げて、演出は全部そのまま滑らかに（iPhone 12 はこれ）。演出の間は、うしろの地図を止めて軽くします。次の送迎から変わります")}</small></div>
   );
 }
 

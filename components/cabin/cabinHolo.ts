@@ -3,7 +3,7 @@
  *   ページ (public/cabin/holo/index.html) は音を鳴らさず「この声 / この効果音」と知らせてくるので、
  *   送迎画面の say / sfx (= お父さんの iPhone から。来ていなければ iPad から) で流す。
  */
-import { HOLO_PAGE, HOLO_LEN_MS, isHoloSfx, isHoloVoice, type HoloRoom } from "@/lib/cabinHolo";
+import { HOLO_PAGE, HOLO_LEN_MS, isHoloSfx, isHoloVoice, holoQs, type HoloRoom } from "@/lib/cabinHolo";
 
 export interface Holo { on(): boolean; start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }): boolean; stop(): void; eta(min: number): void }
 
@@ -18,18 +18,21 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     else if (isHoloSfx(m.sfx)) c.sfx(m.sfx);
     else if (m.end) stop();
   }
+  /** スマホ (軽量): ホログラムの間は、うしろの地図を描かない */
+  function lite(on: boolean) { const w = window as any; if (!w.__CAB_LITE) return; try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } document.documentElement.classList.toggle("holoon", on); setTimeout(() => document.documentElement.classList.toggle("holoon", on && !!fr), on ? 800 : 0); }
   function stop() {
     timers.forEach(clearTimeout); timers = []; window.removeEventListener("message", onMsg);
     const f = fr; fr = null; opts = null; if (!f) return;
     f.classList.remove("on"); setTimeout(() => f.remove(), 700); // ゆっくり消して、地図に戻る
+    lite(false);
     c.onEnd?.();
   }
   function start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }) {
     const host = c.host(); if (!host || fr) return false;
     opts = o; window.addEventListener("message", onMsg);
-    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?q=" + (window as any).__CAB_HQ : ""); fr.title = "Crane Nest hologram";
+    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ) : ""); fr.title = "Crane Nest hologram";
     fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
-    host.appendChild(fr);
+    host.appendChild(fr); lite(true);
     timers.push(setTimeout(() => { if (fr && !fr.classList.contains("on")) stop(); }, 9000)); // 読み込めない (電波が無い) → やめる
     timers.push(setTimeout(stop, HOLO_LEN_MS + 9000)); // 念のため
     return true;
