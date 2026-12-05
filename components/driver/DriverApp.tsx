@@ -117,6 +117,19 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   const cabS = useCabinSheet();
   const [musicOpen, setMusicOpen] = useState(false);
   const full = useMusicFull(music);
+  // 音楽のプレイリストは「次の送迎」に合わせる (お迎え → お迎え用 / お見送り → お見送り用)。流していないときだけ切り替える
+  const autoP: "in" | "out" = (() => {
+    if (cab.trip) return cab.trip.dir === "out" ? "out" : "in";
+    const soon = (a: number[]) => a.filter((x) => Number.isFinite(x) && x > nowMs - 30 * 60e3).sort((x, y) => x - y)[0] ?? Infinity;
+    const ia = soon(board.arrivals.filter((r) => !r.pickupNone).map((r) => Date.parse(pickupBase(r))));
+    const oa = soon(board.departures.map((r) => (r.drop?.departAt ? Date.parse(`${jstDay(nowMs)}T${r.drop.departAt}:00+09:00`) : Date.parse(r.checkOut))));
+    return oa < ia ? "out" : "in";
+  })();
+  useEffect(() => { if (!music.playing && music.cur.p !== autoP) music.setPlaylist(autoP, autoLang[autoP], false); }, [autoP, music.playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** 車内 iPad をどれにつなぐか (送迎GO でも選べる。出発ボタンはこの iPad に出す) */
+  const [selDev, setSelDev] = useState<string | null>(null);
+  useEffect(() => { try { setSelDev(localStorage.getItem("drvCabDev")); } catch { /* */ } }, []);
+  const pickDev = (id: string) => { sfx.tick(); setSelDev(id); try { localStorage.setItem("drvCabDev", id); } catch { /* */ } };
   useEffect(() => { onVoiceChange((s) => music.duck(s)); });
 
   /* ---------------- 起動 ---------------- */
@@ -525,6 +538,15 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             <button className={cab.mode === "phone" ? "on" : ""} disabled={!!cab.trip} onClick={() => { sfx.tick(); cab.setMode("phone"); }}>📱 {t("スマホだけ")}</button></div>
           {cab.mode === "phone" && !cab.trip && <div className="sg-save"><PhoneSave t={t} toast={toast} mus={music} /><HoloQPick t={t} /></div>}
           {cab.mode === "ipad" && <div className={`sg-dev ${ipad ? "on" : ""}`}><i />{ipad ? t("車内iPad 接続中") : t("車内iPad が見つかりません（iPad の画面を開いてください）")}</div>}
+          {cab.mode === "ipad" && data.cabin.devices.length > 1 && (() => {
+            const cur = data.cabin.devices.some((d) => d.id === selDev) ? selDev : data.cabin.devices[0]?.id;
+            return (
+              <div className="sg-devs"><span>{t("つなぐ iPad")}</span>
+                {data.cabin.devices.map((d) => { const on = !!d.lastSeen && Date.now() - Date.parse(d.lastSeen) < 120000;
+                  return <button key={d.id} disabled={!!cab.trip} className={`${cur === d.id ? "on" : ""} ${on ? "live" : ""}`} onClick={() => pickDev(d.id)}><i />{d.name || d.id}</button>; })}
+              </div>
+            );
+          })()}
           {jobs.length ? jobs.map(({ r, dir, at }) => {
             const done = dir === "in" ? false : at < nowMs - 3 * 3600e3;
             return (

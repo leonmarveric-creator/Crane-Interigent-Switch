@@ -510,7 +510,7 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0 }: { tr: CabinTrip; dev: s
       {tr.phase !== "dead" && <button className={`airbtn ${air ? "on" : ""}`} onClick={() => { sfx.tick(); setAir((v) => !v); }}>✈<small>{t("空港")}</small></button>}
       {cab.phoneEng && <button className={`qbtn ${!cab.phoneHide ? "on" : ""}`} onClick={() => { sfx.tick(); cab.setPhoneHide(!cab.phoneHide); }}>📱<small>{cab.phoneHide ? t("画面") : t("小さく")}</small></button>}
       <button onClick={() => { if (confirm(t("送迎を終わりにしますか？（iPad は待機画面に戻ります）"))) void cab.end(); }}>■ {t("終了")}</button>
-      {air && <AirportCard tr={tr} t={t} toast={toastQ} onClose={() => setAir(false)} />}
+      {air && <AirportCard tr={tr} t={t} toast={toastQ} phone={!!cab.phoneEng} onClose={() => setAir(false)} />}
       {cab.phoneEng && <PhoneCabin hidden={cab.phoneHide} cab={cab} t={t} />}
       {cab.soundOff && <SoundBtn cab={cab} t={t} />}
       {PP_KEYS.includes(tr.placeKey) && <button className="qbtn" title={t("ここを到着地点にする")} onClick={() => void setHere(tr.placeKey)}>📍<small>{t("ここ")}</small></button>}
@@ -531,7 +531,7 @@ const DROPS: { k: Drop; icon: string; ja: string; zh: string }[] = [
   { k: "t2", icon: "✈", ja: "関空 第2", zh: "机场 T2" },
 ];
 const dropOf = (tr: CabinTrip): Drop => tr.placeKey === "r833" ? "r2" : tr.placeKey === "kix2" ? "t2" : tr.placeKey === "kix" ? "t1" : "r1";
-function AirportCard({ tr, t, toast, onClose }: { tr: CabinTrip; t: T; toast: (s: string) => void; onClose: () => void }) {
+function AirportCard({ tr, t, toast, phone, onClose }: { tr: CabinTrip; t: T; toast: (s: string) => void; phone: boolean; onClose: () => void }) {
   const out = tr.dir === "out";
   // お見送り: 降りる場所の道順 / お迎え: 「明日どうやって空港へ？」(2 つの行き方と料金 → 道順)
   const [d, setD] = useState<Drop>(dropOf(tr)), [st, setSt] = useState<"" | "busy" | "on">(""), [m, setM] = useState<"how" | "route">(out ? "route" : "how");
@@ -554,12 +554,12 @@ function AirportCard({ tr, t, toast, onClose }: { tr: CabinTrip; t: T; toast: (s
       )}
       {m === "route" && (
         <div className="airdrop">
-          {DROPS.map((x) => <button key={x.k} className={d === x.k ? "on" : ""} onClick={() => { sfx.tick(); setD(x.k); }}>{x.icon} {ui === "zh" ? x.zh : x.ja}</button>)}
+          {DROPS.map((x) => <button key={x.k} className={d === x.k ? "on" : ""} onClick={() => { setD(x.k); void go("airport_" + x.k); }}>{x.icon} {ui === "zh" ? x.zh : x.ja}<em>▶</em></button>)}
         </div>
       )}
       {m === "how" && <p className="airnote">{t("無料送迎＋電車（1人 ¥370）と、車で直接（1台 ¥1,500）を、人数に合わせて比べて見せます。最後に QR でゲストのスマホに保存できます")}</p>}
       <button className={`airgo ${st === "on" ? "on" : ""}`} onClick={() => void go(m === "how" ? "airport_how" : "airport_" + d)}>
-        <i>✈</i><span><b>{st === "on" ? t("iPad で案内中") : t("iPad で案内する")}</b><small>{t("ASTRAEA が iPad で話します")}</small></span><em>{st === "busy" ? "…" : st === "on" ? "📡" : "▶"}</em>
+        <i>✈</i><span><b>{st === "on" ? (phone ? t("iPhone で案内中") : t("iPad で案内中")) : phone ? t("iPhone で案内する") : t("iPad で案内する")}</b><small>{m === "route" ? t("場所を押すとすぐ流れます") : phone ? t("ASTRAEA が iPhone で話します") : t("ASTRAEA が iPad で話します")}</small></span><em>{st === "busy" ? "…" : st === "on" ? "📡" : "▶"}</em>
       </button>
     </div>
   );
@@ -920,7 +920,22 @@ export function HoloQPick({ t }: { t: T }) {
   return (
     <div className="hqp"><span>{t("ホログラムの画質（スマホだけのとき）")}</span>
       <div>{L.map(([k, n]) => <button key={k} className={q === k ? "on" : ""} onClick={() => { sfx.tick(); setQ(k); try { localStorage.setItem(HOLO_Q_KEY, k); } catch { /* ignore */ } }}>{n}</button>)}</div>
-      <small>{t("最軽量 = 画質をうんと下げて、演出は全部そのまま滑らかに（iPhone 12 はこれ）。演出の間は、うしろの地図を止めて軽くします。次の送迎から変わります")}</small></div>
+      <small>{t("最軽量 = 画質をうんと下げて、演出は全部そのまま滑らかに（iPhone 12 はこれ）。演出の間は、うしろの地図を止めて軽くします。次の送迎から変わります")}</small>
+      <FxCrashLog t={t} /></div>
+  );
+}
+
+/** 落ちた演出の記録 (lib/cabinSafe が残す)。落ちた演出は 7 日間、安全モード (少し軽い画質) で流れる */
+const FX_NAME: Record<string, string> = { dep_t1: "出発 → 関空T1", dep_t2: "出発 → 関空T2", dep_r: "出発 → りんくう", dep_h: "出発 → 日根野", t1: "到着 関空T1", t2: "到着 関空T2", r1: "到着 りんくう", r2: "到着 りんくう5番出口", hin: "到着 日根野", pick: "お迎え 関空T1", pick2: "お迎え 関空T2", pickh: "お迎え 日根野", pickr1: "お迎え りんくう", pickr2: "お迎え りんくう5番出口", sat_new: "衛星リンク（最新）", sat_v1: "衛星リンク（地球）", sat_old: "衛星リンク（以前）", welcome: "WELCOME", holo: "お部屋紹介", cmp: "空港への行き方" };
+function FxCrashLog({ t }: { t: T }) {
+  const [m, setM] = useState<Record<string, number>>({});
+  useEffect(() => { try { setM(JSON.parse(localStorage.getItem("cabSafe") || "{}") || {}); } catch { /* */ } }, []);
+  const ks = Object.entries(m).filter(([, v]) => Date.now() - v < 7 * 864e5).sort((a, b) => b[1] - a[1]);
+  if (!ks.length) return <small className="fxlog">{t("落ちた演出：なし")}</small>;
+  const fmt = (v: number) => { const d = new Date(v + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+  return (
+    <small className="fxlog">{t("落ちた演出（7日間は少し軽く流します）")}：{ks.map(([k, v]) => `${FX_NAME[k.replace(/^arr_/, "")] ?? k}（${fmt(v)}）`).join("、")}
+      {" "}<button onClick={() => { try { localStorage.removeItem("cabSafe"); } catch { /* */ } setM({}); }}>{t("消す")}</button></small>
   );
 }
 

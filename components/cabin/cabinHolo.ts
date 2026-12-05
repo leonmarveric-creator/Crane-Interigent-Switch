@@ -32,7 +32,7 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
   function start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }) {
     const host = c.host(); if (!host || fr) return false;
     fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo");
-    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ) + (fxSafe("holo") ? "&safe=1" : "") : (fxSafe("holo") ? "?safe=1" : "")); fr.title = "Crane Nest hologram";
+    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ).replace("q=lite&xs=1", "q=ul&xs=1") /* スマホ: 粒は少なめ (メモリを減らす)・画素 0.8 倍 */ + (fxSafe("holo") ? "&safe=1" : "") : (fxSafe("holo") ? "?safe=1" : "")); fr.title = "Crane Nest hologram";
     fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
     host.appendChild(fr); lite(true);
     timers.push(setTimeout(() => { if (fr && !fr.classList.contains("on")) stop(); }, 9000)); // 読み込めない (電波が無い) → やめる

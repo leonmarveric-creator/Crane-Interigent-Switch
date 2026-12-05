@@ -24,6 +24,7 @@ export function unlockRemoteVoice() {
   playbackSession();
   try {
     AC = AC || new ((window as any).AudioContext || (window as any).webkitAudioContext)();
+    (window as any).__topAC = AC; // 演出 (枠の中) の声・効果音もこの音で鳴らす (public/cabin/air の fxaudio)
     void AC!.resume(); const b = AC!.createBuffer(1, 1, 22050), s = AC!.createBufferSource(); s.buffer = b; s.connect(AC!.destination); s.start(0);
   } catch { /* 鳴らせない端末 */ }
 }
@@ -48,6 +49,7 @@ function load(u: string): Promise<AudioBuffer | null> {
       .then((a) => new Promise<AudioBuffer | null>((ok) => AC!.decodeAudioData(a, ok, () => ok(null))))
       .catch(() => null);
     cache.set(u, p);
+    while (cache.size > 16) cache.delete(cache.keys().next().value as string); // 古い声から捨てる (iPhone のメモリ)
     // 読み込めなかったものは覚えておかない (電波が戻ったらもう一度読む)
     void p.then((b) => { if (!b) cache.delete(u); });
   }

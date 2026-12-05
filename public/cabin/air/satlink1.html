@@ -13,8 +13,32 @@
   var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t))o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"});return gc.call(this,t,o)}}
  var tell=function(){try{parent.__cabAirLost&&parent.__cabAirLost()}catch(e){}try{parent.postMessage({holo:1,lost:1},location.origin)}catch(e){}};
  addEventListener("webglcontextlost",function(){setTimeout(tell,200)},true);
- window.__cabFree=function(){try{document.querySelectorAll("audio,video").forEach(function(a){try{a.pause();a.removeAttribute("src");a.load()}catch(e){}})}catch(e){}
+ window.__cabFree=function(){try{window.__cabFreeAudio&&window.__cabFreeAudio()}catch(e){}try{document.querySelectorAll("audio,video").forEach(function(a){try{a.pause();a.removeAttribute("src");a.load()}catch(e){}})}catch(e){}
   try{document.querySelectorAll("canvas").forEach(function(c){try{var g=c.getContext("webgl2")||c.getContext("webgl");var x=g&&g.getExtension("WEBGL_lose_context");x&&x.loseContext();c.width=c.height=1}catch(e){}})}catch(e){}};
+})();</script>
+<script>/* スマホだけのとき: 演出の声・効果音を、HIROSHI DRIVE の画面 (いちばん外) で出発のときに指で準備した音 (Web Audio) で鳴らす。
+   iPhone は枠の中 (iframe) の音を、指で押していないと鳴らさないため。消音スイッチでも鳴る。iPad では何もしない */
+(function(){var AC=null;try{var T=window.top;if(T&&T!==window&&T!==window.parent&&T.__topAC&&T.__topAC.state!=="closed")AC=T.__topAC}catch(e){}if(!AC)return;
+ window.__FXAC=AC;try{AC.resume()}catch(e){}
+ var C={};function ld(u){if(C[u])return C[u];var p=(u.indexOf("data:")===0?new Promise(function(r){var b=atob(u.slice(u.indexOf(",")+1)),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);r(a.buffer)}):fetch(u).then(function(r){return r.arrayBuffer()}))
+  .then(function(b){return new Promise(function(ok){try{var q=AC.decodeAudioData(b,ok,function(){ok(null)});if(q&&q.then)q.then(ok,function(){ok(null)})}catch(e){ok(null)}})}).catch(function(){return null});C[u]=p;p.then(function(b){if(!b)delete C[u]});return p}
+ function FA(src){this._v=1;this._loop=false;this.paused=true;this._ct=0;this.duration=NaN;this._l={};this._m=false;this.preload="auto";this.crossOrigin=null;if(src)this.src=src}
+ var P=FA.prototype;P._emit=function(t){var f=this["on"+t];try{f&&f.call(this,{type:t,target:this})}catch(e){}(this._l[t]||[]).slice().forEach(function(h){try{h.call(this,{type:t,target:this})}catch(e){}},this)};
+ P.addEventListener=function(t,h){(this._l[t]=this._l[t]||[]).push(h)};P.removeEventListener=function(t,h){var a=this._l[t];if(a){var i=a.indexOf(h);if(i>=0)a.splice(i,1)}};
+ Object.defineProperty(P,"src",{get:function(){return this._src||""},set:function(u){var s=this;s.pause();s._src=String(u||"");s._ct=0;s.duration=NaN;if(!s._src){s._p=null;return}var p=s._p=ld(s._src);p.then(function(b){if(s._p!==p)return;if(b){s.duration=b.duration;s._emit("loadedmetadata");s._emit("canplay");s._emit("canplaythrough")}else s._emit("error")})}});
+ Object.defineProperty(P,"volume",{get:function(){return this._v},set:function(v){this._v=Math.max(0,Math.min(1,+v||0));if(this._g)this._g.gain.value=this._m?0:this._v}});
+ Object.defineProperty(P,"muted",{get:function(){return this._m},set:function(v){this._m=!!v;if(this._g)this._g.gain.value=this._m?0:this._v}});
+ Object.defineProperty(P,"loop",{get:function(){return this._loop},set:function(v){this._loop=!!v;if(this._n)this._n.loop=this._loop}});
+ Object.defineProperty(P,"currentTime",{get:function(){return this._n?Math.max(0,AC.currentTime-this._t0):this._ct},set:function(v){var on=!!this._n;this.pause();this._ct=+v||0;if(on)this.play()}});
+ Object.defineProperty(P,"ended",{get:function(){return this.paused&&this._done}});
+ P.play=function(){var s=this;if(s._n)return Promise.resolve();s.paused=false;s._done=false;try{AC.resume()}catch(e){}var p=s._p;if(!p)return Promise.reject(new Error("no src"));
+  return p.then(function(b){if(!b)throw new Error("decode");if(s.paused||s._p!==p)return;var g=AC.createGain();g.gain.value=s._m?0:s._v;var n=AC.createBufferSource();n.buffer=b;n.loop=s._loop;n.connect(g);g.connect(AC.destination);var off=Math.min(s._ct||0,Math.max(0,b.duration-.02));n.start(0,off);s._n=n;s._g=g;s._t0=AC.currentTime-off;
+   n.onended=function(){if(s._n!==n)return;s._n=null;s._g=null;s.paused=true;s._ct=0;s._done=true;s._emit("ended")};s._emit("play");s._emit("playing")})};
+ P.pause=function(){if(this._n){var n=this._n;this._n=null;this._ct=Math.max(0,AC.currentTime-this._t0);try{n.onended=null;n.stop()}catch(e){}try{this._g.disconnect()}catch(e){}this._g=null;this._emit("pause")}this.paused=true};
+ P.load=function(){};P.canPlayType=function(){return"probably"};P.setAttribute=function(k,v){if(k==="src")this.src=v};P.removeAttribute=function(k){if(k==="src")this.src=""};
+ var all=[];window.__FA=function(src){var a=new FA(src);all.push(a);return a};window.Audio=window.__FA;
+ window.addEventListener("pagehide",function(){all.forEach(function(a){try{a.pause()}catch(e){}})});
+ var f0=window.__cabFree;window.__cabFreeAudio=function(){all.forEach(function(a){try{a.pause()}catch(e){}});all=[];C={}};
 })();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SATELLITE LINK (v1)</title>
 <style>html,body{margin:0;height:100%;background:#000308;overflow:hidden}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Rajdhani:wght@500;600&display=swap">

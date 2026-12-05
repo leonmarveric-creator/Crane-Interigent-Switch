@@ -804,3 +804,9 @@ body.pcab-on .drv{visibility:hidden}
 .sndOn{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);z-index:2147483001;display:flex;align-items:center;gap:12px;padding:14px 22px;border:0;border-radius:18px;background:linear-gradient(135deg,#ffcf6b,#ff8a3d);color:#1a0d00;font:800 18px/1.2 -apple-system,"Hiragino Sans",sans-serif;box-shadow:0 10px 40px rgba(255,140,60,.55),0 0 0 3px rgba(255,255,255,.25);animation:sndOn 1.6s ease-in-out infinite}
 .sndOn i{font-style:normal;font-size:28px}.sndOn span{display:flex;flex-direction:column;text-align:left}.sndOn small{font-weight:600;font-size:12px;opacity:.8;margin-top:3px}
 @keyframes sndOn{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.04)}}
+.drv .hqp small.fxlog{color:#ffcf8a}.drv .hqp small.fxlog button{flex:none;min-height:28px;padding:0 10px;font-size:12px;margin-left:4px}
+.drv .sg-devs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 2px;font-size:12.5px}.drv .sg-devs>span{opacity:.75;margin-right:2px}
+.drv .sg-devs button{display:flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid #2a3a58;background:#13223a;color:#cfe3ff;font-size:13.5px}
+.drv .sg-devs button i{width:8px;height:8px;border-radius:50%;background:#64748b}.drv .sg-devs button.live i{background:#46e08a;box-shadow:0 0 6px #46e08a}
+.drv .sg-devs button.on{background:#8fe6c8;color:#032;font-weight:700;border-color:#8fe6c8}
+.drv .cabbar .aircard .airdrop button em{font-style:normal;margin-left:6px;opacity:.85;font-size:.85em}

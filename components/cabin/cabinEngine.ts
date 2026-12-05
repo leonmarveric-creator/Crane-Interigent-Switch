@@ -778,6 +778,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const sec = holoRemainS(Math.max(0, remNow - 200), vAvg);
     if (sec < 30) { holoDone = true; holoHush = false; if (holoQr) { holoQr = false; cqShow(); } return; } // もう着く → 出さない (着いたあとは到着の画面)
     if (!bridgeClear(HOLO_LEN_MS / 1000 + 15)) { if (holoQr && since > HOLO_AFTER_S + 15) { holoQr = false; cqShow(); } return; } // 橋 (BOOST) の前に終わらない → BOOST のあとで。QR は先に出しておく
+    if (air.since() < 15000) return; // 前の 3D の演出を閉じてすぐは始めない (iPhone がメモリを片づける時間)
     if (bs.phase === "on" || warpOn || prepSt > 0 || voiceN > 0 || ai.busy() || ai.waiting() || air.on() || holoOverlay()) return; // 声や演出 (乗車時のお部屋の準備のひと言も) が終わるのを待つ
     holoStart(false);
   }
