@@ -6,6 +6,7 @@
  *   表示言語: 简体中文 (既定) / 日本語。
  *   ページ: ホーム / 送迎 (お迎え・お見送り) / 案内 (部屋を選んで QR と説明) / 設定。中央の START でお出迎え準備。
  */
+import { oneAcOn, setOneAc, directOn, setDirect } from "@/lib/sharedAc";
 import { syncVoiceCache } from "@/lib/driverVoiceCache";
 import { primeHudAudio } from "@/lib/roomHudFx2";
 import { boostSfxFile } from "@/lib/boostSfx";
@@ -387,6 +388,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   const [newPlace, setNewPlace] = useState("");
   const savePlaces = async (L: DriverPlace[]) => { setPlaces(L); const r = await driverSavePlaces(L.map((p) => ({ id: p.id.startsWith("new-") ? undefined : p.id, name: p.name }))); if (r.ok) void refresh(); };
   const saveSetting = async (v: Parameters<typeof driverSaveSettings>[0]) => { setData((d) => ({ ...d, settings: { ...d.settings, ...v } as any })); sfx.blip(); const r = await driverSaveSettings(v); if (!r.ok) toast(t("保存できませんでした")); };
+  const [oneAc, setOneAcS] = useState(true); const [dirOn, setDirS] = useState(true); useEffect(() => { setOneAcS(oneAcOn()); setDirS(directOn()); }, []);
   const setUiLang = (l: UiLang) => { setLang(l); try { localStorage.setItem("drvLang", l); } catch { /* ignore */ } sfx.blip(); };
 
   const go = (p: Page) => {
@@ -871,6 +873,10 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             <div className="card">
               <div className="auto"><button className={`sw ${voiceOn ? "on" : ""}`} onClick={() => { const v = !voiceOn; setVoiceOn(v); try { localStorage.setItem("drvVoice", v ? "1" : "0"); } catch { /* ignore */ } }} />{t("声で知らせる")}</div>
               <div className="auto"><button className={`sw ${sfxOn ? "on" : ""}`} onClick={() => { const v = !sfxOn; setSfxOn(v); try { localStorage.setItem("drvSfx", v ? "1" : "0"); } catch { /* ignore */ } }} />{t("効果音")}</div>
+              <div className="auto"><button className={`sw ${oneAc ? "on" : ""}`} onClick={() => { const v = !oneAc; setOneAcS(v); setOneAc(v); sfx.tick(); }} />{t("音をまとめる（スマホのみ）")}</div>
+              <div className="cnote">{t("スマホだけで送迎するとき、効果音を声と同じ仕組みで鳴らして軽くします。音がおかしいときは切ると元どおりになります。")}</div>
+              <div className="auto"><button className={`sw ${dirOn ? "on" : ""}`} onClick={() => { const v = !dirOn; setDirS(v); setDirect(v); sfx.tick(); }} />{t("スマホの中で直接つなぐ（スマホのみ）")}</div>
+              <div className="cnote">{t("位置と音楽の操作を、サーバーを通さずに車内画面へ直接渡します（GPS 1つ・通信を節約）。地図や操作がおかしいときは切ると元どおりになります。")}</div>
               <p className="note">{t("ホーム画面に追加すると、アプリのように開けて、画像や声もスマホに保存されます（Safari の共有ボタン →「ホーム画面に追加」）。")}</p>
             </div>
           </div>

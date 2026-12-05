@@ -59,13 +59,26 @@ export function createAirport(c: AirportCtx) {
   const topAC = (): AudioContext | null => { try { const t = window.top as any; return t && t !== window && t.__topAC && t.__topAC.state !== "closed" ? t.__topAC : null; } catch { return null; } };
   /** スマホ: 演出が出ている間は、うしろの車内画面 (地図・HUD) を描かない (重さを半分に)。終わったら戻す */
   const fx = (on: boolean) => { const w = window as any; if (!w.__CAB_LITE) return; w.__CAB_FX = on; w.__CAB_BG = on ? true : !!w.__CAB_BGP; document.documentElement.classList.toggle("fxon", on); try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } };
+  /** スマホ: 演出のあと地図に戻るまでの約 1.2 秒に出すつなぎ (文字と線だけ・CSS のアニメーションだけで軽い) */
+  function bridge() {
+    if (!(window as any).__CAB_LITE) return;
+    let b = document.getElementById("cabBridge");
+    if (!b) { b = document.createElement("div"); b.id = "cabBridge"; b.innerHTML = `<div><i></i><p>NAVIGATION RESUMING</p><s><b></b></s></div>`; document.body.appendChild(b); }
+    b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
+    setTimeout(() => b!.classList.remove("on"), 1450);
+  }
   /** スマホで「演出なし」: 3D は出さずに、終わったことにして次 (QR など) へ */
   const off = () => (window as any).__CAB_HQ === "off";
   function skip() { mount(); if (!el) return; el.classList.add("on"); setTimeout(close, 60); }
   function close() {
-    if (!el) return; fx(false); fxRun(null); cur = null; closedAt = Date.now();
+    if (!el) return; cur = null; closedAt = Date.now();
     clearInterval(duckT); clearTimeout(closeT); clearTimeout(maxT); clearInterval(dogT); duckT = closeT = maxT = dogT = 0;
-    el.classList.remove("on"); const f = fr; setTimeout(() => { if (f && f === fr && !el?.classList.contains("on")) { fr = null; freeFrame(f); } }, 500); // 3D と音を捨てて iframe ごと消す
+    el.classList.remove("on");
+    // 順番が大事 (iPhone で落ちないように): ① 3D と音をすぐ捨てる → ② 1.2 秒おいて (メモリが片づいてから) うしろの車内画面を描き直す
+    const f = fr; fr = null; if (f) freeFrame(f);
+    bridge();
+    setTimeout(() => { if (!el?.classList.contains("on")) fx(false); }, 1200);
+    setTimeout(() => { if (!cur) fxRun(null); }, 6000); // 描き直しの途中で落ちても「この演出で落ちた」とわかるように、印は少しあとで消す
     c.duck(1); // すぐ音楽を戻す (1 秒後)
     try { c.onClose?.(); } catch { /* */ }
   }

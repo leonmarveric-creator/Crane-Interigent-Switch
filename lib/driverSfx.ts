@@ -3,6 +3,7 @@
  *   声は 1 つの audio 要素を使い回す (iPhone で後から鳴らせるように)。複数のセリフは順番に流す。
  */
 import { playbackSession } from "@/lib/iosAudio";
+import { sharedAc } from "@/lib/sharedAc";
 let ctx: AudioContext | null = null;
 let muted = false, voiceOff = false;
 export function setDriverMute(sfx: boolean, voice: boolean) { muted = sfx; voiceOff = voice; }
@@ -10,6 +11,7 @@ export function setDriverMute(sfx: boolean, voice: boolean) { muted = sfx; voice
 function ac(): AudioContext | null {
   if (typeof window === "undefined") return null;
   try {
+    const sh = sharedAc(); if (sh) return sh; // スマホのみのとき: 声と同じ音の仕組みで
     if (!ctx) { const C = window.AudioContext || (window as any).webkitAudioContext; if (!C) return null; playbackSession(); ctx = new C(); } // 消音スイッチでも鳴らす
     if (ctx.state === "suspended") void ctx.resume();
     return ctx;

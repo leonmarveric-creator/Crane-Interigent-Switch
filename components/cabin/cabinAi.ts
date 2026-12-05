@@ -99,6 +99,7 @@ export function createAi(c: AiCtx): Ai {
       // スマホから流すときは iPad からは鳴らさない (波形の動きだけ使う)
       if (an && ctx) { try { an.disconnect(); } catch { /* */ } if (!rm) an.connect(ctx.destination); }
     } catch { /* 分析なしで鳴らす */ }
+    try { (el as any).muted = !!(rm && (window as any).__FA); } catch { /* */ } // スマホだけのとき: 声はスマホ側 (送迎画面) が鳴らすので、ここでは音を出さない (口の動きだけ)
     await new Promise<void>((ok) => {
       const end = () => { el.onended = el.onerror = null; ok(); };
       el.onended = end; el.onerror = end; el.muted = rm && !an; el.src = blobs[url] || url; playSafe(el, () => c.ac(), end); setTimeout(end, 20000);
@@ -334,6 +335,8 @@ export function createAi(c: AiCtx): Ai {
   const urls = () => (Object.keys(AI_LINES) as AiId[]).flatMap((id) => AI_LINES[id].v.map((_, i) => aiAudio(id, i))).concat(talkAudioUrls());
   /** 声を先に読み込む (保存済みなら iPad の中から) */
   function preload() {
+    // スマホだけのとき: 声はスマホ側 (HIROSHI DRIVE) が鳴らすので、ここで約 12MB を iPhone のメモリに抱えない (保存済みの声はそのまま URL で鳴る)
+    if ((window as any).__CAB_LITE) return;
     void (async () => { for (const u of urls()) { if (blobs[u]) continue; try { const r = await fetch(u); if (r.ok) blobs[u] = URL.createObjectURL(await r.blob()); } catch { /* 次へ */ } } })();
   }
   /** BOOST の準備のセリフ (必ず出す): 話している途中なら止めて、音楽はもう止まっているので待たずに話す。話し終わったら戻る */

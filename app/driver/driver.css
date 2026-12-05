@@ -810,3 +810,10 @@ body.pcab-on .drv{visibility:hidden}
 .drv .sg-devs button i{width:8px;height:8px;border-radius:50%;background:#64748b}.drv .sg-devs button.live i{background:#46e08a;box-shadow:0 0 6px #46e08a}
 .drv .sg-devs button.on{background:#8fe6c8;color:#032;font-weight:700;border-color:#8fe6c8}
 .drv .cabbar .aircard .airdrop button em{font-style:normal;margin-left:6px;opacity:.85;font-size:.85em}
+
+/* スマホだけの車内画面: 5 秒さわらないと、音楽ボタンを小さな🎵だけにして、車内画面の NOW PLAYING などに重ならない場所へ (押すと広がる) */
+.pcabF .pcm.dim{opacity:.6;padding:4px;gap:0}
+.pcabF .pcm.dim>button:not(.pct){display:none}
+.pcabF .pcm.dim .pct{min-width:42px;min-height:42px;padding:0;justify-content:center}
+.pcabF .pcm.dim .pct span{display:none}
+@media (orientation:landscape) and (max-height:500px){.pcabF .pcm.dim{left:calc(8px + env(safe-area-inset-left));right:auto;top:50%;bottom:auto;transform:translateY(-50%)}}

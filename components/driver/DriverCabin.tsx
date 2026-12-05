@@ -7,6 +7,7 @@
  *   ・スカイゲートブリッジでは、スマホの音楽を「⚡ BOOST 用」の曲に切り替え、渡り切ったら元の曲の続きへ
  *   ・設定: iPad の一覧 / 部屋の写真 (iPad 用) と エアコン・照明・Wi-Fi の位置
  */
+import { directOn, directAlive } from "@/lib/sharedAc";
 import { roomHudFx2, primeHudAudio, type RoomHudFx2 } from "@/lib/roomHudFx2";
 import { loadHoloGeo } from "@/lib/holoLite";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +27,7 @@ import { VOICE_MODES, isVoiceMode, voiceClear, type VoiceMode } from "@/lib/cabi
 import { onVoiceCache, syncVoiceCache, voiceCacheState, type VoiceCacheState } from "@/lib/driverVoiceCache";
 import { startRemoteVoice, unlockRemoteVoice } from "@/lib/remoteVoice";
 import { playbackSession } from "@/lib/iosAudio";
+import { keepAwake } from "@/lib/noSleep";
 import { rtJoin, rtJoinMsg, rtKick, rtSend, CABIN_CH } from "@/lib/rtKick";
 import type { Music } from "@/components/driver/DriverMusic";
 import { CAPTAIN, matchCaptain, type CaptainCmdId } from "@/lib/cabinAiTalk";
@@ -53,6 +55,19 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
   const [soundOff, setSoundOff] = useState<boolean>(!!initial);
   const [sending, setSending] = useState<"" | "ok" | "ng">("");
   const mRef = useRef(music); mRef.current = music;
+  /* スマホだけのとき: 車内画面 (枠の中) が「今流れている曲」をサーバーを通さずに直接読む (NOW PLAYING のずれをなくす) */
+  useEffect(() => {
+    const w = window as any;
+    w.__cabLocalNp = () => {
+      try {
+        const m = mRef.current; const np = m.nowPlaying(); if (!np) return { np: null, track: null };
+        const tr = (m.tracks as { id: string; title: string; artist: string | null; cover?: string | null; lrc?: string | null }[]).find((x) => x.id === np.id);
+        if (!tr) return null; // 一覧に無い曲 (加速の音など) はサーバー経由のいつもの表示で
+        return { np: { ...np, at: Date.now() }, track: tr ? { id: tr.id, title: tr.title, artist: tr.artist ?? null, cover: tr.cover ?? null, lrc: tr.lrc ?? null } : null };
+      } catch { return null; }
+    };
+    return () => { try { delete w.__cabLocalNp; } catch { /* ignore */ } };
+  }, []);
   /* ---------- ボタンひとつの送迎 (自動の部屋オフ・自動乗車・アストレアの確認) ---------- */
   const auto = useRef<AutoPlan | null>(null);
   const boardRef = useRef<(auto?: boolean) => Promise<void>>(async () => {});
@@ -75,7 +90,7 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     fxQ.current = null; return roomHudFx2({ ...q.o, sound: !cabVoiceOn });
   }, []);
   useEffect(() => {
-    const f = (e: MessageEvent) => { if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || typeof e.data.fx !== "boolean") return; cabFx.current = e.data.fx; if (!e.data.fx) setTimeout(() => { void fxTry(); }, 1500); };
+    const f = (e: MessageEvent) => { if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || typeof e.data.fx !== "boolean") return; cabFx.current = e.data.fx; if (!e.data.fx) setTimeout(() => { void fxTry(); }, 4000); }; // 演出のあと、スマホが落ち着いてから
     window.addEventListener("message", f); return () => window.removeEventListener("message", f);
   }, [fxTry]);
   /** 演出を出す。終わったら (取っておいたときはすぐ) 解決する。最大 9 秒で先へ (声が遅れすぎないように) */
@@ -113,13 +128,18 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     if (!trip) { setSending(""); return; }
     let live = true, posRt = 0, last: { ll: LL; kmh: number | null; t: number } | null = null, bs = { ...BOOST_INIT }, boosting = false, gT: ReturnType<typeof setTimeout> | undefined;
     const geo = navigator.geolocation;
+    /* スマホだけのとき: 車内画面 (枠の中) にこのスマホの位置を直接渡す (GPS は 1 つ・電波が悪くても地図が止まらない)。
+       車内画面の再生ボタン・声の前の「音楽を下げる」も直接受け取る (サーバーを待たない) */
+    const W = window as any;
+    W.__cabLocalPos = () => { W.__cabLocalSeen = Date.now(); return directOn() && last ? { t: trip.id, ll: last.ll, kmh: last.kmh, at: last.t } : null; };
+    W.__cabLocalCmd = (c: string, v: number | null) => { if (!directOn() || !live) return false; W.__cabLocalSeen = Date.now(); try { mRef.current.remote(c as any, v); return true; } catch { return false; } };
     const wid = geo?.watchPosition((p) => {
       const ll: LL = [p.coords.latitude, p.coords.longitude]; if (p.coords.accuracy > 80) return;
       let kmh = p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : null;
       if (kmh == null && last && Date.now() - last.t > 500) kmh = (dist(last.ll, ll) / ((Date.now() - last.t) / 1000)) * 3.6;
       last = { ll, kmh, t: Date.now() };
       // iPad へ直接 (1 秒に 1 回まで)。サーバーへは下の間隔で
-      if (Date.now() - posRt > 900) { posRt = Date.now(); rtSend(CABIN_CH, "pos", { t: trip.id, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], kmh: kmh == null ? null : Math.round(kmh * 10) / 10 }); }
+      if (Date.now() - posRt > 900 && !directAlive()) { posRt = Date.now(); rtSend(CABIN_CH, "pos", { t: trip.id, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], kmh: kmh == null ? null : Math.round(kmh * 10) / 10 }); }
       const r = boostStep(bs, ll, kmh); bs = r.s;
       // ボタンひとつ: お見送りは家から 200 m 離れたら部屋を全部オフ (チェックアウトの日だけ)。お迎えは迎え先を離れたら自動で乗車
       const a = auto.current, tr = tripRef2.current;
@@ -158,7 +178,7 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
       onBlocked: () => { setSoundOff(true); if (Date.now() - blockedAt > 30000) { blockedAt = Date.now(); toast(t("🔇 スマホの音が止まっています。画面をタップすると ASTRAEA の声が戻ります（今は iPad が話します）")); } } });
     let blockedAt = 0;
     // 画面のどこかに触れたら音を戻す (iPhone は指で触れたときしか音を再開できない)
-    const reUnlock = () => { unlockRemoteVoice(); try { mRef.current.prime(); } catch { /* */ } };
+    const reUnlock = () => { keepAwake(true); unlockRemoteVoice(); try { mRef.current.prime(); } catch { /* */ } };
     document.addEventListener("pointerdown", reUnlock, true);
     let lastCmd: number | null = null; // 最初の返事にある操作は前のもの (実行しない)
     let firstPoll = true;
@@ -175,7 +195,7 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
       // 曲・再生/停止が変わった、または早送りなどで位置が 3 秒以上ずれた
       const jump = !!np && !!npPos && np.on && Math.abs(np.pos - (npPos.pos + (Date.now() - npPos.t) / 1000)) > 3;
       const changed = nid !== npId || jump;
-      if (!force && !changed && Date.now() - sentAt < (rv.direct() ? 8800 : 2800)) return;
+      if (!force && !changed && Date.now() - sentAt < (directAlive() ? 15000 : rv.direct() ? 8800 : 2800)) return; // スマホだけで直接つながっている間は 15 秒ごと (記録用)
       force = false; npId = nid; npPos = np ? { pos: np.pos, t: Date.now() } : null; sentAt = Date.now(); busyPos = true; setTimeout(() => { busyPos = false; }, 8000);
       if (changed) setTimeout(() => rtKick(CABIN_CH), 600); // iPad に「曲が変わった」と知らせる (歌詞)
       const r = await cabinPos(trip.id, last?.ll[0] ?? null, last?.ll[1] ?? null, last?.kmh ?? null, np).catch(() => null);
@@ -197,11 +217,11 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     }, 1000);
     // 送迎中はスマホの画面を消さない (iPhone は画面が消えると位置を送れないため)
     let lock: any = null;
-    const wake = () => { if ("wakeLock" in navigator && document.visibilityState === "visible") (navigator as any).wakeLock.request("screen").then((l: any) => { lock = l; }).catch(() => {}); };
+    const wake = () => { if (document.visibilityState !== "visible") return; keepAwake(true); if ("wakeLock" in navigator) (navigator as any).wakeLock.request("screen").then((l: any) => { lock = l; }).catch(() => {}); };
     wake(); document.addEventListener("visibilitychange", wake);
     return () => {
-      live = false; clearTimeout(gT); rv.stop(); if (wid != null) geo?.clearWatch(wid); clearInterval(iv);
-      document.removeEventListener("visibilitychange", wake); lock?.release?.().catch?.(() => {});
+      live = false; clearTimeout(gT); rv.stop(); try { delete W.__cabLocalPos; delete W.__cabLocalCmd; } catch { /* ignore */ } if (wid != null) geo?.clearWatch(wid); clearInterval(iv);
+      document.removeEventListener("visibilitychange", wake); lock?.release?.().catch?.(() => {}); keepAwake(false);
       document.removeEventListener("pointerdown", reUnlock, true);
       if (mRef.current.inBoost()) mRef.current.boostOut(); else mRef.current.boostPrepCancel();
     };
@@ -259,8 +279,8 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     playbackSession(); unlockRemoteVoice(); primeHudAudio();
     const m = mRef.current; try { m.prime(); } catch { /* */ }
     const tr = tripRef2.current;
-    // 音楽が止まっていれば、その送迎の曲をもう一度 (曲の場所は最初から)
-    try { if (tr && !m.playing && !m.inBoost()) { const l = (["zh", "en", "ja", "ko"].includes(tr.lang) ? tr.lang : "en") as "zh" | "en" | "ja" | "ko"; m.startWith(tr.dir, l); } } catch { /* */ }
+    // 音楽が止まっていれば: 読み直す前に流れていた曲の続きから (覚えていなければ、その送迎の曲を最初から)
+    try { if (tr && !m.playing && !m.inBoost() && !m.resumeSaved()) { const l = (["zh", "en", "ja", "ko"].includes(tr.lang) ? tr.lang : "en") as "zh" | "en" | "ja" | "ko"; m.startWith(tr.dir, l); } } catch { /* */ }
     setSoundOff(false);
   }, []);
   return { trip, sending, start, end, duck, board, prep, stopPrep, closePrep: () => setPrep(null), ipadOn, phoneEng, phoneHide, setPhoneHide, mode, setMode, mus: () => mRef.current, soundOff: soundOff && !!trip, restoreSound };
@@ -505,9 +525,10 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0 }: { tr: CabinTrip; dev: s
       <span className="tx"><b>🚗 {dev}</b><small>{tr.phase === "dead" ? (tr.dir === "in" ? `${t("回送")} · ${t("お宿")} → ${pn}` : `${t("帰り道")} · ${pn} → ${t("お宿")}`) : tr.dir === "in" ? `${pn} → ${t("お宿")}` : `${t("お宿")} → ${pn}`} · {cab.sending === "ok" ? "📡 " + t("位置を送信中") : cab.sending === "ng" ? "⚠ " + t("位置を送れません") : "…"}</small></span>
       {tr.phase === "dead" && tr.dir === "in" && <button className="board" onClick={() => void cab.board()}>🧳<small>{t("ゲスト乗車")}</small></button>}
       <button className="abtn" onClick={() => { sfx.tick(); setTalk(true); }}>🎙<small>ASTRAEA</small></button>
+      {/* ✈ 空港への行き方: いつでも押せる (5 番出口などで着く前に「帰り道」に切り替わっても、着いてから流せるように) */}
+      <button className={`airbtn ${air ? "on" : ""}`} onClick={() => { sfx.tick(); setAir((v) => !v); }}>✈<small>{t("空港")}</small></button>
       <button className={`qbtn ${humor ? "on" : ""}`} title={t("ユーモアモード")} onClick={() => void toggleHumor()}>{humor ? "😂" : "🙂"}<small>{humor ? t("ユーモア") : t("ふつう")}</small></button>
       <button className={`qbtn ${quiet ? "on" : ""}`} title={t("静かモード")} onClick={() => void toggleQuiet()}>{quiet ? "🤫" : "✦"}<small>{quiet ? t("静か") : "AI"}</small></button>
-      {tr.phase !== "dead" && <button className={`airbtn ${air ? "on" : ""}`} onClick={() => { sfx.tick(); setAir((v) => !v); }}>✈<small>{t("空港")}</small></button>}
       {cab.phoneEng && <button className={`qbtn ${!cab.phoneHide ? "on" : ""}`} onClick={() => { sfx.tick(); cab.setPhoneHide(!cab.phoneHide); }}>📱<small>{cab.phoneHide ? t("画面") : t("小さく")}</small></button>}
       <button onClick={() => { if (confirm(t("送迎を終わりにしますか？（iPad は待機画面に戻ります）"))) void cab.end(); }}>■ {t("終了")}</button>
       {air && <AirportCard tr={tr} t={t} toast={toastQ} phone={!!cab.phoneEng} onClose={() => setAir(false)} />}
@@ -868,12 +889,12 @@ function SoundBtn({ cab, t }: { cab: Cabin; t: T }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHost(document.body); }, []);
   if (!host) return null;
-  return createPortal(<button className="sndOn" onClick={() => { sfx.tick(); cab.restoreSound(); }}><i>🔊</i><span>{t("タップで音を出す")}<small>{t("音楽・ASTRAEA の声が止まっています")}</small></span></button>, host);
+  return createPortal(<button className="sndOn" onClick={() => { sfx.tick(); cab.restoreSound(); }}><i>🔊</i><span>{t("タップで続きから再開")}<small>{t("音楽・ASTRAEA の声が止まっています。曲は止まったところから流れます")}</small></span></button>, host);
 }
 function PhoneCabin({ hidden, cab, t }: { hidden: boolean; cab: Cabin; t: T }) {
   // 画面いっぱい (iPhone の縦・横)。親の枠 (cabbar) の中だと小さくなるので、body の直下に出す
   const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => { setHost(document.body); }, []);
+  useEffect(() => { setHost(document.body); const w = window as any; w.__cabPhoneOnly = true; return () => { w.__cabPhoneOnly = false; }; }, []);
   const m = cab.mus();
   const [dim, setDim] = useState(false), [lst, setLst] = useState(false);
   const dT = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -894,7 +915,7 @@ function PhoneCabin({ hidden, cab, t }: { hidden: boolean; cab: Cabin; t: T }) {
       <iframe ref={frR} src={`/cabin?phone=1&hq=${holoQ()}`} title="cabin" allow="autoplay; geolocation; fullscreen" />
       <div className={`pcm ${dim ? "dim" : ""}`} onPointerDown={wake}>
         <button className="pcx" onClick={tap(() => cab.setPhoneHide(true))}>✕<small>{t("戻る")}</small></button>
-        <button className="pct" onClick={tap(() => setLst((v) => !v))}><i>🎵</i><span>{m.track ? m.track.title : t("曲がありません")}</span></button>
+        <button className="pct" onClick={tap(() => { if (!dim) setLst((v) => !v); })}><i>🎵</i><span>{m.track ? m.track.title : t("曲がありません")}</span></button>
         <button onClick={tap(() => m.prev())}>⏮</button>
         <button className="pp" onClick={tap(() => m.toggle())}>{m.playing ? "⏸" : "▶"}</button>
         <button onClick={tap(() => m.next())}>⏭</button>

@@ -105,6 +105,16 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
           const ctx: AudioContext = new C(); const gain = ctx.createGain();
           ctx.createMediaElementSource(main()).connect(gain); gain.connect(ctx.destination);
           graph.current = { ctx, gain }; gain.gain.value = level.current;
+          // ナビの音声案内・通知・Siri などで iPhone が Web Audio を一瞬止めたとき (interrupted): 曲は裏で進むのに音だけ消える。
+          // → すぐ普通の再生 (Web Audio を通さない) に切り替えて、同じ位置から鳴らし続ける。音量の調整は次の曲の変わり目で元に戻る
+          ctx.addEventListener("statechange", () => {
+            if (ctx.state === "running" || onPlain.current) return;
+            const m = main(), pe = plainEl(); if (m.paused) return;
+            const at = m.currentTime; if (pe.src !== m.src) pe.src = m.src; pe.volume = Math.min(1, level.current);
+            const go = () => { try { pe.currentTime = at; } catch { /* */ } pe.play().then(() => { onPlain.current = true; m.pause(); }).catch(() => { /* */ }); };
+            if (pe.readyState >= 1) go(); else pe.addEventListener("loadedmetadata", go, { once: true });
+            setTimeout(() => { if (ctx.state !== "running") void ctx.resume().catch(() => {}); }, 800);
+          });
         }
       }
       if (graph.current && graph.current.ctx.state !== "running") void graph.current.ctx.resume();
@@ -229,6 +239,12 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   useEffect(() => {
     try { if ("mediaSession" in navigator && dur > 0) navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(pos, dur), playbackRate: 1 }); } catch { /* ignore */ }
   }, [pos, dur]);
+  // 今の曲と位置を 3 秒ごとに覚えておく (iPhone が画面ごと読み直しても、同じ曲の続きから再開できるように)
+  const savedAt = useRef(0);
+  useEffect(() => {
+    if (!playing || !track || boost.current || Date.now() - savedAt.current < 3000) return; savedAt.current = Date.now();
+    try { localStorage.setItem("drvMusicAt", JSON.stringify({ id: track.id, pos, at: Date.now() })); } catch { /* */ }
+  }, [pos, playing, track]);
   const api = {
     tracks, setTracks, cur, list, track, playing, pos, dur, lrc, li, lyrOnCar, saved,
     play() { sfx.prime(); prime(); const a = el(); if (!track) { toast(t("この言語の曲はまだありません。設定から追加できます。")); return; } if (!a.src) void load(track, true); else { route(); setLevel(0.05); a.play().then(() => fadeTo(vol.current, 1500)).catch(() => {}); } },
@@ -243,6 +259,19 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       if (boost.current) { dropBoost(); const tr = list[i] ?? null; lastId.current = tr?.id ?? null; setCur((c) => ({ ...c, i })); void load(tr, true); return; }
       setCur((c) => ({ ...c, i })); if (!playing) setTimeout(() => api.play(), 50); },
     setPlaylist(p: "in" | "out", l: MLang, play = false) { if (play) prime(); dropBoost(); setQueue([]); lastId.current = null; setCur({ p, l, i: 0 }); if (play) setTimeout(() => { route(); el().play().catch(() => {}); }, 120); },
+    /** 読み直したあと: 覚えておいた曲の続きから (見つからなければ false) */
+    resumeSaved(maxAgeMs = 20 * 60e3): boolean {
+      let s: { id: string; pos: number; at: number } | null = null; try { s = JSON.parse(localStorage.getItem("drvMusicAt") || "null"); } catch { /* */ }
+      const tr = s && Date.now() - s.at < maxAgeMs ? tracks.find((x) => x.id === s!.id && (x.purpose === "in" || x.purpose === "out")) : null;
+      if (!tr || !s) return false;
+      playbackSession(); prime(); dropBoost(); setQueue([]);
+      const L = tracks.filter((x) => x.purpose === tr.purpose && x.lang === tr.lang).sort((a, b) => a.sort - b.sort), i = Math.max(0, L.findIndex((x) => x.id === tr.id));
+      lastId.current = tr.id; setCur({ p: tr.purpose as "in" | "out", l: tr.lang as MLang, i });
+      const at = s.pos;
+      void (async () => { await load(tr, false); const a = el(); const go = () => { try { a.currentTime = Math.max(0, at - 1); } catch { /* */ } route(); setLevel(0.05); a.play().then(() => fadeTo(vol.current, 1500)).catch(() => {}); };
+        if (a.readyState >= 1) go(); else a.addEventListener("loadedmetadata", go, { once: true }); })();
+      return true;
+    },
     startWith(p: "in" | "out", l: MLang) {
       playbackSession();
       // その言語の曲が無ければ: 英語 → ほかの言語の同じ用途の曲。無音で出発しないように

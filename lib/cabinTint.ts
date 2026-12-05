@@ -23,5 +23,5 @@ export function tintTile(url: string, f: string, done: (err: any, el: HTMLElemen
   const cv = document.createElement("canvas"); cv.width = cv.height = 256; const g = cv.getContext("2d", { willReadFrequently: true } as any) as CanvasRenderingContext2D;
   const im = new Image(); if (!url.startsWith("blob:")) im.crossOrigin = "anonymous";
   im.onload = () => { try { g.drawImage(im, 0, 0, 256, 256); const d = g.getImageData(0, 0, 256, 256); cssFx(f)(d.data); g.putImageData(d, 0, 0); } catch { /* 色なし */ } if (url.startsWith("blob:")) URL.revokeObjectURL(url); done(null, cv); };
-  im.onerror = (e) => done(e, cv); im.src = url; return cv;
+  im.onerror = (e) => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); done(e, cv); }; im.src = url; return cv;
 }

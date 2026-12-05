@@ -1,6 +1,9 @@
 "use client";
+import { sharedAc, directOn } from "@/lib/sharedAc";
 import { welcomeAssets, type WelcomeQ } from "@/lib/welcomeAssets";
 import { AIR_ASSETS } from "@/lib/cabinAirAssets";
+import { installFxAudio } from "@/lib/fxAudio";
+import { CABIN_LITE_KEYFRAMES } from "@/lib/cabinLiteCss";
 
 /**
  * 車内 iPad (お客さん用の画面)。お父さんのスマホで「出発」を押すと、3 秒以内にこの画面が送迎に切り替わる。
@@ -20,7 +23,7 @@ import { TOILET_VOICE, toiletAudio, type ToiletKey } from "@/lib/cabinToilet";
 import { LOCK_IMG, LOCK_VOICE, lockAudio, type LockKey } from "@/lib/cabinLock";
 import { DH_LINES, dhAudio } from "@/lib/cabinDeadheadLines";
 import type { CabinRoom, CabinTrip } from "@/lib/cabinData";
-import type { CabinTrack } from "@/lib/cabinMusic";
+import type { CabinTrack, NowPlaying } from "@/lib/cabinMusic";
 import { acModeFor, type LL, type GLang } from "@/lib/cabinGeo";
 import { SFX_MARK } from "@/lib/remoteVoice";
 import { rtJoinMsg, rtKick, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
@@ -42,6 +45,10 @@ function loadLeaflet(): Promise<void> {
 
 /** スマホで動かす車内画面 (/cabin?phone=1): お父さんのスマホの送迎画面の中に出す。iPad がつながっていないときだけ、こちらが「動かし役」 */
 const PHONE = typeof window !== "undefined" && /[?&]phone=1/.test(location.search);
+// スマホだけのとき: 車内画面の音は HIROSHI DRIVE の Web Audio で鳴らす (audio 要素だと CarPlay の「再生中」の歌詞が消えるため)
+if (PHONE) installFxAudio();
+// スマホ (軽量): ぼかし入りの動きを、ぼかし無しの同じ動きに置き換える (iPhone のメモリと処理を減らす)
+if (PHONE && typeof document !== "undefined") { const st = document.createElement("style"); st.id = "cabLiteKf"; st.textContent = CABIN_LITE_KEYFRAMES; document.head.appendChild(st); }
 const PHONE_SAVE = PHONE && /[?&]save=1/.test(location.search);
 const PHONE_DEV = { id: "phone", name: "📱 PHONE" };
 const THREE_URLS = ["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", ...["shaders/CopyShader", "shaders/LuminosityHighPassShader", "postprocessing/EffectComposer", "postprocessing/RenderPass", "postprocessing/ShaderPass", "postprocessing/UnrealBloomPass"].map((p) => `https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/${p}.js`)];
@@ -94,9 +101,15 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const phoneAt = useRef<string>("");
   // お父さんのスマホと直接 (Supabase Realtime): 位置・「声を鳴らせます」の印・声の返事が届いた時刻
   const rtx = useRef({ posAt: 0, prAt: 0, ack: 0 });
+  const localSeen = useRef(0); // スマホだけ: 親から位置を直接もらえた時刻
   const direct = () => rtOn() && Date.now() - rtx.current.posAt < 6000 && Date.now() - rtx.current.prAt < 6000;
   const tripRef = useRef<CabinTrip | null>(null);
   const trackRef = useRef<CabinTrack | null>(null);
+  /* スマホだけのとき: 親 (HIROSHI DRIVE) から今の曲を直接もらう。もらえたらサーバーの値より優先 */
+  const localNp = (): { np: NowPlaying | null; track: CabinTrack | null } | null => {
+    if (!PHONE) return null;
+    try { const f = (window.parent as any)?.__cabLocalNp; if (typeof f !== "function") return null; const r = f(); return r && typeof r === "object" ? r : null; } catch { return null; }
+  };
   const phoneMissUntil = useRef(0); // スマホが声の返事をしなかった → この時刻までは iPad が鳴らす
   const npWarned = useRef(false); // 再生中の曲 (曲名・カバー・歌詞)。変わったときだけサーバから来る
 
@@ -118,6 +131,17 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         /* 声をスマホへ送り、スマホが「鳴らし始めた」と返事をするまで最大 5 秒待つ (初めての声はスマホが読み込むのに時間がかかる)。
            返事が無ければ false (iPad が自分で鳴らす)。そのあと 8 秒はスマホに任せない (毎回待たないように) */
         const sendVoice = async (id: string, u: string, s: string): Promise<boolean> => {
+          // スマホだけ: 同じ iPhone の HIROSHI DRIVE へ直接渡す (サーバーを往復しない・電波が無くても鳴る)
+          if (PHONE) {
+            let P: any = null; try { P = window.parent as any; } catch { /* */ }
+            const n = P && typeof P.__cabLocalVoice === "function" ? Number(P.__cabLocalVoice({ t: id, u, s })) : 0;
+            if (n > 0) {
+              if (s === SFX_MARK) return true;
+              const until = Date.now() + 5000;
+              while (Date.now() < until) { await new Promise((ok) => setTimeout(ok, 80)); if ((Number(P.__cabLocalAck) || 0) >= n) return true; if ((Number(P.__cabLocalNak) || 0) >= n) return false; }
+              return false; // 鳴らせなかった → 車内画面が自分で鳴らす
+            }
+          }
           const r = await fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "say", trip: id, u, s }) }).then((x) => x.json()).catch(() => null);
           if (s === SFX_MARK) { if (r?.ok && Number(r?.n)) rtSend(CABIN_CH, "v", { t: id, u, s, n: Number(r.n) }); return true; } // 効果音は返事を待たない
           const n = Number(r?.n || 0);
@@ -139,17 +163,18 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           return false;
         };
         const phoneOk = () => Date.now() > phoneMissUntil.current;
+        const hasLocal = () => { try { return typeof (window.parent as any).__cabLocalVoice === "function"; } catch { return false; } };
         eng.current = createEngine(root.current, routes, {
           onEnd: (id) => void endTrip(id),
           // 全画面の再生ボタン → お父さんのスマホへ
-          onCmd: (id, c, v) => void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "cmd", trip: id, c, v }) }).then(() => rtKick(CABIN_CH)).catch(() => {}),
+          onCmd: (id, c, v) => { if (PHONE && directOn()) { try { const f = (window.parent as any)?.__cabLocalCmd; if (typeof f === "function" && f(c, v)) return; } catch { /* ignore */ } } void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "cmd", trip: id, c, v }) }).then(() => rtKick(CABIN_CH)).catch(() => {}); },
           // ゲストの「お部屋の明かりをつけて」→ 本物の照明
           onLights: (id) => void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "lights", trip: id }) }).catch(() => {}),
           // 声はスマホ (Bluetooth) から流す
           onSay: (id, u, s) => sendVoice(id, u, s),
           // もう済んだこと (引き継ぎ用)。SQL (migration_cabin_done.sql) がまだなら何もしない
           onDone: (id, p) => void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "done", trip: id, p }) }).catch(() => {}),
-          phoneOk,
+          phoneOk, local: () => PHONE && hasLocal(),
         });
         if (TEST) setTimeout(() => void testRef.current?.(TEST[1], TEST[2] as "in" | "out"), 3500);
         if (PHONE_SAVE) setTimeout(() => void saveAll(), 900); // 「このスマホに保存」で開いたとき
@@ -157,8 +182,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         // 回送モード (ゲストが乗っていない区間。お父さん向けの画面)
         const post = (b: any) => fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((x) => x.json()).catch(() => null);
         dhRef.current = createDeadhead({
-          stage: root.current.querySelector(".stage") as HTMLElement, routes, ac: () => { try { const w = window as any; w.__dhAc = w.__dhAc || new (w.AudioContext || w.webkitAudioContext)(); void w.__dhAc.resume(); return w.__dhAc; } catch { return null; } },
-          remote: () => !!eng.current?.remoteVoice() && phoneOk(),
+          stage: root.current.querySelector(".stage") as HTMLElement, routes, ac: () => { try { if (PHONE) { const sh = sharedAc(); if (sh) return sh; } const w = window as any; w.__dhAc = w.__dhAc || new (w.AudioContext || w.webkitAudioContext)(); void w.__dhAc.resume(); return w.__dhAc; } catch { return null; } },
+          remote: () => ((PHONE && hasLocal()) || !!eng.current?.remoteVoice()) && phoneOk(), // スマホだけ: 同じ iPhone の HIROSHI DRIVE がいつも鳴らす
           boostUrl: () => eng.current?.boostSfxUrl() ?? "/cabin/audio/boost-sfx.mp3",
           say: (u, s) => { const id = tripRef.current?.id; return id ? sendVoice(id, u, s) : Promise.resolve(false); },
           board: async (id) => { const r = await post({ op: "board", trip: id }); if (!r?.ok) toast(r?.error === "SETUP" ? "Supabase の SQL（migration_cabin_voice.sql）を実行してください" : "切り替えられませんでした"); else { rtKick(CABIN_CH); void poll(); } },
@@ -201,6 +226,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   /* ---------- この iPad の GPS ---------- */
   useEffect(() => {
     if (!("geolocation" in navigator)) { gps.current.has = false; setGpsState("no"); return; }
+    // スマホだけ: 位置は親 (HIROSHI DRIVE) から直接もらう (下の localPos)。ここで 2 つ目の GPS は動かさない
+    if (PHONE && directOn()) { try { if (typeof (window.parent as any)?.__cabLocalPos === "function" || window.parent !== window) { gps.current.has = true; return; } } catch { /* ignore */ } }
     const id = navigator.geolocation.watchPosition((p) => {
       const acc = p.coords.accuracy;
       // GPS のある iPad は数 m〜十数 m で速さも出る。Wi-Fi だけの iPad は数十〜数百 m
@@ -246,7 +273,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           dh.show(t, j.room, j.dh ?? null, typeof j.checkin === "string" || typeof j.checkinLink === "string");
           // 帰り道: スマホで流している曲のカバーと歌詞
           if (j.track) trackRef.current = j.track;
-          dh.nowPlaying(t.np ?? null, t.np && trackRef.current?.id === t.np.id ? trackRef.current : null, typeof j.now === "number" ? j.now - Date.now() : 0);
+          if (!localNp()) dh.nowPlaying(t.np ?? null, t.np && trackRef.current?.id === t.np.id ? trackRef.current : null, typeof j.now === "number" ? j.now - Date.now() : 0);
           const ownF = own.current && Date.now() - own.current.t < OWN_FRESH_MS;
           if (!ownF && t.phone && Date.now() - rtx.current.posAt > 6000 && t.phone.at !== phoneAt.current && Date.now() - Date.parse(t.phone.at) < 30000) { phoneAt.current = t.phone.at; dh.feed(t.phone.ll, t.phone.kmh); }
           else if (ownF) dh.feed(own.current!.ll, own.current!.kmh);
@@ -272,10 +299,32 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         // 再生中の曲 (歌詞は iPad で時間を進めながら合わせる)
         if (t.npReady === false && !npWarned.current) { npWarned.current = true; toast("歌詞を出すには Supabase の SQL（migration_cabin_music.sql）を実行してください"); }
         if (j.track) trackRef.current = j.track;
-        e.nowPlaying(t.np ?? null, t.np && trackRef.current?.id === t.np.id ? trackRef.current : null, typeof j.now === "number" ? j.now - Date.now() : 0);
+        if (!localNp()) e.nowPlaying(t.np ?? null, t.np && trackRef.current?.id === t.np.id ? trackRef.current : null, typeof j.now === "number" ? j.now - Date.now() : 0);
       } else { setGift(null); dhRef.current?.hide(); if (e.tripId() && !e.tripId()!.startsWith("demo")) { e.stop(); tripRef.current = null; setInTrip(false); } }
     } catch { setOnline(false); }
   }, [dev, toast]);
+  // スマホだけのとき: 1 秒ごとに今の曲を親から直接もらって NOW PLAYING・歌詞に反映 (曲名と位置がずれない)
+  useEffect(() => {
+    if (!PHONE) return;
+    let posAt = 0;
+    const iv = setInterval(() => {
+      // 位置: 親から直接 (新しいものだけ)。iPad の GPS と同じ扱いにする → サーバー経由の位置より優先、来なくなったらサーバー経由に戻る
+      if (directOn()) { try {
+        const f = (window.parent as any)?.__cabLocalPos; const p = typeof f === "function" ? f() : null; const t = tripRef.current;
+        if (p && t && p.t === t.id && p.at !== posAt && Date.now() - p.at < 10000) {
+          posAt = p.at; localSeen.current = Date.now(); own.current = { ll: p.ll, kmh: p.kmh, t: Date.now() };
+          if (dhRef.current?.on()) dhRef.current.feed(p.ll, p.kmh); else if (eng.current?.tripId() === t.id) eng.current.feed(p.ll, p.kmh, "ipad");
+        }
+      } catch { /* ignore */ } }
+      const r = localNp(); if (!r) return;
+      const e = eng.current, dh = dhRef.current;
+      if (r.track) trackRef.current = r.track;
+      const tr = r.np && trackRef.current?.id === r.np.id ? trackRef.current : null;
+      try { if (dh?.on()) dh.nowPlaying(r.np, tr, 0); else if (e?.tripId()) e.nowPlaying(r.np, tr, 0); } catch { /* ignore */ }
+    }, 1000);
+    return () => clearInterval(iv);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /* 問い合わせの間隔 (サーバーへの回数を減らす): 送迎中は 3 秒ごと。
      待機中は、合図の回線 (Supabase Realtime) がつながっていれば 60 秒ごと (閉じている間は 2 分ごと)。出発などは合図ですぐ届く。
      回線が切れている間は今までどおり 12 秒ごと (閉じている間は 60 秒ごと)。回線がつながり直したときは、取りこぼしに備えてすぐ 1 回聞く。
@@ -284,7 +333,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     if (!dev) return;
     let live = true, id: ReturnType<typeof setTimeout> | undefined, lastAt = 0, wasOn = false;
     // 送迎中: スマホの位置と印が直接届いている間は 10 秒ごと (乗車・終わり・設定・曲の変更は合図ですぐ届く)。届かなくなったら 3 秒ごとに戻る
-    const gap = () => { if (tripRef.current) return direct() ? 10000 : POLL_MS; const on = rtOn(); return document.hidden ? (on ? 120000 : 60000) : on ? 60000 : 12000; };
+    const gap = () => { if (tripRef.current) return PHONE && rtOn() && Date.now() - localSeen.current < 8000 ? 20000 : direct() ? 10000 : POLL_MS; // スマホだけで直接つながっている間は 20 秒ごと (乗車・終わり・設定は合図ですぐ届く)
+ const on = rtOn(); return document.hidden ? (on ? 120000 : 60000) : on ? 60000 : 12000; };
     const loop = async () => { lastAt = Date.now(); await poll(); if (!live) return; id = setTimeout(loop, gap()); };
     // 回線の様子を 5 秒ごとに見る (通信はしない): つながり直したらすぐ 1 回聞く。切れたら 12 秒ごとの間隔に戻す
     const watch = setInterval(() => { const on = rtOn(); if (on === wasOn) return; wasOn = on; if (!live || tripRef.current) return; if (id) clearTimeout(id); if (on) void loop(); else id = setTimeout(loop, Math.max(0, 12000 - (Date.now() - lastAt))); }, 5000);
@@ -411,7 +461,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   }, []);
   // 画面に触れるたびに、回送モードの効果音の AudioContext を動かしておく (iPad はスリープ明けなどで音を止めることがある)
   useEffect(() => {
-    const wake = () => { try { const w = window as any; w.__dhAc = w.__dhAc || new (w.AudioContext || w.webkitAudioContext)(); if (w.__dhAc.state !== "running") void w.__dhAc.resume(); } catch { /* 鳴らせない端末 */ } };
+    const wake = () => { try { if (PHONE && sharedAc()) return; const w = window as any; w.__dhAc = w.__dhAc || new (w.AudioContext || w.webkitAudioContext)(); if (w.__dhAc.state !== "running") void w.__dhAc.resume(); } catch { /* 鳴らせない端末 */ } };
     document.addEventListener("pointerdown", wake, true); document.addEventListener("touchend", wake, true);
     return () => { document.removeEventListener("pointerdown", wake, true); document.removeEventListener("touchend", wake, true); };
   }, []);

@@ -65,13 +65,17 @@ export function startRemoteVoice(tripId: string, h: {
   const direct = () => rtOn() && Date.now() - heardAt < 10000;
   let live = true, last = 0, playing = 0, busy = false, setupSaid = false; const lastU = new Set<string>();
   let ack = 0, ackSent = 0, skew = 0; // ack: 鳴らし始めた声の番号 / skew: サーバーの時計 − このスマホの時計
-  const q: { u: string; n: number }[] = [];
+  const q: { u: string; n: number; l?: boolean }[] = [];
+  /* スマホだけのとき: 車内画面 (同じ iPhone の中の /cabin?phone=1) から声を直接受け取る。サーバーを往復しない */
+  let localAt = 0; const W = window as any;
+  const localOn = () => Date.now() - localAt < 15000;
   const fresh = (n: number) => Date.now() + skew - n < STALE_MS;
   const hidden = () => document.visibilityState === "hidden";
   /** 今このスマホで声を鳴らせるか: 画面が出ていれば Web Audio、裏に回っていれば普通の audio 要素 */
   const ready = () => (hidden() ? !!h.bg?.ready() || voiceReady() : voiceReady());
   /** 鳴らし始めた: 番号をすぐ返す (遅れると iPad が自分で鳴らしてしまう)。after を大きくして声は受け取らない */
-  const started = (n: number, u: string) => {
+  const started = (n: number, u: string, l?: boolean) => {
+    if (l) { W.__cabLocalAck = Math.max(Number(W.__cabLocalAck) || 0, n); try { h.onPlay?.(u); } catch { /* */ } return; } // スマホの中だけ: 返事もスマホの中で
     ack = Math.max(ack, n);
     rtSend(CABIN_CH, "a", { t: tripId, n: ack });
     { const a0 = ack; void fetch(`/api/cabin/voice?t=${tripId}&after=9999999999999999&ready=1&ack=${a0}`, { cache: "no-store" }).then((x) => x.json()).then((r) => { if (r?.ok) ackSent = Math.max(ackSent, a0); }).catch(() => {}); }
@@ -88,14 +92,14 @@ export function startRemoteVoice(tripId: string, h: {
       if (!fresh(it.n)) { /* 遅れて届いた声は iPad が鳴らしている */ }
       else if (hidden() && h.bg?.ready()) {
         // 裏に回っている (ほかのアプリ・画面オフ): 普通の audio 要素で鳴らす。鳴らせなければ iPad が代わりに話す
-        const ok = await h.bg.play(it.u, () => started(it.n, it.u));
-        if (!ok && ack < it.n) h.onBlocked?.();
+        const ok = await h.bg.play(it.u, () => started(it.n, it.u, it.l));
+        if (!ok && it.l) W.__cabLocalNak = it.n; else if (!ok && ack < it.n) h.onBlocked?.();
       }
-      else if (!(await resume())) h.onBlocked?.(); // 鳴らしたことにしない → iPad が代わりに鳴らす
+      else if (!(await resume())) { if (it.l) W.__cabLocalNak = it.n; else h.onBlocked?.(); } // 鳴らしたことにしない → iPad (スマホだけなら車内画面) が代わりに鳴らす
       else {
         const buf = await load(it.u);
         if (buf && live && fresh(it.n)) {
-          started(it.n, it.u); // 鳴らし始めた (iPad はこれを見て自分の声を消す)
+          started(it.n, it.u, it.l); // 鳴らし始めた (iPad はこれを見て自分の声を消す)
           playing++; h.onStart?.();
           await new Promise<void>((ok) => { const s = AC!.createBufferSource(); s.buffer = buf; s.connect(h.clear?.(it.u) ? clearChain(AC!) : AC!.destination); s.onended = () => ok(); s.start(); setTimeout(ok, buf.duration * 1000 + 500); });
           playing--; if (!playing) h.onEnd?.();
@@ -114,14 +118,14 @@ export function startRemoteVoice(tripId: string, h: {
   // 画面が戻ったら音も戻す (指で押したあとなら、iPhone は resume を許す)
   const onVis = () => { if (document.visibilityState === "visible") void resume(); };
   document.addEventListener("visibilitychange", onVis);
-  function take(items: any[]) {
+  function take(items: any[], l?: boolean) {
     // 同じ番号 (同時に送った効果音と声) でも、中身が違えば両方鳴らす
     for (const it of items.filter((x: any) => Number(x.n) > last || (Number(x.n) === last && !lastU.has(String(x.u))))) {
       if (Number(it.n) > last) lastU.clear();
       last = Math.max(last, Number(it.n)); lastU.add(String(it.u));
       if (it.s === SFX_MARK) try { h.onPlay?.(String(it.u)); } catch { /* */ } // 何が鳴るかを知らせる (BOOST の準備の合図・起動の効果音)
       if (it.s === SFX_MARK) { void playFx(String(it.u)); continue; } // 効果音はすぐ鳴らす
-      q.push({ u: String(it.u), n: Number(it.n) }); void load(String(it.u));
+      q.push({ u: String(it.u), n: Number(it.n), l }); void load(String(it.u));
     }
     void pump();
   }
@@ -130,11 +134,17 @@ export function startRemoteVoice(tripId: string, h: {
     if (ev === "hb") { heardAt = Date.now(); return; }
     if (ev === "v" && p.u && Number(p.n) > 0) { heardAt = Date.now(); take([{ u: p.u, s: p.s, n: Number(p.n) }]); }
   });
-  const pr = setInterval(() => { if (live) rtSend(CABIN_CH, "pr", { t: tripId, ready: ready() }); }, 2000);
+  W.__cabLocalVoice = (p: { t: string; u: string; s?: string }): number => {
+    if (!live || !p || p.t !== tripId || !p.u) return 0;
+    localAt = Date.now(); const n = Math.max(last + 1, Math.round(Date.now() + skew)); // 番号はサーバーの時計に合わせる (古い声の判定に使う)
+    take([{ u: p.u, s: p.s, n }], true); return n;
+  };
+  const pr = setInterval(() => { if (live && !localOn()) rtSend(CABIN_CH, "pr", { t: tripId, ready: ready() }); }, 2000);
   const iv = setInterval(async () => {
     if (!live) return;
     const a = ack > ackSent ? `&ack=${ack}` : "";
     if (direct() && !a && Date.now() - pollAt < 4800) return; // 直接つながっている間は 5 秒に 1 回だけ
+    if (localOn() && !a && Date.now() - pollAt < 15000) return; // スマホだけ (声はスマホの中で受け渡し): サーバーへは 15 秒に 1 回だけ
     pollAt = Date.now();
     const r = await fetch(`/api/cabin/voice?t=${tripId}&after=${last}&ready=${ready() ? 1 : 0}${a}`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
     if (r?.ok) { okAt = Date.now(); if (a) ackSent = Math.max(ackSent, ack); }
@@ -144,7 +154,7 @@ export function startRemoteVoice(tripId: string, h: {
     take(r.items ?? []);
   }, 1000);
   return {
-    stop() { live = false; clearInterval(iv); clearInterval(pr); q.length = 0; document.removeEventListener("visibilitychange", onVis); },
+    stop() { live = false; clearInterval(iv); clearInterval(pr); q.length = 0; document.removeEventListener("visibilitychange", onVis); if (W.__cabLocalVoice) W.__cabLocalVoice = null; },
     busy: () => busy || q.length > 0,
     ok: () => Date.now() - okAt < 6000 || (direct() && Date.now() - okAt < 12000),
     direct,

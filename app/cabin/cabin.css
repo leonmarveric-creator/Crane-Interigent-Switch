@@ -1308,3 +1308,18 @@ html.lite .cab .leaflet-tile>canvas{display:block;width:100%;height:100%}
 .cab .rec.tm .tms{width:42px;height:30px;flex:none;border-bottom:1px solid rgba(95,227,255,.3)}.cab .rec.tm .tms polyline{fill:none;stroke:#7dffb2;stroke-width:1.4;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #7dffb2)}
 .cab .rec.tm .ic{width:42px;flex:none;text-align:center;font-size:24px;color:#5fe3ff;text-shadow:0 0 10px rgba(95,227,255,.7)}.cab .rec.tm .ic.sun{color:#ffb347;text-shadow:0 0 12px rgba(255,179,71,.7)}
 html.lite .cab .rec.tm .tmr:after{animation:none;display:none}
+
+/* 演出のあと地図に戻るまでのつなぎ (スマホ・案1)。文字と線だけ */
+#cabBridge{position:fixed;inset:0;z-index:2147482999;display:grid;place-items:center;background:#01040a;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
+#cabBridge.on{opacity:1;visibility:visible;transition:opacity .2s}
+#cabBridge i{display:block;width:60px;height:60px;margin:0 auto;border-radius:50%;border:2px solid rgba(69,216,255,.25);border-top-color:#45d8ff;box-shadow:0 0 22px rgba(69,216,255,.35),inset 0 0 18px rgba(69,216,255,.25)}
+#cabBridge.on i{animation:cbsp 1.1s linear infinite}
+@keyframes cbsp{to{transform:rotate(360deg)}}
+#cabBridge p{margin:16px 0 0;text-align:center;font:600 10px Michroma,"Rajdhani",sans-serif;letter-spacing:.45em;color:#bff4ff}
+#cabBridge s{display:block;width:220px;height:2px;margin:14px auto 0;background:rgba(69,216,255,.15);overflow:hidden;text-decoration:none}
+#cabBridge s b{display:block;height:100%;width:0;background:#45d8ff;box-shadow:0 0 8px #45d8ff}
+#cabBridge.on s b{animation:cbgw 1.2s linear forwards}
+@keyframes cbgw{to{width:100%}}
+
+/* 📱 スマホ (軽量): 文字・道の「ぼかし」も切る (動きは同じ。ぼかし入りの動きは lib/cabinLiteCss でぼかし無しに置き換え) */
+html.lite .cab .boostT .bn,html.lite .cab .arrive .ak,html.lite .cab .dhmap path.dhbg{filter:none!important}

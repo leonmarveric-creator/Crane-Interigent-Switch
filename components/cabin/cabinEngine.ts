@@ -4,6 +4,7 @@
  *   Leaflet は /cabin/leaflet/leaflet.js を先に読み込んでおくこと (window.L)。
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { sharedAc } from "@/lib/sharedAc";
 import { roomHudFx2 } from "@/lib/roomHudFx2";
 import { roomPowerFx, type FxLang } from "@/lib/roomPowerFx";
 import { boostSfxFile } from "@/lib/boostSfx";
@@ -103,7 +104,7 @@ export interface Engine {
   pickArrive(g: { name: string | null; flight: string | null; room: string | null; t2?: boolean; hineno?: boolean; place?: string; tripId?: string }): void;
 }
 
-export function createEngine(root: HTMLElement, routes: Record<string, [number, number][]>, hooks: { onEnd: (tripId: string) => void; onCmd?: (tripId: string, c: MusicCmd, v: number | null) => void; onLights?: (tripId: string) => void; onSay?: (tripId: string, url: string, text: string) => Promise<boolean> | void; /** スマホが最近ちゃんと返事をしている (返事が無かった直後は false) */ phoneOk?: () => boolean ; /** もう済んだこと (案内・演出) を送迎の記録に残す (iPad ⇄ スマホの引き継ぎ用) */ onDone?: (tripId: string, p: CabinDone) => void }): Engine {
+export function createEngine(root: HTMLElement, routes: Record<string, [number, number][]>, hooks: { onEnd: (tripId: string) => void; onCmd?: (tripId: string, c: MusicCmd, v: number | null) => void; onLights?: (tripId: string) => void; onSay?: (tripId: string, url: string, text: string) => Promise<boolean> | void; /** スマホが最近ちゃんと返事をしている (返事が無かった直後は false) */ phoneOk?: () => boolean ; /** スマホだけ: 同じ iPhone の HIROSHI DRIVE へ声を直接渡せる */ local?: () => boolean; /** もう済んだこと (案内・演出) を送迎の記録に残す (iPad ⇄ スマホの引き継ぎ用) */ onDone?: (tripId: string, p: CabinDone) => void }): Engine {
   const L = (window as any).L;
   const $ = (id: string) => root.querySelector("#" + id) as HTMLElement;
   const stage = root.querySelector(".stage") as HTMLElement;
@@ -140,7 +141,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
 
   /* ---------- 音 ---------- */
   let ctx: AudioContext | null = null;
-  const ac = () => { try { ctx = ctx || new ((window as any).AudioContext || (window as any).webkitAudioContext)(); if (ctx!.state !== "running") void ctx!.resume(); } catch { /* ignore */ } return ctx; };
+  const ac = () => { try { if ((window as any).__CAB_LITE) { const sh = sharedAc(); if (sh) return sh; } ctx = ctx || new ((window as any).AudioContext || (window as any).webkitAudioContext)(); if (ctx!.state !== "running") void ctx!.resume(); } catch { /* ignore */ } return ctx; };
   const tone = (f0: number, f1: number, t: number, du: number, p: number) => {
     const c = ac(); if (!c) return; const o = c.createOscillator(), g = c.createGain();
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + du);
@@ -164,7 +165,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
      スマホで流すときも、iPad は音を消して同じ声を再生して、長さ (字幕・順番) を合わせる。
      スマホが「鳴らした」と返事をしなければ (画面が消えている・電話中など)、iPad が自分で鳴らす */
   let phoneSeen = 0;
-  const remote = () => !!trip && !trip.id.startsWith("demo") && Date.now() - phoneSeen < 12000 && (hooks.phoneOk?.() ?? true);
+  const remote = () => !!trip && !trip.id.startsWith("demo") && (Date.now() - phoneSeen < 12000 || !!hooks.local?.()) && (hooks.phoneOk?.() ?? true);
   /** スマホへ声を送り、スマホが鳴らし始めたら true (返事が無ければ false → iPad が鳴らす) */
   const viaPhone = async (url: string, text: string) => {
     if (!trip || !remote()) return false;
@@ -690,7 +691,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       wa: !!room && /[春夏秋冬]/.test(room.kanji),
     }),
   });
-  setInterval(() => { wcTick(); slTick(); if (!guide.on() && !toilet.on() && !lock.on() && !holo.on() && !air.on() && !holoHush) ai.tick(); holoTick(); }, 1000);
+  setInterval(() => { wcTick(); slTick(); if (!guide.on() && !toilet.on() && !lock.on() && !holo.on() && !air.on() && !holoHush && air.since() > 8000) ai.tick(); holoTick(); }, 1000);
 
   /* ---------- ホログラム (お迎えのとき・地図の枠の上に約 46 秒)。lib/cabinHolo.ts ----------
      声・効果音はほかの声と同じ道 (iPhone。来ていなければ iPad)。右側の天気・お部屋・QR はそのまま見える */
@@ -1053,7 +1054,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (!blobs[f]) void fetch(AUDIO + f + ".mp3").then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) blobs[f] = URL.createObjectURL(b); }).catch(() => {});
     },
     /** スマホが声を取りに来ている (ageMs = 最後に来てからの時間) */
-    remoteVoice: () => Date.now() - phoneSeen < 12000,
+    remoteVoice: () => Date.now() - phoneSeen < 12000 || !!hooks.local?.(),
     setVoiceSeen: (ageMs: number | null) => { phoneSeen = ageMs == null ? 0 : Date.now() - ageMs; },
     aiCommand: (cmd) => {
       if (!trip) return;
