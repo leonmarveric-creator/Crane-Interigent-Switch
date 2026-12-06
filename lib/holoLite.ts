@@ -41,7 +41,7 @@ export function holoLite(cv: HTMLCanvasElement, g: Geo): HoloLite {
   const yaw0 = Math.atan2(cp[0] - ctr[0], cp[2] - ctr[2]), pitch0 = Math.asin((cp[1] - ctr[1]) / dist0);
   void d;
   const st: Record<string, number> = { ac: 0, ceil: 0, wa: 0, nest: 0, galaxy: 0, shield: 0 }, goal: Record<string, number> = { ...st };
-  let dpr = Math.min(1.75, window.devicePixelRatio || 1);
+  let dpr = Math.min(1.25, window.devicePixelRatio || 1); // スマホの小さい線画: 1.25 倍で十分くっきり (前は 1.75)
   let W = 0, H = 0, alive = true, last = 0;
   const size = () => { const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); sm.width = Math.max(1, Math.round(W / 4)); sm.height = Math.max(1, Math.round(H / 4)); };
   size();

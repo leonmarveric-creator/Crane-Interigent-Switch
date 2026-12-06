@@ -83,11 +83,13 @@ export interface Engine {
   /** お父さんから ASTRAEA への指示 */
   aiCommand(cmd: { c: string; n: number; auto?: boolean } | null): void;
   /** 待機中に ⚙ から手動でガイドを流す (トイレの前・ドアの前で)。送迎中は false */
-  manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "stop", room: CabinRoom | null, lang: GLang): boolean;
+  manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "stop", room: CabinRoom | null, lang: GLang): boolean;
   /** このお部屋で「お部屋の開け方」が使えるか */
   hasRoomGuide(room: CabinRoom | null): boolean;
   /** チェックイン QR の画像 (全員共通) */
   setCheckin(url: string | null): void;
+  /** ゲスト Wi-Fi (お父さんのスマホで変えたもの) */
+  setWifi(w: { ssid: string; pass: string } | null): void;
   /** 目的地に着いたか (お見送りの招待くじを出すタイミング) */
   arrived(): boolean;
   /** 予約のゲスト名・便名 (到着のホログラム演出に出す) */
@@ -124,7 +126,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       return img;
     },
   });
-  const MAP = L.map($("lmap"), { zoomControl: false, attributionControl: false, zoomSnap: 0.25, inertia: false });
+  const MAP = L.map($("lmap"), { zoomControl: false, attributionControl: false, zoomSnap: 0.25, inertia: false, ...((window as any).__CAB_LITE ? { fadeAnimation: false, markerZoomAnimation: false } : {}) }); // スマホ: 地図の絵がふわっと出る動きは省く (見た目はほぼ同じ)
   let base: any = null, mode: "photo" | "dark" = "photo";
   try { if (localStorage.getItem("cabMap") === "dark") mode = "dark"; } catch { /* ignore */ }
   const setMode = (m: "photo" | "dark") => {
@@ -472,9 +474,11 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function startPtc() {
     ptOn = true; const fx = trip?.dir === "out" ? "none" : room?.fx ?? "petal"; if (fx === "none") return;
     const w = (pc.width = pc.clientWidth), h = (pc.height = pc.clientHeight);
-    const pts = Array.from({ length: fx === "firefly" ? 45 : 70 }, () => ({ x: Math.random() * w, y: Math.random() * h - (fx === "firefly" ? 0 : h), s: 0.6 + Math.random() * 0.9, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.06, ph: Math.random() * 6.28 }));
+    const LT = !!(window as any).__CAB_LITE; let lastF = 0; // スマホ: 粒は半分・1 秒 30 コマ・演出の間は描かない
+    const pts = Array.from({ length: (fx === "firefly" ? 45 : 70) / (LT ? 2 : 1) }, () => ({ x: Math.random() * w, y: Math.random() * h - (fx === "firefly" ? 0 : h), s: 0.6 + Math.random() * 0.9, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.06, ph: Math.random() * 6.28 }));
     const loop = () => {
       if (!ptOn) { px.clearRect(0, 0, w, h); return; }
+      if (LT) { const nw = performance.now(); if ((window as any).__CAB_BG || nw - lastF < 32) { requestAnimationFrame(loop); return; } lastF = nw; }
       px.clearRect(0, 0, w, h); const t = performance.now() / 1000;
       for (const p of pts) {
         if (fx === "firefly") {
@@ -487,7 +491,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
         px.save(); px.translate(p.x, p.y); px.rotate(p.r); px.globalAlpha = 0.85;
         if (fx === "petal") { px.fillStyle = "#ffc3d9"; px.beginPath(); px.ellipse(0, 0, 7 * p.s, 4 * p.s, 0, 0, 6.28); px.fill(); px.fillStyle = "#ff9ec4"; px.beginPath(); px.ellipse(2 * p.s, 0, 3 * p.s, 2 * p.s, 0, 0, 6.28); px.fill(); }
         else if (fx === "leaf") { px.fillStyle = ["#ff7a2e", "#e8452c", "#ffb13c"][Math.floor(p.ph) % 3]; px.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; px.lineTo(Math.cos(a) * 9 * p.s, Math.sin(a) * 9 * p.s); px.lineTo(Math.cos(a + 0.63) * 3.5 * p.s, Math.sin(a + 0.63) * 3.5 * p.s); } px.closePath(); px.fill(); }
-        else { px.fillStyle = "#fff"; px.shadowColor = "#cfe6ff"; px.shadowBlur = 6; px.beginPath(); px.arc(0, 0, 2.6 * p.s, 0, 6.28); px.fill(); }
+        else { px.fillStyle = "#fff"; px.shadowColor = "#cfe6ff"; px.shadowBlur = LT ? 0 : 6; px.beginPath(); px.arc(0, 0, 2.6 * p.s, 0, 6.28); px.fill(); }
         px.restore();
       }
       requestAnimationFrame(loop);
@@ -696,16 +700,20 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- ホログラム (お迎えのとき・地図の枠の上に約 46 秒)。lib/cabinHolo.ts ----------
      声・効果音はほかの声と同じ道 (iPhone。来ていなければ iPad)。右側の天気・お部屋・QR はそのまま見える */
   let holoDone = false, holoQr = false, holoCmdN = 0, holoAt = 0, holoHush = false, arrWait = false; const poiLater: PoiKey[] = [];
+  let holoEndAt = 0; // 部屋紹介が終わった時刻 (スマホで次の 3D との間をあける)
+  const gapOk = () => !(window as any).__CAB_LITE || (Date.now() - holoEndAt > 12000 && air.since() > 12000);
   const holo = createHolo({ host: () => $("map"), say: (k) => void say(k), sfx: (k) => sfx(k), onEnd: () => {
     $("map").classList.remove("holo-on");
-    if (trip && trip.dir === "in" && !arrived && holoQr) { holoQr = false; setTimeout(() => { if (trip && !arrived) void slThenQr(); }, 2500); } // 部屋紹介のあとに Starlink → QR
+    holoEndAt = Date.now();
+    // スマホ: 部屋紹介の 3D をメモリから片づけてから次の 3D (衛星リンク) へ。すぐ続けると iPhone 12 が落ちることがある (iPad は今まで通り 2.5 秒)
+    if (trip && trip.dir === "in" && !arrived && holoQr) { holoQr = false; setTimeout(() => { if (trip && !arrived) void slThenQr(); }, (window as any).__CAB_LITE ? 12000 : 2500); } // 部屋紹介のあとに Starlink → QR
     if (arrWait) { arrWait = false; setTimeout(() => arrive(), 600); return; } // 着いて待っていた → 到着の画面へ
     flushPoi();
   } });
   function flushPoi() { if (!arrived) poiLater.splice(0).forEach((k, i) => setTimeout(() => { if (trip && !arrived && !holo.on() && !air.on()) { chime(); cap(k); void say(`en-${k}`); } }, 800 + i * 400)); else poiLater.length = 0; }
   /* ---------- 🛰 Starlink の衛星リンク (お迎え: 部屋紹介が終わったあと → コンシェルジュ / Wi-Fi の QR)。1 回の送迎で 1 回。
      着くまでに終わらないとき・BOOST (橋) が近いときは出さずに、すぐ QR */
-  const slLen = () => ({ new: 34, v1: 24, old: 48 } as const)[air.satMode()]; // 演出の長さ + 読み込み (秒)
+  const slLen = () => ({ holo: 50, new: 34, v1: 24, old: 48 } as const)[air.satMode()]; // 演出の長さ + 読み込み (秒)
   let slDone = false, slPending = false, slNext: (() => void) | null = null;
   /* ---------- 🌏 WELCOME, ○○ FAMILY (パスポート登録が済んだら)。ほかの声・演出・BOOST が無いときに出す。1 回の送迎で 1 回 ---------- */
   let lastWc: { name: string | null; cc: string | null; pax: number } | null = null;
@@ -713,7 +721,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function wcTick() {
     if (!wcWant) return;
     if (!trip || arrived || wcDone || trip.dir !== "in") { wcWant = null; return; }
-    if (voiceN > 0 || ai.busy() || ai.waiting() || holo.on() || air.on() || holoOverlay()) return;
+    if (voiceN > 0 || ai.busy() || ai.waiting() || holo.on() || air.on() || holoOverlay() || !gapOk()) return; // スマホ: 前の 3D から 12 秒あける
     if (holoRemainS(Math.max(0, remNow - 200), vAvg) < 40) { wcWant = null; return; } // もう着く
     if (!bridgeClear(45)) return; // BOOST のあとで
     const g = wcWant; lastWc = g; wcWant = null; wcDone = true; wcOn = true; markDone({ wc: true }); air.welcome(g);
@@ -733,6 +741,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const id = trip?.id;
     for (let i = 0; i < 80 && (voiceN > 0 || ai.busy() || ai.waiting()); i++) await new Promise((r) => setTimeout(r, 250)); // 声が終わってから (重ねない)
     if (!trip || trip.id !== id || arrived) return;
+    for (let i = 0; i < 60 && !gapOk(); i++) await new Promise((r) => setTimeout(r, 250));
+    if (!trip || trip.id !== id || arrived) return;
     if (slOk()) { slDone = true; markDone({ sl: true }); slNext = () => { if (trip && !arrived) cqShow(); }; air.starlink(); return; }
     cqShow(); if (trip.dir === "in" && !slDone) slPending = true; // 今は橋が近い → QR を先に。Starlink は BOOST のあとで
   }
@@ -747,7 +757,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function slTick() {
     if (!slPending) return;
     if (!trip || arrived || slDone) { slPending = false; return; }
-    if (voiceN > 0 || ai.busy() || ai.waiting() || holo.on() || air.on() || holoOverlay()) return;
+    if (voiceN > 0 || ai.busy() || ai.waiting() || holo.on() || air.on() || holoOverlay() || !gapOk()) return; // スマホ: 前の 3D から 12 秒あける
     if (!holoDone && holoRoomOf(room)) return; // 部屋紹介がまだ (BOOST のあとに流し直す) → そのあとで
     if (!slOk()) return;
     slPending = false; slDone = true; markDone({ sl: true }); slNext = () => {}; air.starlink();
@@ -840,8 +850,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let ckSet: string | null = null, ckDefault: string | null = null;
   void QRCode.toDataURL(CHECKIN_DEFAULT_URL, { margin: 1, width: 560, errorCorrectionLevel: "M", color: { dark: "#0a5bc4", light: "#ffffff" } }).then((u) => { ckDefault = u; if (!ckSet) checkinUrl = u; }).catch(() => {});
   /* Wi-Fi の QR (ローミングが遅いときは、先に Wi-Fi につないでからチェックイン) */
-  let wifiImg: string | null = null;
-  void QRCode.toDataURL(wifiQrText(), { margin: 1, width: 560, errorCorrectionLevel: "M" }).then((u) => { wifiImg = u; }).catch(() => {});
+  let wifiImg: string | null = null, wifi = { ...GUEST_WIFI }, wifiKey = "";
+  /** Wi-Fi の QR を作る (iPad の Wi-Fi の枠の画像 + 衛星リンクの演出が読む QR の点の並び window.__cabWifi) */
+  function wifiMake(w: { ssid: string; pass: string }) {
+    const k = w.ssid + "\n" + w.pass; if (k === wifiKey) return; wifiKey = k; wifi = { ssid: w.ssid, pass: w.pass };
+    const txt = wifiQrText(wifi);
+    void QRCode.toDataURL(txt, { margin: 1, width: 560, errorCorrectionLevel: "M" }).then((u) => { if (wifiKey === k) wifiImg = u; }).catch(() => {});
+    try { const q = QRCode.create(txt, { errorCorrectionLevel: "M" }); const n = q.modules.size, d = q.modules.data; let m = ""; for (let i = 0; i < n * n; i++) m += d[i] ? "1" : "0"; (window as any).__cabWifi = { ssid: wifi.ssid, pass: wifi.pass, n, m }; } catch { /* ignore */ }
+  }
+  wifiMake(GUEST_WIFI);
   function showCk(mode: "ck" | "wifi") {
     const W = WIFI_T[lang] ?? WIFI_T.en, esc2 = (x: string) => x.replace(/[<&>]/g, "");
     $("ckTabC").classList.toggle("on", mode === "ck"); $("ckTabW").classList.toggle("on", mode === "wifi");
@@ -850,7 +867,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (wifiImg) ($("ckImg") as HTMLImageElement).src = wifiImg;
       setText("ckK", "GUEST Wi-Fi · SCAN WITH YOUR PHONE"); setText("ckT", W.title);
       $("ckS").innerHTML = W.steps.map((x) => `<li>${esc2(x)}</li>`).join("");
-      $("ckW").innerHTML = `<div><small>${esc2(W.ssid)}</small><b>${esc2(GUEST_WIFI.ssid)}</b></div><div><small>${esc2(W.pass)}</small><b>${esc2(GUEST_WIFI.pass)}</b></div>${checkinUrl ? `<button data-ck="ck">🛂 ${esc2(W.ck)} ›</button>` : ""}`;
+      $("ckW").innerHTML = `<div><small>${esc2(W.ssid)}</small><b>${esc2(wifi.ssid)}</b></div><div><small>${esc2(W.pass)}</small><b>${esc2(wifi.pass)}</b></div>${checkinUrl ? `<button data-ck="ck">🛂 ${esc2(W.ck)} ›</button>` : ""}`;
     } else {
       const [title, steps] = CHECKIN_T[lang] ?? CHECKIN_T.en;
       ($("ckImg") as HTMLImageElement).src = checkinUrl!; setText("ckK", "CHECK-IN · SCAN WITH YOUR PHONE"); setText("ckT", title);
@@ -888,6 +905,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   async function depart(id: string, s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h") {
     await new Promise((r) => setTimeout(r, 1500));
     if (trip?.id !== id) return;
+    if (air.depMode() === "unit01") {
+      // 1 号車の出発シーケンス: 忘れ物チェックは演出の中 (声を重ねない)。少しあとの「お部屋に忘れ物は？」も出さない
+      ai.departDone();
+      for (let i = 0; i < 40 && (voiceN > 0 || ai.busy()); i++) await new Promise((r) => setTimeout(r, 250));
+      if (trip?.id !== id || arrived || air.on() || airEarly) return;
+      holo.stop();
+      air.depart({ s, flight: gInfo?.flight ?? null, km: R.total / 1000, min: baseMin || null, hum: aiHumor });
+      return;
+    }
     await ai.forgot();
     for (let i = 0; i < 40 && (voiceN > 0 || ai.busy()); i++) await new Promise((r) => setTimeout(r, 250));
     await new Promise((r) => setTimeout(r, 700));
@@ -1019,7 +1045,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
 
   /* ---------- 待機中の手動ガイド (⚙ から。お部屋と言語を選んで押したときだけ流れる) ---------- */
-  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "stop", r: CabinRoom | null, l: GLang): boolean {
+  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "stop", r: CabinRoom | null, l: GLang): boolean {
     if (trip) return false;
     qrHide(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin();
     if (k === "stop") return true;
@@ -1029,6 +1055,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (k === "wifi") { showWifi(); return true; }
     /* 🛰 衛星リンクの演出を試しに流す (メニューで選んでいる版) */
     if (k === "sat") { holo.stop(); air.starlink(); return true; }
+    /* 🚗 1 号車の出発シーケンスを試しに流す (関空 T1 行き) */
+    if (k === "dep") { holo.stop(); air.depart({ s: "dep_t1", hum: aiHumor }); return true; }
     /* エントランスの鍵 (スマートキー) の QR: ゲストが自分のスマホで読んで開ける。到着画面と同じもの */
     if (k === "keyqr") { if (!qrLinks().key) return false; void showKeyQr(); return true; }
     /* コンシェルジュ (鍵・お部屋・地図の入口) の QR */
@@ -1069,5 +1097,6 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     airOn: () => air.on(),
     welcome: (g) => { if (!trip || trip.dir !== "in" || arrived || wcDone) return; wcWant = g; },
     pickArrive: (g) => { if (!arriveNew()) return; holo.stop(); airTrip = g.tripId ?? null; air.arrive({ s: g.place === "rinku" ? "pickr1" : g.place === "r833" ? "pickr2" : g.hineno ? "pickh" : g.t2 ? "pick2" : "pick", name: g.name, flight: g.flight, room: g.room, lang: "ja" }); },
+    setWifi: (w) => { if (w && typeof w.ssid === "string" && w.ssid && typeof w.pass === "string") wifiMake(w); },
     setCheckin: (u) => { ckSet = u; checkinUrl = u || ckDefault; const b = root.querySelector<HTMLElement>('#aq [data-q="ck"]'); if (b) b.style.display = checkinUrl ? "" : "none"; } };
 }

@@ -40,6 +40,7 @@ export function playFxUrl(ac: AudioContext | null, url: string): void {
     const p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((b) => new Promise<AudioBuffer | null>((ok) => ac.decodeAudioData(b, ok, () => ok(null)))).catch(() => null);
     fxCache.set(url, p); void p.then((b) => { if (!b) fxCache.delete(url); });
+    while (fxCache.size > 24) fxCache.delete(fxCache.keys().next().value as string); // 古い音から捨てる (iPhone のメモリ。長く走っても増え続けない)
   }
   void fxCache.get(url)!.then((buf) => {
     if (!buf) { const a = new Audio(url); a.play().catch(() => {}); return; }

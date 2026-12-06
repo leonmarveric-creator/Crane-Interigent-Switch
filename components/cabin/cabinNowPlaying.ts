@@ -230,18 +230,20 @@ export function createNowPlaying(c: NpCtx): NpView {
   }
 
   /* ---------- 毎フレーム ---------- */
-  let sideT = 0;
+  let sideT = 0, holoT = 0;
   function loop(now: number) {
     const isOn = on() && stage.classList.contains("trip");
-    stage.classList.toggle("np-on", isOn); stage.dataset.np = mode;
-    $("npFullBtn").classList.toggle("off", !isOn);
+    // 毎コマ同じ値を書き込むと、iPhone が画面の見た目を計算し直すことがある → 変わったときだけ
+    if (stage.classList.contains("np-on") !== isOn) stage.classList.toggle("np-on", isOn); if (stage.dataset.np !== mode) stage.dataset.np = mode;
+    { const b = $("npFullBtn"); if (b.classList.contains("off") === isOn) b.classList.toggle("off", !isOn); }
     const want = isOn && mode === "C";
     if (want !== open) {
       open = want;
       if (open) { stage.dataset.np = "C"; requestAnimationFrame(() => { if (!sceneDone) sceneDone = scene(); moveIn(); texts(); side(); fLi = -2; requestAnimationFrame(fx); }); }
       else moveOut();
     }
-    if (isOn && !(window as any).__CAB_BG) { if (mode === "H") holo(); else if (open) { full(); if (now - sideT > 1000) { sideT = now; side(); } } }
+    const LT = (window as any).__CAB_LITE, due = !LT || now - holoT > 100; if (due) holoT = now; // スマホ: 歌詞の確認は 1 秒 10 回で十分
+    if (isOn && !(window as any).__CAB_BG && due) { if (mode === "H") holo(); else if (open) { full(); if (now - sideT > 1000) { sideT = now; side(); } } }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

@@ -21,7 +21,11 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     else if (m.end) stop();
   }
   /** スマホ (軽量): ホログラムの間は、うしろの地図を描かない */
-  function lite(on: boolean) { const w = window as any; if (!w.__CAB_LITE) return; try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } document.documentElement.classList.toggle("holoon", on); setTimeout(() => document.documentElement.classList.toggle("holoon", on && !!fr), on ? 800 : 0); }
+  function lite(on: boolean) { const w = window as any; if (!w.__CAB_LITE) return;
+    // うしろの車内画面 (地図・HUD・歌詞・AI の絵) を本当に止める (到着の演出と同じ)。
+    // 前は地図を見えなくするだけで、裏では描き続けていた → ホログラムの 3D と重なって iPhone 12 のメモリが足りず落ちていた
+    w.__CAB_FX = on; w.__CAB_BG = on ? true : !!w.__CAB_BGP;
+    try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } document.documentElement.classList.toggle("holoon", on); setTimeout(() => document.documentElement.classList.toggle("holoon", on && !!fr), on ? 800 : 0); }
   function stop() {
     timers.forEach(clearTimeout); timers = []; window.removeEventListener("message", onMsg);
     const f = fr; fr = null; opts = null; if (!f) return;

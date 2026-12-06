@@ -1,9 +1,15 @@
 <!doctype html>
-<html lang="ja"><head><script>/* ホログラムの画質: q=std (そのまま) / lite (画質 1 倍) / ul (画質 0.6 倍・30 コマ・光のにじみ無し)。window.__Q か URL の q */
+<html lang="ja"><head><script>/* 30 秒版 (short=1): 演出の中の時計を場面ごとに速める (声のところは普通の速さ)。動きは時間で進むので、速めても形はそのまま */
+(function(){if(!/[?&]short=1/.test(window.__Q||location.search))return;var pn=performance.now.bind(performance),k=1,base=pn(),off=0,now=function(){return base+off+(pn()-base)*k};
+ window.__sp=function(v){var r=pn();off=now()-r;base=r;k=v};window.__spk=function(){return k};performance.now=now;var d0=Date.now(),p0=pn();Date.now=function(){return d0+(now()-p0)};
+ var st=window.setTimeout.bind(window),si=window.setInterval.bind(window),raf=window.requestAnimationFrame.bind(window);window.__st0=st;
+ window.setTimeout=function(f,t){var a=[].slice.call(arguments,2);return st.apply(window,[f,(t||0)/k].concat(a))};window.setInterval=function(f,t){var a=[].slice.call(arguments,2);return si.apply(window,[f,(t||0)/k].concat(a))};
+ window.requestAnimationFrame=function(cb){return raf(function(){cb(now())})};window.__SHORT=1})();</script>
+<script>/* ホログラムの画質: q=std (そのまま) / lite (画質 1 倍) / ul (画質 0.6 倍・30 コマ・光のにじみ無し)。window.__Q か URL の q */
 (function(){var s=(window.__Q||location.search||"")+"",m=s.match(/[?&]q=(std|lite|ul)/),q=m?m[1]:(/[?&](lite|lt)=?1?/.test(s)?"lite":"std");window.__HQ=q;
- var X=/[?&]xs=1/.test(s);if(q!=="std"){var pr=X?0.8:q==="ul"?0.6:1;try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return pr},configurable:true})}catch(e){}
+ var X=/[?&]xs=1/.test(s);if(q!=="std"){var pr=X?0.7:q==="ul"?0.6:1;try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return pr},configurable:true})}catch(e){}
   var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t)){o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"})}return gc.call(this,t,o)}}
- if(q==="ul"||X){var raf=window.requestAnimationFrame.bind(window),P=1000/30;window.requestAnimationFrame=function(cb){return raf(function f(t){if(Math.floor(t/P)===Math.floor((t-1000/60)/P))return raf(f);cb(t)})}}
+ if(q==="ul"||X){var raf=window.requestAnimationFrame.bind(window),P=X?1000/24:1000/30;window.requestAnimationFrame=function(cb){return raf(function f(t){if(Math.floor(t/P)===Math.floor((t-1000/60)/P))return raf(f);cb(t)})}}
  var n=0,t0=0;(function c(t){window.requestAnimationFrame(c);n++;if(t-t0>1000){window.__fps=n;n=0;t0=t}})(0)})();
 </script>
 <script>/* 落ちないための見張り: xs=1 は大きな画像を半分の大きさで読む / safe=1 (前に落ちた演出) はさらに軽く / 3D が止まったら親に知らせてすぐ閉じる */
@@ -255,7 +261,7 @@ let SC="t1",LG="zh";
 [["sgS","s"],["sgL","l"]].forEach(([id,k])=>document.querySelectorAll(`#${id} b`).forEach(b=>b.onclick=()=>{document.querySelectorAll(`#${id} b`).forEach(x=>x.classList.toggle("on",x===b));if(k==="s")SC=b.dataset.s;else LG=b.dataset.l}));
 setInterval(()=>{$("clk").textContent=new Date().toLocaleTimeString("ja-JP",{hour12:false})},500);
 /* ===== three ===== */
-const UL=window.__HQ==="ul",LT=UL||window.__HQ==="lite"||/[?&]lt=1/.test(window.__Q||location.search);const W=SW,H=SH,R=new THREE.WebGLRenderer({canvas:$("gl"),antialias:!LT});const PR=LT?1:Math.min(2,devicePixelRatio||1);R.setPixelRatio(PR);R.setSize(W,H,false);R.setClearColor(0x02060c,1);
+const UL=window.__HQ==="ul",LT=UL||window.__HQ==="lite"||/[?&]lt=1/.test(window.__Q||location.search);const W=SW,H=SH,R=new THREE.WebGLRenderer({canvas:$("gl"),antialias:!LT});const PR=LT?(window.__XS?Math.min(1,devicePixelRatio||1):1):Math.min(2,devicePixelRatio||1);R.setPixelRatio(PR);R.setSize(W,H,false);R.setClearColor(0x02060c,1);
 const scene=new THREE.Scene();const F0=PH?(WR<.6?58:48):38,cam=new THREE.PerspectiveCamera(F0,W/H,1,8000);
 let composer=null;if(!LT)try{composer=new THREE.EffectComposer(R);composer.addPass(new THREE.RenderPass(scene,cam));composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(W,H),.62,.45,.42))}catch(e){}
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),HC=new THREE.Color(0x48c8ff),GC=new THREE.Color(0xffb347),WC=new THREE.Color(0xbff2ff);
@@ -784,15 +790,18 @@ async function r2Tour(my){const TY=18,RED=0xff4d5e,BLU=0x2f7bff;await wait(600);
 
 /* ドローン: メインの建物のまわりを回ってから近づく (全部の場面) */
 async function droneOrbit(my){const C=(S.mainC||V(0,12,0)).clone(),R0=S.orbR||320,H0=S.orbH||170;const a0=Math.atan2(cam.position.z-C.z,cam.position.x-C.x);
- if(S.place){const W0=V(C.x+Math.cos(a0)*R0*1.5,R0*1.05,C.z+Math.sin(a0)*R0*1.5);$("hS").textContent="ARRIVAL POINT";setShot(u=>{const k=sm(u/4.5);return{p:W0.clone().lerp(V(C.x+Math.cos(a0)*R0*1.25,R0*.85,C.z+Math.sin(a0)*R0*1.25),k),l:C.clone().setY(0),k:.06}});COS.forEach(o=>o.on=true);
+ if(S.place){const W0=V(C.x+Math.cos(a0)*R0*1.5,R0*1.05,C.z+Math.sin(a0)*R0*1.5);$("hS").textContent="ARRIVAL POINT";setShot(u=>{const k=sm(u/3.2);return{p:W0.clone().lerp(V(C.x+Math.cos(a0)*R0*1.25,R0*.85,C.z+Math.sin(a0)*R0*1.25),k),l:C.clone().setY(0),k:.06}});COS.forEach(o=>o.on=true);
   $("welS").textContent="ARRIVAL POINT · 到着地点";$("welT").innerHTML=`<span style="font-size:32px;letter-spacing:.22em">${S.place[0]}</span>`+`<div style="font-size:22px;letter-spacing:.12em;margin-top:10px;color:#ffe2b8">${S.place[1][LG]||S.place[1].en}</div>`;$("wel").classList.add("on");snd("welcome",.6);hxMsg(S.place[0]);
-  await wait(4600);$("wel").classList.remove("on");if(run!==my)return;COS.forEach(o=>o.on=false)}
- $("hS").textContent="DRONE · ORBIT";hxGlitch();snd("route",.6);fx.grain(2.5);nz(0,9,.05,300,1800,.8,"lowpass");
+  await wait(3200);$("wel").classList.remove("on");if(run!==my)return;COS.forEach(o=>o.on=false)}
+ /* 短く・洗練: 1 回転 (約 12 秒) → 斜めに滑り込む 110° の弧 + 高さを下げる (5.2 秒) → ロックして素早く寄る (1.8 秒)。合計 約 7 秒 (到着地点の表示 3.2 秒と合わせて 約 10 秒) */
+ $("hS").textContent="DRONE · APPROACH";hxGlitch();snd("route",.6);fx.grain(1.6);nz(0,5.2,.05,300,2200,.7,"lowpass");
  hxAcq(()=>C.clone(),S.title,"MAIN STRUCTURE",()=>cam.position);
- setShot(u=>{const k=sm(u/8.5),a=a0+k*Math.PI*1.55,r=R0*(1-.45*k),h=H0*(1-.55*k)+C.y*.9;return{p:V(C.x+Math.cos(a)*r,h,C.z+Math.sin(a)*r),l:C.clone().add(V(0,-C.y*.4,0)),k:.06}});
- await wait(8600);if(run!==my)return;hxLock("STRUCTURE LOCKED · "+S.title);snd("lock",.6);
- const a1=a0+Math.PI*1.55;setShot(u=>{const k=sm(u/3.6),r=R0*.55*(1-.18*k),h=H0*.45*(1-.15*k)+C.y*.9;return{p:V(C.x+Math.cos(a1+k*.35)*r,h,C.z+Math.sin(a1+k*.35)*r),l:C.clone(),k:.07}});
- await wait(3600);hxFree()}
+ const da=Math.PI*.6,ease3=x=>{x=Math.max(0,Math.min(1,x));return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+ setShot(u=>{const k=ease3(u/5.2),a=a0+k*da,r=R0*(1-.38*k),h=H0*(1-.45*k)+C.y*.9;return{p:V(C.x+Math.cos(a)*r,h,C.z+Math.sin(a)*r),l:C.clone().add(V(0,-C.y*.4*(1-k),0)),k:.1}});
+ await wait(3500);if(run!==my)return;hxLock("STRUCTURE LOCKED · "+S.title);snd("lock",.6);hxGlitch();
+ await wait(1700);if(run!==my)return;
+ const a1=a0+da;setShot(u=>{const k=ease3(u/1.8),r=R0*.62*(1-.2*k),h=H0*.55*(1-.12*k)+C.y*.9;return{p:V(C.x+Math.cos(a1+k*.12)*r,h,C.z+Math.sin(a1+k*.12)*r),l:C.clone(),k:.12}});
+ await wait(1800);hxFree()}
 async function playDest(my){const air=!!S.air,tt={zh:["✈ 去机场的路线","📷 把这张图存到手机","🧳 忘记的东西检查"],en:["✈ Way to the airport","📷 Save this picture","🧳 Belongings check"],ko:["✈ 공항 가는 길","📷 이 그림 저장하기","🧳 소지품 확인"],ja:["✈ 空港までの道順","📷 この絵をスマホに保存","🧳 忘れ物チェック"]}[LG];
  $("a1").textContent=tt[0];$("a2").textContent=tt[1];$("a3").textContent=tt[2];$("recK").textContent=air?"TERMINAL":"STATION";$("recV").textContent=air?S.gate:(S.stn||"RINKU")+" · "+S.gate;
  const rows=chk(air?[["POWER CORE","OK"],["HOLO PROJECTOR ARRAY","OK"],["SITE MODEL · KIX "+S.gate,"LOADED"],["RUNWAY · ILS","ONLINE"],["FLIGHT "+GU.fl+"","ON TIME","g"],["CRANE NEST · 1号車","INBOUND","g"]]:[["POWER CORE","OK"],["HOLO PROJECTOR ARRAY","OK"],["SITE MODEL · "+(S.stn||"RINKU"),"LOADED"],["ROUTE · "+S.gate,"MAPPED"],[S.stn?"JR · KANKU RAPID":"TRAIN · KIX","ON TIME","g"],["CRANE NEST · 1号車","INBOUND","g"]]);
@@ -1147,7 +1156,7 @@ async function approach(my,k,B,BL){const R=buildRegion(k);table.visible=false;ri
  setTimeout(()=>{cs.forEach(o=>{o.d.remove();const i=COS.indexOf(o);if(i>=0)COS.splice(i,1)});hxFree()},1400);await at(6800)}
 
 async function play(){reset();{const r=document.querySelector("#rec .nm");if(r)r.textContent=GU.nm;const g=document.querySelectorAll("#rec .g div");if(g[0])g[0].innerHTML="<span>"+(SC==="hin"||/^pick[hr]/.test(SC)?"TRAIN":"FLIGHT")+"</span>"+GU.fl;if(g[1]&&/^pick[hr]/.test(SC))g[1].innerHTML="<span>STATION</span>"+(SC==="pickh"?"HINENO":SC==="pickr1"?"RINKU · ESC.":"RINKU · EXIT 5");if(g[2])g[2].style.display="none";if(g[3])g[3].innerHTML="<span>ROOM</span>"+(GU.rm||"CRANE NEST");const b=document.querySelector("#board b");if(b)b.textContent=GU.nm.replace(/ ×\d+$/,"");const bs=document.querySelector("#board span");if(bs)bs.textContent="WELCOME · 欢迎光临 · ようこそ";const be=document.querySelector("#board em");if(be)be.textContent=GU.fl+(/^pick[hr]/.test(SC)?" · ARRIVED":" · LANDED");const bsm=document.querySelector("#board small");if(bsm)bsm.textContent=/^pick[hr]/.test(SC)?"WELCOME TO IZUMISANO · CRANE NEST":"WELCOME TO JAPAN · CRANE NEST"}$("hK").textContent="ASTRAEA · ARRIVAL PROJECTION";$("board").onclick=()=>$("board").classList.remove("on");const my=run;$("start").style.display="none";$("again").style.display="none";
- S=build(SC);$("hT").textContent=S.title;$("rV").textContent=S.gate;$("rK").textContent=S.cmp?"ROUTE":S.pick?"PICKUP":S.air?"GATE":"STOP";
+ S=build(SC);try{R.compile(scene,cam)}catch(e){} /* 建物の 3D の描き方を先に準備 (現れる瞬間に固まらないように) */$("hT").textContent=S.title;$("rV").textContent=S.gate;$("rK").textContent=S.cmp?"ROUTE":S.pick?"PICKUP":S.air?"GATE":"STOP";
  T0=performance.now();A().resume();hxOn(!!S.pick);if(S.cmp){await wait(1900)}else{await approach(my,SC,SC==='pickr2'?V(-470,60,330):SC==='pickr1'?V(440,60,360):S.stn?V(-240,60,230):S.pick?V(-320,40,400):SC==='r1'?V(440,60,360):SC==='r2'?V(-470,60,330):V(-460,40,400),SC==='pickr2'?V(-60,30,-30):SC==='pickr1'?V(40,30,-30):S.stn?V(-20,10,-50):S.pick?V(20,10,40):SC==='r1'?V(40,30,-30):SC==='r2'?V(-60,30,-30):V(0,10,0))}if(run!==my)return;if(S.bst)await playBst(my);else if(S.dep)await playDep(my);else if(S.cmp)await playCmp(my);else if(S.pick)await playPick(my);else await playDest(my)}
 $("navGo").onclick=()=>{if(!S.cmp){const l={zh:"zh-hans",ja:"ja",en:"en",ko:"ko"}[LG];VA.pause();location.href=`/airport/guide.html#cab&l=${l}&m=train&d=t1&r=${S.gate==="EX5"?2:1}&s=2`;return}const l={zh:"zh-hans",ja:"ja",en:"en",ko:"ko"}[LG];$("gf").src=GURL+(S.cmp?`#cab&l=${l}&m=train&d=t1&r=1&s=0`:`#cab&l=${l}&m=train&d=t1&r=${S.gate==="EX5"?2:1}&s=2`);$("gnav").classList.add("on");VA.pause();snd("split",.6)};
 $("gnavX").onclick=()=>{$("gnav").classList.remove("on");$("gf").src="about:blank"};
@@ -1170,4 +1179,10 @@ cam.position.set(0,420,760);cam.lookAt(0,60,0);
 </script>
 <script>(function(){const q=new URLSearchParams((window.__Q||location.search));const l=q.get("l");if(["zh","ja","en","ko"].includes(l))LG=l;const s=q.get("s");if(["t1","t2","r1","r2","pick","pick2","hin","pickh","pickr1","pickr2","dep_t1","dep_t2","dep_r","dep_h","bst","cmp"].includes(s))SC=s;
  window.__setImgs=a=>{if(Array.isArray(a)&&a.length){IM.length=0;a.forEach(x=>IM.push(x))}};window.__setQr=v=>{const b=document.querySelector("#nav .qr svg");if(b)b.outerHTML=v;const n=document.querySelector("#nav .qr svg");if(n){n.style.width="84px";n.style.height="84px";n.style.background="#fff"}};
- setTimeout(()=>{try{A().resume()}catch(e){}play()},700)})();</script></body></html>
+ setTimeout(()=>{try{A().resume()}catch(e){}play()},700)})();</script><script>/* 30 秒版の進め方: 始まり (接近) 3 倍 → 建物のホログラムが組み上がる所は普通の速さ (速めると iPhone が固まることがある) → 名前の札 2.5 倍 → 建物のまわりのカメラは普通 → 着くまで 4 倍 → 到着のひとことを普通の速さで流して終わり (お迎えは、名前のボードを出すひとこと) */
+(function(){if(!window.__SHORT)return;var st=window.__st0,ph=0,said=0;window.__sp(3);
+ var od=droneOrbit;droneOrbit=async function(my){window.__sp(1);ph=2;try{return await od(my)}finally{ph=3;window.__sp(4)}};
+ var os=say,fin=false;say=function(k){if(S&&(S.dep||S.cmp||S.bst))return os(k);if(fin)return Promise.resolve();/* 終わったあとの案内の画面では、ほかのひとことは流さない */if(ph>=3&&S&&S.pick&&said===0){said++;return Promise.resolve()}if(ph>=3){window.__sp(1)}var p=os(k);if(ph>=3){said++;var need=S&&S.pick?2:1;if(said===need)p.then(function(){fin=true;st(function(){try{parent.__cabAirDone&&parent.__cabAirDone()}catch(e){}try{window.__shortDone&&window.__shortDone()}catch(e){}},1500)})}return p};
+ (function chk(){var h="";try{h=document.getElementById("hS").textContent}catch(e){}if(S&&(S.dep||S.cmp||S.bst)){window.__sp(1);return}
+  if(ph===0&&/HOLO SCAN|SITE SCAN/.test(h)){ph=1;window.__sp(1)}if(ph<=1&&/STRUCTURE LOCKED|PICKUP POINT/.test(h)){ph=1.5;window.__sp(2.5)}st(chk,100)})()})();</script>
+</body></html>

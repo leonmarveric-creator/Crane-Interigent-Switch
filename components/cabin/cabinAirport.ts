@@ -26,8 +26,10 @@ export function createAirport(c: AirportCtx) {
   let el: HTMLElement | null = null, fr: HTMLIFrameElement | null = null, duckT = 0, closeT = 0, maxT = 0, dogT = 0, cur: string | null = null, closedAt = 0;
   fxSafeInit();
   /** 衛星リンクの演出: new (最新・既定) / v1 / old */
-  const satMode = (): "new" | "v1" | "old" => { try { const v = localStorage.getItem("cabSat"); return v === "old" || v === "v1" ? v : "new"; } catch { return "new"; } };
+  const satMode = (): "holo" | "new" | "v1" | "old" => { try { const v = localStorage.getItem("cabSat"); return v === "old" || v === "v1" || v === "new" ? v : "holo"; } catch { return "holo"; } };
   const satNew = () => satMode() !== "old";
+  /** お見送りの出発の演出: unit01 (既定) = 1 号車の出発シーケンス (忘れ物チェック・点検・分解・ライト・ルート) / holo = 前の出発のホログラム */
+  const depMode = (): "unit01" | "holo" => { try { return localStorage.getItem("cabDep") === "holo" ? "holo" : "unit01"; } catch { return "unit01"; } };
   const lite = () => { try { return localStorage.getItem("cabAirFull") !== "1"; } catch { return true; } }; // 古い iPad でも軽く動くように、普段は軽量版
   function mount() {
     if (el) return;
@@ -122,9 +124,24 @@ export function createAirport(c: AirportCtx) {
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 6 * 60 * 1000);
   }
+  /** 🚗 1 号車の出発シーケンス (お見送りの出発直後)。public/cabin/air/depart.html。忘れ物チェックの声も中に入っている (約 40 秒) */
+  function depart(o: { s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h"; flight?: string | null; km?: number | null; min?: number | null; hum?: boolean }) {
+    if (off()) { skip(); return; }
+    const fr = frame(); if (!el || !fr) return; fx(true); guard("dep_unit01");
+    const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
+    const q = new URLSearchParams({ s: o.s, l: c.lang(), hum: o.hum ? "1" : "0" });
+    if (o.flight) q.set("fl", o.flight); if (o.km) q.set("km", o.km.toFixed(1)); if (o.min) q.set("min", String(Math.round(o.min)));
+    const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); } // スマホ: 光の点 1/3・画質 0.7 倍・24 コマ
+    w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1500); };
+    fr.onload = null;
+    fr.src = `/cabin/air/depart.html?${q}`; el.classList.add("on");
+    clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
+    clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
+  }
   /** 🛰 Starlink の衛星リンク (お迎え: 部屋紹介のあと → Wi-Fi の QR へ)。
    *   iPad のメニューで選ぶ (localStorage cabSat):
-   *     new (既定) = satlink.html  … 最新: レーザー網・軌道の飛び抜け・データの経路 (約 22 秒)
+   *     holo (既定) = satlink2.html … ホログラムの地球 (本格版): 組み上がる地球・衛星 3 機とつながる・閃光と光の波・世界 24 都市へ・最後に Wi-Fi の QR (約 30 秒 + QR 13 秒)
+   *     new        = satlink.html  … レーザー網・軌道の飛び抜け・データの経路 (約 22 秒)
    *     v1         = satlink1.html … ホログラムの地球 + 衛星群 (約 18 秒)
    *     old        = starlink.html … 以前の演出 (約 45 秒) */
   function starlink() {
@@ -134,7 +151,7 @@ export function createAirport(c: AirportCtx) {
     const hq = (window as any).__CAB_HQ as string | undefined;
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1200); };
     fr.onload = null;
-    fr.src = `/cabin/air/${({ new: "satlink", v1: "satlink1", old: "starlink" } as const)[satMode()]}.html?l=${c.lang()}${hq ? `&${holoQs(hq)}` : ""}${sq(gk)}`; el.classList.add("on");
+    fr.src = `/cabin/air/${({ holo: "satlink2", new: "satlink", v1: "satlink1", old: "starlink" } as const)[satMode()]}.html?l=${c.lang()}${hq ? `&${holoQs(hq).replace("q=lite&xs=1", "q=ul&xs=1") /* スマホ: 光のにじみ無し・画素 0.8 倍・30 コマ (連絡橋でカクカクしないように) */}` : ""}${sq(gk)}`; el.classList.add("on");
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
   }
@@ -144,12 +161,12 @@ export function createAirport(c: AirportCtx) {
     const fr = frame(); if (!el || !fr) return; fx(true); guard("welcome");
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const hq = (window as any).__CAB_HQ as string | undefined;
-    const q = new URLSearchParams({ l: c.lang() }); if (o.name) q.set("nm", o.name); if (o.cc) q.set("cc", o.cc); if (o.pax) q.set("np", String(o.pax)); if (hq) { q.set("q", hq === "xs" || hq === "off" ? "lite" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); } if (fxSafe("welcome")) q.set("safe", "1");
+    const q = new URLSearchParams({ l: c.lang() }); if (o.name) q.set("nm", o.name); if (o.cc) q.set("cc", o.cc); if (o.pax) q.set("np", String(o.pax)); if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); } /* スマホ: 光のにじみ無し・小さい地球の写真 */ if (fxSafe("welcome")) q.set("safe", "1");
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1200); };
     fr.onload = null;
     fr.src = `/cabin/air/welcome.html?${q}`; el.classList.add("on");
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
   }
-  return { open, arrive, starlink, welcome, close, satNew, satMode, /** 前の演出を閉じてからの時間 (ms) */ since: () => Date.now() - closedAt, setImgs: (u: string[]) => { imgs = u.slice(0, 30); }, on: () => !!el?.classList.contains("on") };
+  return { open, arrive, depart, depMode, starlink, welcome, close, satNew, satMode, /** 前の演出を閉じてからの時間 (ms) */ since: () => Date.now() - closedAt, setImgs: (u: string[]) => { imgs = u.slice(0, 30); }, on: () => !!el?.classList.contains("on") };
 }

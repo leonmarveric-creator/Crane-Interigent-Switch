@@ -1323,3 +1323,21 @@ html.lite .cab .rec.tm .tmr:after{animation:none;display:none}
 
 /* 📱 スマホ (軽量): 文字・道の「ぼかし」も切る (動きは同じ。ぼかし入りの動きは lib/cabinLiteCss でぼかし無しに置き換え) */
 html.lite .cab .boostT .bn,html.lite .cab .arrive .ak,html.lite .cab .dhmap path.dhbg{filter:none!important}
+
+/* スマホ (lite): 描き直しが重いくり返しの動き (線の流れ・光の帯・光のにじみの点滅) は 1 秒 15 コマで動かす。動きはそのまま、iPhone の描き直しは 1/4 */
+html.lite .cab .rt-flow{animation-timing-function:steps(15)!important}
+html.lite .cab .cap .wv i{animation-timing-function:steps(8)!important}
+html.lite .cab .aq button::after{animation-timing-function:steps(48)!important}
+html.lite .cab .hbeam::after{animation-timing-function:steps(90)!important}
+html.lite .cab .cbar i{animation-timing-function:steps(15)!important}
+html.lite .cab .boostT .bn em{animation-timing-function:steps(24)!important}
+html.lite .cab .f2car{animation-timing-function:steps(30)!important}
+html.lite .cab .dhnpq i{animation-timing-function:steps(14)!important}
+html.lite .cab .dhmap path.dhflow{animation-timing-function:steps(16)!important}
+html.lite .cab .bhud .floor{animation-timing-function:steps(7)!important}
+html.lite .cab .boostP .cells i{animation-timing-function:steps(18)!important}
+html.lite .cab .boostT.mini .bchip{animation-timing-function:steps(24)!important}
+html.lite .cab .gdOrb{animation-timing-function:steps(24)!important}
+html.lite .cab .dhwb .nm{animation-timing-function:steps(36)!important}
+html.lite .cab .dh.jv .dhjvb i{animation-timing-function:steps(24)!important}
+html.lite .cab .box.trn-on::after{animation-timing-function:steps(75)!important}

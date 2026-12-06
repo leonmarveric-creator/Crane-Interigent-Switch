@@ -18,7 +18,7 @@ import { BUILTIN_PHOTOS } from "@/lib/cabinPhotos";
 import { BOOST_INIT, CRANE_NEST, PLACES, PLACE_KEYS, acModeFor, boostPrepDue, boostStep, dist, placeFromText, type LL, type PlaceKey } from "@/lib/cabinGeo";
 import type { DRes } from "@/lib/driverLogic";
 import type { RoomPrep } from "@/lib/cabinRoomPrep";
-import { cabinStart, cabinBoard, cabinRoomPrepStop, cabinPos, cabinEnd, cabinSetQuiet, cabinSetHumor, cabinSetBoostSfx, cabinSetVoiceMode, cabinAiCmd, cabinCheckinQrUploadUrl, cabinSetCheckinQr, cabinRenameDevice, cabinDeleteDevice, cabinPhotoUploadUrl, cabinSetRoomPhoto, cabinRoomIcons, cabinIconUploadUrl, cabinSetRoomIcon, cabinArriveImages, cabinArriveUploadUrl, cabinSetArriveImages , driverAllOff, cabinAutoAlert , cabinSetPlacePoint, cabinPlacePoints } from "@/app/driver/actions";
+import { cabinStart, cabinBoard, cabinRoomPrepStop, cabinPos, cabinEnd, cabinSetQuiet, cabinSetHumor, cabinSetBoostSfx, cabinSetVoiceMode, cabinAiCmd, cabinCheckinQrUploadUrl, cabinSetCheckinQr, cabinSetWifi, cabinRenameDevice, cabinDeleteDevice, cabinPhotoUploadUrl, cabinSetRoomPhoto, cabinRoomIcons, cabinIconUploadUrl, cabinSetRoomIcon, cabinArriveImages, cabinArriveUploadUrl, cabinSetArriveImages , driverAllOff, cabinAutoAlert , cabinSetPlacePoint, cabinPlacePoints } from "@/app/driver/actions";
 import { compressRoomPhoto, compressRoomIcon } from "@/lib/driverCover";
 import { sfx, vib } from "@/lib/driverSfx";
 import { BOOST_SFX, boostSfxFile } from "@/lib/boostSfx";
@@ -74,8 +74,8 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
   /** アストレアの確認の声 (英語) + 画面の字幕 (お父さんの言語) */
   const confirmSay = useCallback((key: string, room: string, msg: string) => {
     toast(msg);
-    // 車内画面の声 (ASTRAEA・あいさつ) が流れている間は待ってから (声を重ねない。最大 20 秒)
-    void (async () => { for (let i = 0; i < 80 && cabVoiceOn; i++) await new Promise((r) => setTimeout(r, 250)); try { void mRef.current.voiceOver(`/cabin/audio/room/${key}-${room}.mp3`, () => {}); } catch { /* 音が出せない */ } })();
+    // 車内画面の声 (ASTRAEA・あいさつ)・演出が流れている間は待ってから (声を重ねない)
+    void (async () => { for (let i = 0; i < 240 && (cabVoiceOn || cabFx.current); i++) await new Promise((r) => setTimeout(r, 250)); /* スマホだけのとき: 出発の演出 (ASTRAEA の声つき) が終わるまで待つ。最大 60 秒 */ try { void mRef.current.voiceOver(`/cabin/audio/room/${key}-${room}.mp3`, () => {}); } catch { /* 音が出せない */ } })();
   }, [toast]);
   /* ---------- 自動 ON / OFF の演出 (お父さんのスマホ: 軽量の動くホログラム) ----------
      走っていてもすぐ出す (自動で動いたことが見えるように)。ほかのアプリを見ている間だけ取っておき、
@@ -679,6 +679,7 @@ export function CabinSettings({ data, t, toast, refresh, onStart }: { data: Driv
       {!data.cabin.devices.length && <p className="note">{t("まだ iPad がありません")}</p>}
       <button className="btn" style={{ width: "100%", marginTop: 8 }} onClick={onStart}>🚗 {t("予約なしで iPad に出して出発")}</button>
       <CheckinQr url={data.cabin.checkinQr} t={t} toast={toast} refresh={refresh} />
+      <GuestWifi wifi={data.cabin.wifi} t={t} toast={toast} refresh={refresh} />
       <div className="ctitle" style={{ marginTop: 14 }}>🏠 {t("部屋の写真（iPad 用）")}</div>
       <div className="cnote">{t("写真はアップロードすると自動で小さく（横 1280px・約 100KB）します。エアコン・照明・Wi-Fi の位置をタップで合わせると、iPad の演出がその場所から出ます。")}</div>
       <div className="cphotos">
@@ -727,6 +728,30 @@ function CheckinQr({ url, t, toast, refresh }: { url: string | null; t: T; toast
         {url ? <img src={url} alt="" /> : <span className="ckempty">QR</span>}
         <label className="btn">{busy ? t("保存中…") : "🖼 " + (url ? t("変える") : t("QR 画像を選ぶ"))}<input type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void up(f); }} /></label>
         {url ? <button onClick={async () => { if (!confirm(t("チェックイン QR を外しますか？"))) return; const r = await cabinSetCheckinQr(null); if (r.ok) { toast(t("外しました")); await refresh(); } }}>{t("外す")}</button> : null}
+      </div>
+    </>
+  );
+}
+
+/* ゲスト Wi-Fi: ネットワーク名・パスワードを変えると、iPad の Wi-Fi の QR と衛星リンクの演出の QR が自動で新しくなる */
+function GuestWifi({ wifi, t, toast, refresh }: { wifi: { ssid: string; pass: string } | undefined; t: T; toast: (s: string) => void; refresh: () => Promise<void> }) {
+  const [ssid, setSsid] = useState(wifi?.ssid ?? ""), [pass, setPass] = useState(wifi?.pass ?? ""), [busy, setBusy] = useState(false);
+  useEffect(() => { setSsid(wifi?.ssid ?? ""); setPass(wifi?.pass ?? ""); }, [wifi?.ssid, wifi?.pass]);
+  const changed = !!wifi && (ssid.trim() !== wifi.ssid || pass.trim() !== wifi.pass);
+  const save = async () => {
+    if (!ssid.trim()) { toast(t("ネットワーク名を入れてください")); return; }
+    if (pass.trim().length > 0 && pass.trim().length < 8) { toast(t("パスワードは 8 文字以上です")); return; }
+    setBusy(true);
+    try { const r = await cabinSetWifi(ssid, pass); if (!r.ok) { toast(t("保存できませんでした")); return; } sfx.chord(); toast(t("✓ Wi-Fi を変えました（次の送迎から QR も新しくなります）")); await refresh(); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <div className="ctitle" style={{ marginTop: 14 }}>📶 {t("ゲスト Wi-Fi")}</div>
+      <div className="cnote">{t("Wi-Fi のパスワードを変えたら、ここも変えてください。iPad の Wi-Fi の QR と、衛星リンクの演出の最後に出る QR が自動で新しくなります。")}</div>
+      <div className="ckrow" style={{ flexWrap: "wrap", gap: 8 }}>
+        <input value={ssid} onChange={(e) => setSsid(e.target.value)} placeholder={t("ネットワーク名")} autoCapitalize="off" autoCorrect="off" spellCheck={false} style={{ flex: "1 1 140px", minWidth: 0 }} />
+        <input value={pass} onChange={(e) => setPass(e.target.value)} placeholder={t("パスワード")} autoCapitalize="off" autoCorrect="off" spellCheck={false} style={{ flex: "1 1 140px", minWidth: 0 }} />
+        <button className="btn" disabled={busy || !changed} onClick={() => void save()}>{busy ? t("保存中…") : t("保存")}</button>
       </div>
     </>
   );

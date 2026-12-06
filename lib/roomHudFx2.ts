@@ -324,7 +324,7 @@ async function run(o: RoomHudFx2) {
   document.body.appendChild(bg); requestAnimationFrame(() => bg.classList.add("in"));
   let alive = true;
   // 浮かぶ光の粒 (奥行きで大きさ・明るさが変わる。ゆっくり上へ)
-  { const dc = bg.querySelector("canvas") as HTMLCanvasElement, dx = dc.getContext("2d")!, dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  { const dc = bg.querySelector("canvas") as HTMLCanvasElement, dx = dc.getContext("2d")!, dpr = Math.min(o.lite ? 1 : 1.5, window.devicePixelRatio || 1); /* スマホ: 背景の光は 1 倍で十分 */
     const D = Array.from({ length: o.lite ? 24 : 70 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() }));
     let dl = 0;
     const dust = (ts: number) => { if (!alive) return; requestAnimationFrame(dust); if (o.lite && ts - dl < 32) return; dl = ts; // 軽量版は 30 コマ

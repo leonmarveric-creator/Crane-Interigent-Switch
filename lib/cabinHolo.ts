@@ -28,7 +28,7 @@ export const HOLO_AFTER_S = 9;
 /** 演出が終わってから到着の画面・声までの間 (秒) */
 export const HOLO_END_GAP_S = 6;
 /** 到着のホログラム (お見送り・お迎え先) を、着く何秒前に始めるか (演出の本編 ≒ 85 秒。最後のひとことが着いたころに終わる) */
-export const AIR_LEAD_S = 85;
+export const AIR_LEAD_S = 78; // 到着地点の表示 + 建物のまわりのドローンを 約 17 秒 → 約 10 秒に短くしたので、その分だけ遅く始める (前は 85)
 /** 始めてよい時間の幅 (秒): 「残り = 演出の長さ + すき間」より少し早くてもよい / 遅れてもよい */
 export const HOLO_EARLY_S = 4, HOLO_LATE_S = 15;
 /** この秒数前から ASTRAEA の雑談 (AI のひと言) を止めておく */

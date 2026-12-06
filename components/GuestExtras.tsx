@@ -14,14 +14,15 @@ import { welcomeAssets, type WelcomeQ } from "@/lib/welcomeAssets";
 export type GuestWc = { nm: string; cc: string | null; np: number; /** 車内でもう流れた */ car?: boolean };
 type Variant = "tech" | "wafu" | "magic";
 
-const T: Record<string, { h: string; s: string; c: string; cd: string; sh: string; n: string; wc: Record<Variant, string>; my: string }> = {
-  ja: { h: "あなた専用のコンシェルジュ", s: "鍵・お部屋・地図・送迎がここから開けます", c: "リンクをコピー", cd: "コピーしました", sh: "自分に送る", n: "メモ・LINE・WhatsApp などに貼って保存してください。チェックアウトまで番号なしで開けます。同行者以外には送らないでください。", wc: { tech: "WELCOME 映像を見る", wafu: "歓迎の映像を見る", magic: "魔法の歓迎を見る" }, my: "マイリンク（保存用）" },
-  en: { h: "Your personal concierge link", s: "Keys, room, map and transfers — all in one place", c: "Copy link", cd: "Copied", sh: "Send to myself", n: "Paste it into Notes, WhatsApp, LINE etc. It opens without a code until checkout — share only with your travel group.", wc: { tech: "Watch your WELCOME", wafu: "Watch your welcome", magic: "Watch your magical welcome" }, my: "My link (save it)" },
-  zh: { h: "您的专属礼宾链接", s: "钥匙、房间、地图、接送都在这里", c: "复制链接", cd: "已复制", sh: "发给自己", n: "请粘贴到备忘录、微信、WhatsApp 等保存。退房前无需密码即可打开，请只发给同行的人。", wc: { tech: "观看欢迎影像", wafu: "观看欢迎影像", magic: "观看魔法欢迎" }, my: "我的链接（请保存）" },
-  ko: { h: "나만의 컨시어지 링크", s: "열쇠·객실·지도·송영을 여기서 열 수 있어요", c: "링크 복사", cd: "복사됨", sh: "나에게 보내기", n: "메모·카카오톡·WhatsApp 등에 붙여 넣어 저장하세요. 체크아웃까지 번호 없이 열립니다. 일행 외에는 보내지 마세요.", wc: { tech: "WELCOME 영상 보기", wafu: "환영 영상 보기", magic: "마법의 환영 보기" }, my: "내 링크 (저장용)" },
+const T: Record<string, { h: string; s: string; c: string; cd: string; sh: string; n: string; wc: Record<Variant, string>; my: string; sky: Record<Variant, string> }> = {
+  ja: { h: "あなた専用のコンシェルジュ", s: "鍵・お部屋・地図・送迎がここから開けます", c: "リンクをコピー", cd: "コピーしました", sh: "自分に送る", n: "メモ・LINE・WhatsApp などに貼って保存してください。チェックアウトまで番号なしで開けます。同行者以外には送らないでください。", wc: { tech: "WELCOME 映像を見る", wafu: "歓迎の映像を見る", magic: "魔法の歓迎を見る" }, my: "マイリンク（保存用）", sky: { tech: "ASTRAEA SKY · 今夜の星空", wafu: "ASTRAEA SKY · 星見", magic: "ASTRAEA SKY · 星読み" } },
+  en: { h: "Your personal concierge link", s: "Keys, room, map and transfers — all in one place", c: "Copy link", cd: "Copied", sh: "Send to myself", n: "Paste it into Notes, WhatsApp, LINE etc. It opens without a code until checkout — share only with your travel group.", wc: { tech: "Watch your WELCOME", wafu: "Watch your welcome", magic: "Watch your magical welcome" }, my: "My link (save it)", sky: { tech: "ASTRAEA SKY · Tonight's sky", wafu: "ASTRAEA SKY · Stargazing", magic: "ASTRAEA SKY · Star reading" } },
+  zh: { h: "您的专属礼宾链接", s: "钥匙、房间、地图、接送都在这里", c: "复制链接", cd: "已复制", sh: "发给自己", n: "请粘贴到备忘录、微信、WhatsApp 等保存。退房前无需密码即可打开，请只发给同行的人。", wc: { tech: "观看欢迎影像", wafu: "观看欢迎影像", magic: "观看魔法欢迎" }, my: "我的链接（请保存）", sky: { tech: "ASTRAEA SKY · 今晚的星空", wafu: "ASTRAEA SKY · 星见", magic: "ASTRAEA SKY · 星之占读" } },
+  ko: { h: "나만의 컨시어지 링크", s: "열쇠·객실·지도·송영을 여기서 열 수 있어요", c: "링크 복사", cd: "복사됨", sh: "나에게 보내기", n: "메모·카카오톡·WhatsApp 등에 붙여 넣어 저장하세요. 체크아웃까지 번호 없이 열립니다. 일행 외에는 보내지 마세요.", wc: { tech: "WELCOME 영상 보기", wafu: "환영 영상 보기", magic: "마법의 환영 보기" }, my: "내 링크 (저장용)", sky: { tech: "ASTRAEA SKY · 오늘 밤 하늘", wafu: "ASTRAEA SKY · 별보기", magic: "ASTRAEA SKY · 별 읽기" } },
 };
 const PAGE: Record<Variant, string> = { tech: "welcome", wafu: "welcome-wafu", magic: "welcome-magic" };
 const ICON: Record<Variant, string> = { tech: "🌏", wafu: "🏮", magic: "✨" };
+const SKY_ICON: Record<Variant, string> = { tech: "🔭", wafu: "🌙", magic: "🔮" };
 
 /* 画質は端末で自動: iPad・パソコン = 標準 / スマホ = 軽量 / 古い・メモリの少ないスマホ = 超軽量 */
 function hq(): WelcomeQ {
@@ -51,8 +52,8 @@ const STY: Record<Variant, { box: string; title: string; sub: string; input: str
   },
 };
 
-export default function GuestExtras({ variant, lang, link, wc, season, admin, className = "" }: {
-  variant: Variant; lang: string; link?: string | null; wc?: GuestWc | null; season?: string | null; admin?: boolean; className?: string;
+export default function GuestExtras({ variant, lang, link, wc, season, admin, roomName, className = "" }: {
+  variant: Variant; lang: string; link?: string | null; wc?: GuestWc | null; season?: string | null; admin?: boolean; roomName?: string; className?: string;
 }) {
   const t = T[lang] ?? T.en, s = STY[variant];
   const [url, setUrl] = useState("");
@@ -70,6 +71,14 @@ export default function GuestExtras({ variant, lang, link, wc, season, admin, cl
   }, []);
   const saved = () => { try { localStorage.setItem("cn.linkSaved", "1"); } catch { /* */ } setTimeout(() => { setSmall(true); setExpand(false); }, 3000); };
   const [src, setSrc] = useState("");
+  /* ASTRAEA SKY (星空ガイド・流星群): /sky/index.html を全画面で。ページが開けたら閉じるボタンはページ側 (‹) に任せる */
+  const [sky, setSky] = useState(false), [skyReady, setSkyReady] = useState(false);
+  useEffect(() => {
+    if (!sky) return;
+    const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; const d = e.data as { sky?: string } | null; if (d?.sky === "ready") setSkyReady(true); else if (d?.sky === "close") setSky(false); };
+    window.addEventListener("message", on); return () => window.removeEventListener("message", on);
+  }, [sky]);
+  const skySrc = () => { const q = new URLSearchParams({ lang: lang === "zh-TW" ? "zh" : lang, ui: variant }); if (roomName) q.set("room", roomName); return `/sky/index.html?${q}`; };
 
   useEffect(() => {
     if (link) setUrl(link.startsWith("http") ? link : location.origin + link);
@@ -117,9 +126,12 @@ export default function GuestExtras({ variant, lang, link, wc, season, admin, cl
   };
   const share = () => { (navigator as any).share?.({ title: "Crane Nest", url }).then(saved).catch(() => {}); };
 
-  if (!link && !wc) return null;
   return (
     <div className={className}>
+      <button type="button" onClick={() => { setSkyReady(false); setSky(true); }}
+        className={`mb-2 flex w-full items-center justify-center gap-2 rounded-xl border px-4 font-semibold active:scale-[.99] ${small ? "py-2 text-xs" : "py-3 text-sm"} ${s.wcb}`}>
+        <span className="text-lg">{SKY_ICON[variant]}</span>{t.sky[variant]}
+      </button>
       {wc && (
         <button type="button" onClick={play}
           className={`mb-2 flex w-full items-center justify-center gap-2 rounded-xl border px-4 font-semibold active:scale-[.99] ${small ? "py-2 text-xs" : "py-3 text-sm"} ${s.wcb}`}>
@@ -148,6 +160,16 @@ export default function GuestExtras({ variant, lang, link, wc, season, admin, cl
           </div>
           <p className={`mt-2 text-[11px] leading-relaxed ${s.note}`}>{t.n}</p>
         </div>
+      )}
+      {sky && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[2147483646] bg-black">
+          <iframe src={skySrc()} allow="accelerometer; gyroscope; magnetometer; autoplay" className="absolute inset-0 h-full w-full border-0" title="ASTRAEA SKY" />
+          {!skyReady && (
+            <button type="button" onClick={() => setSky(false)} aria-label="close"
+              className="absolute right-3 top-[max(12px,env(safe-area-inset-top))] z-10 h-11 w-11 rounded-full border border-white/40 bg-black/50 text-lg text-white">✕</button>
+          )}
+        </div>,
+        document.body,
       )}
       {open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[2147483646] bg-black">

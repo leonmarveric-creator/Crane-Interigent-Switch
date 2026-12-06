@@ -154,7 +154,8 @@ export const roomGuideOf = (slug: string | null | undefined): RoomGuide | null =
 export const CHECKIN_DEFAULT_URL = "https://crane-nest-cmn2.vercel.app";
 /** お客さん用 Wi-Fi (電波が弱い・ローミングが遅いときに先につないでもらう) */
 export const GUEST_WIFI = { ssid: "Crane Nest_Guest", pass: "RemenberPassport1234" };
-export const wifiQrText = () => `WIFI:T:WPA;S:${GUEST_WIFI.ssid.replace(/([\\;,:"])/g, "\\$1")};P:${GUEST_WIFI.pass.replace(/([\\;,:"])/g, "\\$1")};;`;
+/** ゲスト Wi-Fi の QR の中身。w を省くと最初から入っている Wi-Fi (お父さんのスマホで変えたものは cabinData の guestWifi) */
+export const wifiQrText = (w: { ssid: string; pass: string } = GUEST_WIFI) => `WIFI:T:WPA;S:${w.ssid.replace(/([\\;,:"])/g, "\\$1")};P:${w.pass.replace(/([\\;,:"])/g, "\\$1")};;`;
 export const WIFI_T: Record<GLang, { btn: string; title: string; steps: string[]; ssid: string; pass: string; ck: string }> = {
   ja: { btn: "Wi-Fi につなぐ", title: "スマホで読む · Wi-Fi に接続", steps: ["スマホのカメラで QR を読む", "「接続」をタップ", "つながったらチェックインへ"], ssid: "ネットワーク名", pass: "パスワード", ck: "チェックインへ" },
   zh: { btn: "连接 Wi-Fi", title: "用手机扫码 · 连接 Wi-Fi", steps: ["用手机相机扫描二维码", "点击「加入网络」", "连上后再办理入住"], ssid: "网络名称", pass: "密码", ck: "去办理入住" },

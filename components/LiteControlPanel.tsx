@@ -385,7 +385,7 @@ export default function LiteControlPanel({
             <EntranceKeyButton href={entranceHref} lang={lang} variant="wafu" />
           </div>
         )}
-        <GuestExtras variant="wafu" lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mb-3" />
+        <GuestExtras variant="wafu" roomName={roomName} lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mb-3" />
         {!admin && (
           <div className="mb-4">
             <AddToHomePrompt lang={lang} roomName={roomName} variant="wafu" />

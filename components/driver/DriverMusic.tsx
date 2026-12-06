@@ -73,12 +73,15 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const lrc = useMemo<LrcLine[]>(() => parseLrc(track?.lrc), [track?.lrc]);
   const li = lyricIndex(lrc, pos);
 
+  /** お父さんのスマホだけで送迎しているとき (車内画面も同じ iPhone)。iPad と一緒のときは、音楽は前と全く同じ動き */
+  const phoneOnly = () => { try { return !!(window as any).__cabPhoneOnly; } catch { return false; } };
   const listeners = useRef<{ ended?: () => void }>({});
   const make = (routed: boolean) => {
     const a = new Audio(); a.preload = "auto";
     if (routed) a.crossOrigin = "anonymous"; // Web Audio に通すため (Supabase は CORS OK)
     const mine = () => el() === a && !vSwap.current;
-    a.addEventListener("timeupdate", () => { if (mine()) setPos(a.currentTime); });
+    // スマホだけのとき: 位置の知らせ (1 秒に約 4 回) ごとに画面全体を描き直すと重い → 0.5 秒進んだときだけ (歌詞の行・CarPlay の時間は別に毎秒合わせている)
+    a.addEventListener("timeupdate", () => { if (!mine()) return; if (phoneOnly() && Math.abs(a.currentTime - posRef.current) < 0.45) return; setPos(a.currentTime); });
     a.addEventListener("loadedmetadata", () => { if (mine()) setDur(a.duration || 0); });
     a.addEventListener("play", () => { if (mine()) setPlaying(true); });
     a.addEventListener("pause", () => { if (mine()) setPlaying(false); });
@@ -108,7 +111,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
           // ナビの音声案内・通知・Siri などで iPhone が Web Audio を一瞬止めたとき (interrupted): 曲は裏で進むのに音だけ消える。
           // → すぐ普通の再生 (Web Audio を通さない) に切り替えて、同じ位置から鳴らし続ける。音量の調整は次の曲の変わり目で元に戻る
           ctx.addEventListener("statechange", () => {
-            if (ctx.state === "running" || onPlain.current) return;
+            if (ctx.state === "running" || onPlain.current || !phoneOnly()) return; // スマホだけのときだけ (iPad と一緒のときは前と同じ)
             const m = main(), pe = plainEl(); if (m.paused) return;
             const at = m.currentTime; if (pe.src !== m.src) pe.src = m.src; pe.volume = Math.min(1, level.current);
             const go = () => { try { pe.currentTime = at; } catch { /* */ } pe.play().then(() => { onPlain.current = true; m.pause(); }).catch(() => { /* */ }); };
@@ -209,6 +212,43 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track?.id]);
 
+  // 見張り: 「再生中」なのに位置が 0:00 などで止まったまま (iPhone が Web Audio を眠らせたまま起こさない) とき。
+  //   音の切り替わり (statechange) が来ないと上の保険が動かないので、1 秒ごとに位置を見て、
+  //   Web Audio が動いていないのに位置が 3 秒進まなければ、普通の再生 (Web Audio を通さない) に切り替えて同じ位置から鳴らす
+  useEffect(() => {
+    let last = -1, n = 0;
+    const iv = setInterval(() => {
+      const g = graph.current;
+      if (!phoneOnly() || !g || onPlain.current || switching.current || vSwap.current || prep.current) { n = 0; last = -1; return; }
+      const m = main();
+      if (m.paused || m.readyState < 3) { n = 0; last = -1; return; }
+      const at = m.currentTime || 0;
+      n = at === last && g.ctx.state !== "running" ? n + 1 : 0; last = at;
+      if (n === 1) { try { void g.ctx.resume().catch(() => {}); } catch { /* ignore */ } }
+      if (n < 3) return;
+      n = 0; last = -1;
+      const pe = plainEl(); if (pe.src !== m.src) pe.src = m.src; pe.volume = Math.min(1, level.current);
+      const go = () => { try { pe.currentTime = at; } catch { /* ignore */ } pe.play().then(() => { onPlain.current = true; m.pause(); setPos(pe.currentTime || at); }).catch(() => { /* ignore */ }); };
+      if (pe.readyState >= 1) go(); else pe.addEventListener("loadedmetadata", go, { once: true });
+    }, 1000);
+    return () => clearInterval(iv);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // CarPlay の歌詞・時間合わせ: 1 秒ごとに「本当に鳴っている位置」を読み直す。
+  //   スマホだけのときは、ASTRAEA の声や効果音も同じ iPhone で鳴るので、iPhone の「再生中」の情報が 0:00 に戻されたり、
+  //   位置の知らせ (timeupdate) が来なくなったりして、車の画面の歌詞が止まる・ずれることがある → 位置と時間を毎秒送り直す
+  const posRef = useRef(0); posRef.current = pos;
+  useEffect(() => {
+    const iv = setInterval(() => {
+      if (!phoneOnly() || !("mediaSession" in navigator) || vSwap.current || boost.current || prep.current) return;
+      const a = el(); if (a.paused || !a.src) return;
+      const t = a.currentTime || 0, d = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+      if (Math.abs(t - posRef.current) > 1.2) setPos(t); // 位置の知らせが止まっていたら直す (歌詞の行もこれで進む)
+      try { navigator.mediaSession.playbackState = "playing"; if (d > 0) navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: 1 }); } catch { /* ignore */ }
+    }, 1000);
+    return () => clearInterval(iv);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // 車の「再生中」画面 (曲名・歌手・歌詞) と、ハンドルのボタン
   useEffect(() => {
     if (!("mediaSession" in navigator) || !track) return;
@@ -220,7 +260,15 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
         album: "HIROSHI DRIVE",
         artwork: track.cover ? [{ src: track.cover, sizes: "800x800", type: track.cover.endsWith(".webp") ? "image/webp" : "image/jpeg" }] : [{ src: "/driver/icon.png", sizes: "512x512", type: "image/png" }],
       });
+      // iPhone は曲の情報 (歌詞の行) を入れ替えるたびに、車の画面の時間を 0:00 に戻してしまう →
+      // 入れ替えたその場で「今の位置」を送り直す (0:00 と本当の位置を行ったり来たりするチカチカを防ぐ)
+      if (phoneOnly() && !vSwap.current) {
+        const a = el(), d = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+        navigator.mediaSession.playbackState = a.paused ? "paused" : "playing";
+        if (d > 0) navigator.mediaSession.setPositionState({ duration: d, position: Math.min(a.currentTime || 0, d), playbackRate: 1 });
+      }
     } catch { /* ignore */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, li, lyrOnCar, lrc]);
   // ハンドル・CarPlay・ロック画面のボタン (再生・一時停止・次・前・10 秒・位置)
   const apiRef = useRef<any>(null);
@@ -237,7 +285,9 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     set("seekto", (d) => { if (typeof d.seekTime === "number") apiRef.current?.seek(d.seekTime); });
   }, []);
   useEffect(() => {
-    try { if ("mediaSession" in navigator && dur > 0) navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(pos, dur), playbackRate: 1 }); } catch { /* ignore */ }
+    // 位置は「今鳴っている audio の本当の位置」を送る (覚えている pos は少し古いことがあり、行ったり来たりの元になる)
+    try { if ("mediaSession" in navigator && dur > 0 && !vSwap.current) { const p = phoneOnly() ? el().currentTime || pos : pos; navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(p, dur), playbackRate: 1 }); } } catch { /* ignore */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, dur]);
   // 今の曲と位置を 3 秒ごとに覚えておく (iPhone が画面ごと読み直しても、同じ曲の続きから再開できるように)
   const savedAt = useRef(0);

@@ -69,9 +69,12 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   useEffect(() => { try { if (localStorage.getItem("cabArrive") === "old") setArrMode("old"); } catch { /* ignore */ } }, []);
   const setArr = (m: "new" | "old") => { setArrMode(m); try { localStorage.setItem("cabArrive", m); } catch { /* ignore */ } };
   // 🛰 衛星リンク (Starlink) の演出: 新しい版 (ホログラムの地球 + 衛星群) / 以前の版
-  const [satMode, setSatMode] = useState<"new" | "v1" | "old">("new");
-  useEffect(() => { try { const v = localStorage.getItem("cabSat"); if (v === "old" || v === "v1") setSatMode(v); } catch { /* ignore */ } }, []);
-  const setSat = (m: "new" | "v1" | "old") => { setSatMode(m); try { localStorage.setItem("cabSat", m); } catch { /* ignore */ } };
+  const [satMode, setSatMode] = useState<"holo" | "new" | "v1" | "old">("holo");
+  const [depMode, setDepMode] = useState<"unit01" | "holo">("unit01");
+  useEffect(() => { try { if (localStorage.getItem("cabDep") === "holo") setDepMode("holo"); } catch { /* ignore */ } }, []);
+  const setDep = (m: "unit01" | "holo") => { setDepMode(m); try { localStorage.setItem("cabDep", m); } catch { /* ignore */ } };
+  useEffect(() => { try { const v = localStorage.getItem("cabSat"); if (v === "old" || v === "v1" || v === "new") setSatMode(v); } catch { /* ignore */ } }, []);
+  const setSat = (m: "holo" | "new" | "v1" | "old") => { setSatMode(m); try { localStorage.setItem("cabSat", m); } catch { /* ignore */ } };
   const dhRef = useRef<Deadhead | null>(null);
   const ckLink = useRef<{ link: string; img: string | null } | null>(null); // 予約つきチェックイン QR // 回送モード (ゲストなし: 迎えに行く途中・送ったあとの帰り道)
   const [dev, setDev] = useState<{ id: string; name: string } | null>(null);
@@ -288,6 +291,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         }
         e.setQuiet(!!t.aiQuiet); // AI の静かモード (お父さんのスマホで切り替え)
         e.setBoostSfx(typeof j.boostSfx === "string" ? j.boostSfx : null);
+        e.setWifi(j.wifi ?? null); // ゲスト Wi-Fi (お父さんのスマホで変えられる)
         e.setHumor(j.humor === true); // ユーモアモード (お父さんのスマホ / AGENT KAKU で切り替え。全部の送迎で共通)
         // チェックイン QR: 予約つき (合言葉入り・その予約に自動で紐づく) があればそれ、無ければ全員共通の画像
         if (typeof j.checkinLink === "string") {
@@ -400,7 +404,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       ...Object.keys(DH_LINES).map(dhAudio), "/cabin/audio/boost-sfx.mp3", e.boostSfxUrl(),
       "/cabin/leaflet/leaflet.js", "/cabin/leaflet/leaflet.css",
       // ホログラム (部屋紹介・到着・比較) のページと 3D の部品も保存 → 走行中は通信なしで出る
-      "/cabin/holo/index.html", "/cabin/air/arrive.html", "/cabin/air/starlink.html", "/cabin/air/satlink.html", "/cabin/air/satlink1.html", "/cabin/air/welcome.html", ...AIR_ASSETS, ...welcomeAssets(((q: string) => (q === "xs" || q === "off" ? "lite" : q) as WelcomeQ)(((window as any).__CAB_HQ as string | undefined) ?? "std")).slice(1), ...THREE_URLS, "/cabin/routes.json", "/cabin/bay.webp", "/cabin/rooms/r1.webp", "/cabin/rooms/r2.webp", "/cabin/rooms/r3.webp", "/cabin/rooms/r4.webp",
+      "/cabin/holo/index.html", "/cabin/air/arrive.html", "/cabin/air/starlink.html", "/cabin/air/satlink.html", "/cabin/air/satlink1.html", "/cabin/air/satlink2.html", "/cabin/air/depart.html", "/cabin/air/welcome.html", ...AIR_ASSETS, ...welcomeAssets(((q: string) => (q === "xs" || q === "off" ? "ul" : q) as WelcomeQ)(((window as any).__CAB_HQ as string | undefined) ?? "std")).slice(1), ...THREE_URLS, "/cabin/routes.json", "/cabin/bay.webp", "/cabin/rooms/r1.webp", "/cabin/rooms/r2.webp", "/cabin/rooms/r3.webp", "/cabin/rooms/r4.webp",
       ...rooms.map((r) => r.photo).filter((x): x is string => !!x && x.startsWith("http"))].map((u) => new URL(u, location.href).href);
     setProg({ label: "声・効果音・写真", p: 0 });
     const reg = await navigator.serviceWorker?.ready.catch(() => null);
@@ -427,7 +431,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const [mMsg, setMMsg] = useState("");
   const wake = useWake(menu);
   const [wkOpen, setWkOpen] = useState(false);
-  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat") {
+  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep") {
     const e = eng.current; if (!e) return;
     if (inTrip) { setMMsg("送迎中は使えません（到着画面のボタンを使ってください）"); return; }
     const ok = e.manual(k, rooms.find((r) => r.id === mRoom) ?? null, mLang);
@@ -506,10 +510,14 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           <h4>到着の演出</h4>
           <div className="row gsel"><button className={arrMode === "new" ? "on" : ""} onClick={() => setArr("new")}>✨ 新しいホログラム</button><button className={arrMode === "old" ? "on" : ""} onClick={() => setArr("old")}>🗂 以前の到着画面</button></div>
           <small>お見送り（りんくう・関空）で着いたときと、お迎えで関空の手前に来たときの演出。「以前」にすると前の到着画面だけになります。</small>
+          <h4>出発の演出（お見送り）</h4>
+          <div className="row gsel"><button className={depMode === "unit01" ? "on" : ""} onClick={() => setDep("unit01")}>🚗 1 号車の出発シーケンス</button><button className={depMode === "holo" ? "on" : ""} onClick={() => setDep("holo")}>🗂 前の出発ホログラム</button></div>
+          <small>お見送りで Crane Nest を出た直後の演出。1 号車の版は、忘れ物チェック → 点検 → 分解 → ライト → ルート → ALL SYSTEMS GO（約 40 秒。忘れ物チェックの声も中に入っています）。この iPad ごとに覚えます。</small>
+          <div className="row"><button onClick={() => manual("dep")}>▶ 1 号車の出発シーケンスを試しに流す（関空 T1 行き）</button></div>
           <h4>衛星リンク（Starlink）の演出</h4>
-          <div className="row gsel"><button className={satMode === "new" ? "on" : ""} onClick={() => setSat("new")}>✨ 最新（レーザー網）</button><button className={satMode === "v1" ? "on" : ""} onClick={() => setSat("v1")}>🌐 ホログラムの地球</button><button className={satMode === "old" ? "on" : ""} onClick={() => setSat("old")}>🛰 以前の演出</button></div>
+          <div className="row gsel"><button className={satMode === "holo" ? "on" : ""} onClick={() => setSat("holo")}>🌏 ホログラム地球＋Wi-Fi QR</button><button className={satMode === "new" ? "on" : ""} onClick={() => setSat("new")}>✨ レーザー網</button><button className={satMode === "v1" ? "on" : ""} onClick={() => setSat("v1")}>🌐 ホログラムの地球（前の版）</button><button className={satMode === "old" ? "on" : ""} onClick={() => setSat("old")}>🛰 以前の演出</button></div>
           <div className="row"><button onClick={() => manual("sat")}>▶ 選んだ版を試しに流す</button></div>
-          <small>お迎えのとき、部屋紹介のあとに出る演出です。最新は約 22 秒、ホログラムの地球は約 18 秒、以前の演出は約 45 秒。この iPad ごとに覚えます。</small>
+          <small>お迎えのとき、部屋紹介のあとに出る演出です。ホログラム地球＋Wi-Fi QR は約 30 秒（最後に Wi-Fi の QR を 13 秒）、レーザー網は約 22 秒、前のホログラムの地球は約 18 秒、以前の演出は約 45 秒。この iPad ごとに覚えます。</small>
           <h4>設定</h4>
           <div className="row"><button onClick={() => void rename()}>✎ 名前を変える</button><button onClick={() => { setMenu(false); }}>閉じる</button></div>
           <small>GPS: {gpsState === "yes" ? "この iPad の GPS を使います" : gpsState === "no" ? "GPS が無いので、お父さんのスマホの位置を使います" : "確認中…"}</small>

@@ -421,7 +421,7 @@ export default function ControlPanel({
             <EntranceKeyButton href={entranceHref} lang={lang} variant="tech" />
           </motion.div>
         )}
-        <GuestExtras variant="tech" lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mb-4" />
+        <GuestExtras variant="tech" roomName={roomName} lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mb-4" />
 
         {/* モード (ノーマル / 快適 / ギャラクシー / ネスト / 和み): スクロールしなくても目に入る位置 */}
         <motion.div className="mb-4" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.115 }}>

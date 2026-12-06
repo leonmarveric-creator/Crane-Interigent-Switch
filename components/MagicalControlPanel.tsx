@@ -1228,7 +1228,7 @@ export default function MagicalControlPanel({
             <EntranceKeyButton href={entranceHref} lang={lang} variant="magic" />
           </div>
         )}
-        <GuestExtras variant="magic" lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mb-2 text-left" />
+        <GuestExtras variant="magic" roomName={roomName} lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mb-2 text-left" />
 
         <SectionLabel>{copy.circles}</SectionLabel>
         <div className="magic-primary-grid grid grid-cols-2 gap-1.5">

@@ -311,6 +311,19 @@ export async function cabinSetCheckinQr(path: string | null): Promise<R<{ url: s
   const prev = (old as any)?.cabin_checkin_qr; if (prev && prev !== path) await supabaseAdmin.storage.from("driver-music").remove([prev]).catch(() => null);
   return { ok: true, url: path ? supabaseAdmin.storage.from("driver-music").getPublicUrl(path).data.publicUrl : null };
 }
+/** ゲスト Wi-Fi (ネットワーク名・パスワード) を変える。Storage の cabin/wifi-<ランダム>.json に保存して、前のファイルは消す */
+export async function cabinSetWifi(ssid: string, pass: string): Promise<R> {
+  const g = guard(); if (g) return g;
+  const s = String(ssid ?? "").trim(), p = String(pass ?? "").trim();
+  if (!s || s.length > 32 || p.length > 63 || (p.length > 0 && p.length < 8)) return fail("BAD_WIFI");
+  const name = `wifi-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.json`;
+  const { error } = await supabaseAdmin.storage.from("driver-music").upload(`cabin/${name}`, new Blob([JSON.stringify({ ssid: s, pass: p })], { type: "application/json" }), { upsert: false, contentType: "application/json" });
+  if (error) return fail(error.message);
+  const { data: ls } = await supabaseAdmin.storage.from("driver-music").list("cabin", { search: "wifi-", limit: 50 });
+  const old = (ls ?? []).map((x: any) => x.name as string).filter((n) => /^wifi-[\w-]+\.json$/.test(n) && n !== name).map((n) => `cabin/${n}`);
+  if (old.length) await supabaseAdmin.storage.from("driver-music").remove(old).catch(() => null);
+  return { ok: true };
+}
 /** ASTRAEA のユーモアモード (映画・アニメ・ゲームのオマージュも話す)。全部の送迎で共通。お父さんのスマホ / AGENT KAKU から */
 export async function cabinSetHumor(on: boolean): Promise<R> {
   const g = guard(); if (g) return g;

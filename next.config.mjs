@@ -12,7 +12,16 @@ const nextConfig = {
       ...["/magic-portraits/:path*", "/rooms/:path*", "/audio/:path*", "/magic-seasons/:path*"].map((source) => ({ source, headers: long })),
       ...["/cabin/air/tex/:path*", "/cabin/air/geo/:path*", "/cabin/air/vo/:path*"].map((source) => ({ source, headers: forever })),
       ...["/cabin/air/welcome.html", "/cabin/air/welcome-wafu.html", "/cabin/air/welcome-magic.html"].map((source) => ({ source, headers: page })),
+      // AR のジオラマ (?v= つきで呼ぶ → 中身を変えたら v を上げる) は 1 年スマホに置く。iPhone の AR は USDZ の種類を見て開く
+      ...["/ar/area.glb", "/ar/area.jpg", "/ar/dio.glb", "/ar/dio.jpg", "/ar/crane.jpg", "/ar/globe.jpg", "/ar/solar.jpg"].map((source) => ({ source, headers: forever })),
+      ...["/ar/area.usdz", "/ar/dio.usdz", "/ar/crane.usdz", "/ar/globe.usdz", "/ar/solar.usdz"].map((source) => ({ source, headers: [...forever, { key: "Content-Type", value: "model/vnd.usdz+zip" }] })),
+      // ASTRAEA SKY と AR のページ: 1 日は確認なしで使う
+      ...["/sky/index.html", "/sky/land.json", "/ar/index.html", "/ar/config.js"].map((source) => ({ source, headers: page })),
     ];
+  },
+  // QR から開く AR のページ (/ar → public/ar/index.html)
+  async rewrites() {
+    return [{ source: "/ar", destination: "/ar/index.html" }];
   },
   experimental: {
     // 部屋アートの画像/動画アップロード用にServer Actionの上限を引き上げ。

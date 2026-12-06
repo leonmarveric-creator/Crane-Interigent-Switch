@@ -1,3 +1,4 @@
+import { GUEST_WIFI } from "@/lib/cabinAiTalk";
 /**
  * 車内 iPad (/cabin) のデータ (サーバ専用)。
  *   migration_cabin.sql 未実行でも落ちないように、テーブルが無ければ「未設定」で返す。
@@ -150,6 +151,19 @@ export async function voiceModeSetting(): Promise<VoiceMode> {
 export async function aiHumorOn(): Promise<boolean> {
   const { data, error } = await supabaseAdmin.from("app_settings").select("ai_humor").eq("id", 1).maybeSingle();
   return !error && (data as any)?.ai_humor === true;
+}
+/** ゲスト Wi-Fi (ネットワーク名・パスワード)。お父さんのスマホの設定で変えられる。
+ *   Storage の cabin/wifi-<ランダム>.json に保存 (データベースの変更は不要。名前はランダムなので外からは見つけにくい)。無ければ最初から入っている Wi-Fi */
+export async function guestWifi(): Promise<{ ssid: string; pass: string }> {
+  try {
+    const { data: ls } = await supabaseAdmin.storage.from("driver-music").list("cabin", { search: "wifi-", limit: 20, sortBy: { column: "created_at", order: "desc" } });
+    const f = (ls ?? []).find((x: any) => /^wifi-[\w-]+\.json$/.test(x.name));
+    if (f) {
+      const { data } = await supabaseAdmin.storage.from("driver-music").download(`cabin/${f.name}`);
+      if (data) { const j = JSON.parse(await (data as Blob).text()); if (typeof j?.ssid === "string" && j.ssid && typeof j?.pass === "string") return { ssid: j.ssid, pass: j.pass }; }
+    }
+  } catch { /* ignore */ }
+  return { ...GUEST_WIFI };
 }
 /** チェックイン QR の画像 (全員共通。app_settings.cabin_checkin_qr = Storage のパス) */
 export async function checkinQrUrl(): Promise<string | null> {

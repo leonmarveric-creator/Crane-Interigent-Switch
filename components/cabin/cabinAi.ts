@@ -48,7 +48,7 @@ export interface AiCtx {
   holo: () => void;                // 地図の枠にホログラム (お父さんのスマホのボタン)
   airport: (c: string) => void;    // ✈ 空港案内 (比較 / 降りたあとの道順) を iPad に重ねる
 }
-export interface Ai { tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
+export interface Ai { /** 1 号車の出発シーケンスが忘れ物チェックを話すので、出発のひと言と「お部屋に忘れ物は？」を済んだことにする */ departDone(): void; tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
 
 const rainy = (c: number) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
 const JST = (ms: number) => new Date(ms + 9 * 3600e3);
@@ -324,7 +324,7 @@ export function createAi(c: AiCtx): Ai {
   let lastF = 0;
   const loop = (n: number) => {
     requestAnimationFrame(loop);
-    if (!c.stage.classList.contains("trip") || n - lastF < 45 || (window as any).__CAB_BG) return; lastF = n; // 毎秒 22 コマほど
+    if (!c.stage.classList.contains("trip") || n - lastF < ((window as any).__CAB_LITE ? 66 : 45) || (window as any).__CAB_BG) return; lastF = n; // 毎秒 22 コマほど (スマホは 15 コマ)
     let lv = 0; if (speaking && an) { an.getByteFrequencyData(FB); for (let i = 1; i < 24; i++) lv += FB[i]; lv /= 23 * 255; }
     const k = n / 1000;
     draw($("aiDotC") as HTMLCanvasElement, false, lv, k);
@@ -351,5 +351,5 @@ export function createAi(c: AiCtx): Ai {
     for (let i = 0; i < 60 && speaking; i++) await new Promise((r) => setTimeout(r, 250));
     return say("forgot", { force: true });
   }
-  return { tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
+  return { departDone: () => { done.add("depart"); done.add("outCheck"); }, tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
 }
