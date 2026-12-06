@@ -154,12 +154,15 @@ export function boostStep(s: BoostState, p: LL, kmh: number | null): { s: BoostS
 /** BOOST の準備 (曲を止める → 準備のセリフ → 効果音 → 点火) を始める距離: 点火がだいたい橋の入口に来るように、速さから逆算する */
 export const BOOST_PREP_MIN_M = 330, BOOST_PREP_MAX_M = 650, BOOST_PREP_LEAD_S = 16;
 /** boostStep のあとに呼ぶ (s は boostStep が返したもの)。橋に向かっていて、十分速く、準備を始める距離に入ったら true */
-export function boostPrepDue(s: BoostState, p: LL, kmh: number | null): boolean {
+/** 1 号車の BOOST (演出の中で準備のセリフ・最終点検 約 25 秒) は早めに: 起動 (入口の 300m 手前) の 26 秒前ごろ。入口の手前 700〜1000m (関空側のまっすぐな道は約 1km) */
+export const BOOST_PREP_U01 = { min: 700, max: 1000, lead: 26 };
+export function boostPrepDue(s: BoostState, p: LL, kmh: number | null, long?: boolean): boolean {
   if (s.phase !== "off" || s.dir === 0) return false;
   if (!(kmh == null || kmh >= BOOST_MIN_KMH)) return false;
   const { t, lat } = bridgePos(p); if (lat >= 120) return false;
   const before = (s.dir === 1 ? -t : t - 1) * BRIDGE.len; // 入口までの残り (m)
-  const need = Math.min(BOOST_PREP_MAX_M, Math.max(BOOST_PREP_MIN_M, ((kmh ?? 60) / 3.6) * BOOST_PREP_LEAD_S));
+  const v = (kmh ?? 60) / 3.6, U = BOOST_PREP_U01;
+  const need = long ? Math.min(U.max, Math.max(U.min, BOOST_BEFORE_M + v * U.lead)) : Math.min(BOOST_PREP_MAX_M, Math.max(BOOST_PREP_MIN_M, v * BOOST_PREP_LEAD_S));
   return before > 0 && before <= need;
 }
 

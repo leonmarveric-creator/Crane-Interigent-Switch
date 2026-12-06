@@ -37,7 +37,7 @@ const PP_KEYS = ["kix", "kix2", "rinku", "r833", "hineno"];
 /** ボタンひとつの送迎で自動にすること */
 export interface AutoPlan {
   tripId: string; roomId: string | null; roomKey: string; roomName: string; lang: "zh" | "en" | "ja" | "ko";
-  /** お見送り (チェックアウトの日): 家から 200 m で部屋を全部オフ */
+  /** お見送り (チェックアウトの日): 家から 600 m で部屋を全部オフ */
   off: { roomId: string; resId: string; room: string; name: string } | null; offDone?: boolean;
   /** お迎え: 迎え先 (関空は連絡橋に入ったら / ほかは 500 m 離れたら) で自動乗車 */
   pick: { ll: LL; kix: boolean } | null; near?: boolean; boarded?: boolean;
@@ -87,7 +87,11 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     const q = fxQ.current; if (!q) return;
     if (Date.now() - q.at > 15 * 60e3) { fxQ.current = null; return; }
     if (document.hidden || cabFx.current) return;
-    fxQ.current = null; return roomHudFx2({ ...q.o, sound: !cabVoiceOn });
+    fxQ.current = null;
+    // スマホだけのとき: 演出の間は車内画面の走行画面 (3D) と地図を止めてもらう (2 つ同時に動かさない)
+    const tell = (on: boolean) => document.querySelectorAll("iframe").forEach((f) => { try { f.contentWindow?.postMessage({ cab: 1, roomFx: on }, location.origin); } catch { /* */ } });
+    tell(true); const safe = setTimeout(() => tell(false), 12000);
+    return roomHudFx2({ ...q.o, sound: !cabVoiceOn }).finally(() => { clearTimeout(safe); setTimeout(() => tell(false), 600); });
   }, []);
   useEffect(() => {
     const f = (e: MessageEvent) => { if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || typeof e.data.fx !== "boolean") return; cabFx.current = e.data.fx; if (!e.data.fx) setTimeout(() => { void fxTry(); }, 4000); }; // 演出のあと、スマホが落ち着いてから
@@ -141,10 +145,10 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
       // iPad へ直接 (1 秒に 1 回まで)。サーバーへは下の間隔で
       if (Date.now() - posRt > 900 && !directAlive()) { posRt = Date.now(); rtSend(CABIN_CH, "pos", { t: trip.id, ll: [+ll[0].toFixed(6), +ll[1].toFixed(6)], kmh: kmh == null ? null : Math.round(kmh * 10) / 10 }); }
       const r = boostStep(bs, ll, kmh); bs = r.s;
-      // ボタンひとつ: お見送りは家から 200 m 離れたら部屋を全部オフ (チェックアウトの日だけ)。お迎えは迎え先を離れたら自動で乗車
+      // ボタンひとつ: お見送りは家から 600 m 離れたら部屋を全部オフ (チェックアウトの日だけ)。お迎えは迎え先を離れたら自動で乗車
       const a = auto.current, tr = tripRef2.current;
       if (a && tr && a.tripId === tr.id) {
-        if (tr.dir === "out" && a.off && !a.offDone && dist(ll, CRANE_NEST) > 200) { a.offDone = true; void autoOff(a); }
+        if (tr.dir === "out" && a.off && !a.offDone && dist(ll, CRANE_NEST) > 600) { a.offDone = true; void autoOff(a); }
         if (tr.dir === "in" && tr.phase === "dead" && a.pick && !a.boarded) {
           const d = dist(ll, a.pick.ll); if (d < (a.pick.kix ? 700 : 250)) a.near = true;
           if (a.near && ((a.pick.kix && r.event === "start") || (!a.pick.kix && d > 500))) { a.boarded = true; void boardRef.current(true); }

@@ -57,7 +57,9 @@ const THREE_URLS = ["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.
 const TEST = typeof window !== "undefined" ? (location.search.match(/[?&]test=(kix|kix2|rinku|r833|hineno)-(in|out)/) ?? null) : null;
 if (PHONE && !/[?&]lite=0/.test(location.search)) {
   const W = window as any; W.__CAB_LITE = 1; { const m = location.search.match(/[?&]hq=(std|lite|ul|xs|off)/); W.__CAB_HQ = m ? m[1] : "xs"; } document.documentElement.classList.add("lite");
-  window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BGP = e.data.cabBg; W.__CAB_BG = e.data.cabBg || !!W.__CAB_FX; document.documentElement.classList.toggle("bg", e.data.cabBg); } });
+  window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BGP = e.data.cabBg; W.__CAB_BG = e.data.cabBg || !!W.__CAB_FX; document.documentElement.classList.toggle("bg", e.data.cabBg); }
+    // お父さんのスマホで「お部屋の自動オン/オフ」の演出が出ている間は、車内画面の走行画面 (3D) と地図を止める (重ねると iPhone がカクつく・落ちる)
+    if (e.origin === location.origin && e.data && e.data.cab === 1 && typeof e.data.roomFx === "boolean") { W.__CAB_RFX = e.data.roomFx; if (e.data.roomFx) W.__CAB_BG = true; else W.__CAB_BG = !!W.__CAB_BGP || !!W.__CAB_FX; } });
 }
 const toParent = (m: Record<string, unknown>) => { try { if (window.parent !== window) window.parent.postMessage({ cab: 1, ...m }, location.origin); } catch { /* ignore */ } };
 
@@ -68,6 +70,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const [arrMode, setArrMode] = useState<"new" | "old">("new");
   useEffect(() => { try { if (localStorage.getItem("cabArrive") === "old") setArrMode("old"); } catch { /* ignore */ } }, []);
   const setArr = (m: "new" | "old") => { setArrMode(m); try { localStorage.setItem("cabArrive", m); } catch { /* ignore */ } };
+  /* 1 号車の新しい演出 (到着・お迎え・BOOST) を使うか。スマホだけのときはいつも新しい演出。iPad はここで選ぶ (前の演出も残す) */
+  const [arrU, setArrU] = useState(false), [pickU, setPickU] = useState(false), [boostU, setBoostU] = useState(false);
+  useEffect(() => { try { setArrU(localStorage.getItem("cabArr") === "unit01"); setPickU(localStorage.getItem("cabPick") === "unit01"); setBoostU(localStorage.getItem("cabBoost") === "unit01"); } catch { /* ignore */ } }, []);
+  const setU = (k: string, on: boolean, f: (v: boolean) => void) => { f(on); try { localStorage.setItem(k, on ? "unit01" : k === "cabBoost" ? "classic" : "holo"); } catch { /* ignore */ } };
   // 🛰 衛星リンク (Starlink) の演出: 新しい版 (ホログラムの地球 + 衛星群) / 以前の版
   const [satMode, setSatMode] = useState<"holo" | "new" | "v1" | "old">("holo");
   const [depMode, setDepMode] = useState<"unit01" | "holo">("unit01");
@@ -404,7 +410,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       ...Object.keys(DH_LINES).map(dhAudio), "/cabin/audio/boost-sfx.mp3", e.boostSfxUrl(),
       "/cabin/leaflet/leaflet.js", "/cabin/leaflet/leaflet.css",
       // ホログラム (部屋紹介・到着・比較) のページと 3D の部品も保存 → 走行中は通信なしで出る
-      "/cabin/holo/index.html", "/cabin/air/arrive.html", "/cabin/air/starlink.html", "/cabin/air/satlink.html", "/cabin/air/satlink1.html", "/cabin/air/satlink2.html", "/cabin/air/depart.html", "/cabin/air/welcome.html", ...AIR_ASSETS, ...welcomeAssets(((q: string) => (q === "xs" || q === "off" ? "ul" : q) as WelcomeQ)(((window as any).__CAB_HQ as string | undefined) ?? "std")).slice(1), ...THREE_URLS, "/cabin/routes.json", "/cabin/bay.webp", "/cabin/rooms/r1.webp", "/cabin/rooms/r2.webp", "/cabin/rooms/r3.webp", "/cabin/rooms/r4.webp",
+      "/cabin/holo/index.html", "/cabin/air/arrive.html", "/cabin/air/starlink.html", "/cabin/air/satlink.html", "/cabin/air/satlink1.html", "/cabin/air/satlink2.html", "/cabin/air/depart.html", "/cabin/air/arrive2.html", "/cabin/air/pickup.html", "/cabin/air/boost.html", "/cabin/air/drive.html?v=1", "/cabin/air/welcome.html", ...AIR_ASSETS, ...welcomeAssets(((q: string) => (q === "xs" || q === "off" ? "ul" : q) as WelcomeQ)(((window as any).__CAB_HQ as string | undefined) ?? "std")).slice(1), ...THREE_URLS, "/cabin/routes.json", "/cabin/bay.webp", "/cabin/rooms/r1.webp", "/cabin/rooms/r2.webp", "/cabin/rooms/r3.webp", "/cabin/rooms/r4.webp",
       ...rooms.map((r) => r.photo).filter((x): x is string => !!x && x.startsWith("http"))].map((u) => new URL(u, location.href).href);
     setProg({ label: "声・効果音・写真", p: 0 });
     const reg = await navigator.serviceWorker?.ready.catch(() => null);
@@ -431,7 +437,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const [mMsg, setMMsg] = useState("");
   const wake = useWake(menu);
   const [wkOpen, setWkOpen] = useState(false);
-  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep") {
+  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "arr2" | "pick" | "home" | "boost") {
     const e = eng.current; if (!e) return;
     if (inTrip) { setMMsg("送迎中は使えません（到着画面のボタンを使ってください）"); return; }
     const ok = e.manual(k, rooms.find((r) => r.id === mRoom) ?? null, mLang);
@@ -506,10 +512,19 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           <button className="wk-open" disabled={!mRoom} onClick={() => setWkOpen(true)}>⏰ 「{rooms.find((r) => r.id === mRoom)?.kanji ?? ""}」の光目覚ましを設定・確認</button>
           <small>{wake.err ? "光目覚ましの状態を読めませんでした（通信・ログインを確認）" : "部屋の印： 7:00 H ＝設定中 ／ ✓ ＝今朝動いた ／ ✕ ＝動かなかった"}</small>
           <h4>テスト走行（スマホなしで動きを確認）</h4>
-          <div className="row"><button onClick={() => void testRun("kix", "in")}>✈ 関空T1 → 住まい</button><button onClick={() => void testRun("rinku", "out")}>住まい → りんくう</button></div>
+          <div className="row"><button onClick={() => void testRun("kix", "in")}>✈ 関空T1 → 住まい</button><button onClick={() => void testRun("rinku", "out")}>住まい → りんくう</button><button onClick={() => void testRun("kix", "out")}>住まい → 関空T1</button></div>
           <h4>到着の演出</h4>
-          <div className="row gsel"><button className={arrMode === "new" ? "on" : ""} onClick={() => setArr("new")}>✨ 新しいホログラム</button><button className={arrMode === "old" ? "on" : ""} onClick={() => setArr("old")}>🗂 以前の到着画面</button></div>
+          <div className="row gsel"><button className={arrMode === "new" && arrU ? "on" : ""} onClick={() => { setArr("new"); setU("cabArr", true, setArrU); }}>🚗 1 号車の到着（軽い）</button><button className={arrMode === "new" && !arrU ? "on" : ""} onClick={() => { setArr("new"); setU("cabArr", false, setArrU); }}>✨ 到着のホログラム（詳しいナビつき）</button><button className={arrMode === "old" ? "on" : ""} onClick={() => setArr("old")}>🗂 以前の到着画面</button></div>
+          <div className="row"><button onClick={() => manual("arr2")}>▶ 1 号車の到着を試しに流す（関空 T1）</button></div>
           <small>お見送り（りんくう・関空）で着いたときと、お迎えで関空の手前に来たときの演出。「以前」にすると前の到着画面だけになります。</small>
+          <h4>お迎えの演出</h4>
+          <div className="row gsel"><button className={pickU ? "on" : ""} onClick={() => setU("cabPick", true, setPickU)}>🚗 1 号車のお迎え</button><button className={!pickU ? "on" : ""} onClick={() => setU("cabPick", false, setPickU)}>🗂 前の演出（到着のホログラム）</button></div>
+          <div className="row"><button onClick={() => manual("pick")}>▶ 迎え先に近づく</button><button onClick={() => manual("home")}>▶ 乗車して Crane Nest へ</button></div>
+          <small>1 号車の版は、迎え先に近づいたとき（便名・人数・待ち合わせ場所）と、ゲストが乗ったとき（乗車のあいさつ・ルート・お部屋の準備）の 2 つ。スマホだけのときは、いつもこちらです。</small>
+          <h4>BOOST（スカイゲートブリッジ）</h4>
+          <div className="row gsel"><button className={boostU ? "on" : ""} onClick={() => setU("cabBoost", true, setBoostU)}>🚗 1 号車の BOOST</button><button className={!boostU ? "on" : ""} onClick={() => setU("cabBoost", false, setBoostU)}>🗂 前の BOOST（地図の上）</button></div>
+          <div className="row"><button onClick={() => manual("boost")}>▶ 1 号車の BOOST を試しに流す（約 70 秒）</button></div>
+          <small>1 号車の版は、橋の手前で点検 → 橋に入ったら点火 → 巡航（本物の速さ）→ 渡り終えたら最後のひとこと（最高速度でジョークが変わります）。スマホだけのときは、いつもこちらです。</small>
           <h4>出発の演出（お見送り）</h4>
           <div className="row gsel"><button className={depMode === "unit01" ? "on" : ""} onClick={() => setDep("unit01")}>🚗 1 号車の出発シーケンス</button><button className={depMode === "holo" ? "on" : ""} onClick={() => setDep("holo")}>🗂 前の出発ホログラム</button></div>
           <small>お見送りで Crane Nest を出た直後の演出。1 号車の版は、忘れ物チェック → 点検 → 分解 → ライト → ルート → ALL SYSTEMS GO（約 40 秒。忘れ物チェックの声も中に入っています）。この iPad ごとに覚えます。</small>

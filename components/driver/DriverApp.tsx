@@ -264,7 +264,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   const arriveSoon = () => { sfx.notify(); say(["arrive"], 200); setTimeout(() => music.fadeOut(), 2400); };
 
   /* ---------------- ボタンひとつの送迎 (お父さん用) ----------------
-     押すだけで: 行き先・お部屋・言語・冷暖房を予約から入れて iPad に出す → 音楽 → (お見送り) 家から 200 m で部屋を全部オフ
+     押すだけで: 行き先・お部屋・言語・冷暖房を予約から入れて iPad に出す → 音楽 → (お見送り) 家から 600 m で部屋を全部オフ
      / (お迎え) 迎え先を離れたら自動で乗車 → お部屋のエアコン。りんくうはいつも 5 番出口 (ガラスのエレベーターは押したときだけ) */
   const [glass, setGlass] = useState<Record<string, boolean>>({});
   /** 行き先を手で変えた (この送迎だけ)。kix / kix2 / rinku (りんくう: 5 番出口 か ガラス) / hineno / other (今までの画面で住所などを選ぶ) */
@@ -320,7 +320,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
         </button>
         <div className="qnote">
           {pk ? <b>{PLACES[pk as Exclude<PlaceKey, "other">].name[lang]}</b> : <b>{t("行き先を選んでから出発")}</b>}
-          {dir === "out" ? (offToday && room ? <span>{t("家から 200 m で {r} を自動でオフ", { r: room.name })}</span> : null) : <span>{pk === "kix" || pk === "kix2" ? t("連絡橋に入ったら自動で乗車") : t("迎え先を 500 m 離れたら自動で乗車")}</span>}
+          {dir === "out" ? (offToday && room ? <span>{t("家から 600 m で {r} を自動でオフ", { r: room.name })}</span> : null) : <span>{pk === "kix" || pk === "kix2" ? t("連絡橋に入ったら自動で乗車") : t("迎え先を 500 m 離れたら自動で乗車")}</span>}
         </div>
       </div>
     );

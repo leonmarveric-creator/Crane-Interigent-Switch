@@ -1341,3 +1341,14 @@ html.lite .cab .gdOrb{animation-timing-function:steps(24)!important}
 html.lite .cab .dhwb .nm{animation-timing-function:steps(36)!important}
 html.lite .cab .dh.jv .dhjvb i{animation-timing-function:steps(24)!important}
 html.lite .cab .box.trn-on::after{animation-timing-function:steps(75)!important}
+/* スマホだけのときの走行画面 (大阪湾のホログラム)。QR・チェックインのパネル (z 3050)・部屋紹介 (1300)・演出 (airov) より下、地図と HUD より上 */
+.cab .drvFr{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1200;background:#02070d;opacity:0;transition:opacity .6s;pointer-events:none}
+.cab .drvFr.on{opacity:1}
+/* 走行画面の下の暗い幕 (演出の切り替わりで iPad 用の画面が見えないように)。走行画面 (1200) のすぐ下 */
+.cab .drvCover{position:absolute;inset:0;z-index:1190;background:radial-gradient(80% 90% at 62% 60%,#06182a 0%,#02070d 70%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;pointer-events:none}
+.cab .drvCover.on{display:flex}
+.cab .drvCover i{width:46px;height:46px;border-radius:50%;border:2px solid rgba(111,227,255,.18);border-top-color:#6fe3ff;animation:cab-dcv 1s linear infinite}
+.cab .drvCover p{margin:0;font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.4em;color:#7fd8f0}
+@keyframes cab-dcv{to{transform:rotate(360deg)}}
+/* 走行画面が出ている間は、ASTRAEA の字幕は走行画面の下の帯に出す (iPad 用の字幕パネル・右下のボタンは隠す) */
+.cab .stage:has(.drvFr.on) .aiP,.cab .stage:has(.drvCover.on) .aiP{opacity:0!important;visibility:hidden}

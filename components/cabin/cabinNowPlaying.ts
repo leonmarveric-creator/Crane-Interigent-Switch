@@ -23,7 +23,8 @@ export interface NpCtx {
   cmd: (c: MusicCmd, v: number | null) => void;
   tick: () => void;                 // ボタンの音
 }
-export interface NpView { update(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; texts(): void; reset(): void; relayout(): void }
+export interface NpView { update(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; texts(): void; reset(): void; relayout(): void;
+  /** スマホの走行画面用: 今の歌詞の行と次の行 (歌詞が無ければ null) */ lyric(): { a: string; b: string } | null; song(): { t: string; a: string } | null }
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const ARC = 2 * Math.PI * 132;
@@ -283,5 +284,7 @@ export function createNowPlaying(c: NpCtx): NpView {
     requestAnimationFrame(() => { sceneDone = scene(); fitRoom(); c.map.invalidateSize(false); const p = c.car(); if (p) c.map.panTo(p, { animate: false }); else c.refit(); });
   }
   function reset() { np = null; tr = null; lrc = []; mode = "H"; hLi = -2; fLi = -2; $("hLine").textContent = ""; }
-  return { update, texts, reset, relayout };
+  function lyric() { if (!on() || !lrc.length) return null; const i = lyricIndex(lrc, pos()); const a = lrc[i]?.s ?? ""; return a ? { a, b: lrc[i + 1]?.s ?? "" } : null; }
+  function song() { return on() && tr ? { t: tr.title, a: tr.artist || "" } : null; }
+  return { update, texts, reset, relayout, lyric, song };
 }

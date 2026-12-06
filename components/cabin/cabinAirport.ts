@@ -26,10 +26,21 @@ export function createAirport(c: AirportCtx) {
   let el: HTMLElement | null = null, fr: HTMLIFrameElement | null = null, duckT = 0, closeT = 0, maxT = 0, dogT = 0, cur: string | null = null, closedAt = 0;
   fxSafeInit();
   /** 衛星リンクの演出: new (最新・既定) / v1 / old */
-  const satMode = (): "holo" | "new" | "v1" | "old" => { try { const v = localStorage.getItem("cabSat"); return v === "old" || v === "v1" || v === "new" ? v : "holo"; } catch { return "holo"; } };
+  /** スマホだけのとき (お父さんの iPhone) は、いつも新しい演出 (軽い・本格版)。iPad は ⚙ で選べる (前の演出も残す) */
+  const phone = () => !!(window as any).__CAB_LITE;
+  const ls = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const satMode = (): "holo" | "new" | "v1" | "old" => { if (phone()) return "holo"; const v = ls("cabSat"); return v === "old" || v === "v1" || v === "new" ? v : "holo"; };
   const satNew = () => satMode() !== "old";
   /** お見送りの出発の演出: unit01 (既定) = 1 号車の出発シーケンス (忘れ物チェック・点検・分解・ライト・ルート) / holo = 前の出発のホログラム */
-  const depMode = (): "unit01" | "holo" => { try { return localStorage.getItem("cabDep") === "holo" ? "holo" : "unit01"; } catch { return "unit01"; } };
+  const depMode = (): "unit01" | "holo" => (!phone() && ls("cabDep") === "holo" ? "holo" : "unit01");
+  /** お見送りの到着: unit01 = 1 号車の到着 (軽い・建物のホログラム) / holo = 前の到着のホログラム (詳しいナビと QR つき)。スマホは unit01、iPad の既定は holo */
+  const arrMode = (): "unit01" | "holo" => { if (phone()) return "unit01"; return ls("cabArr") === "unit01" ? "unit01" : "holo"; };
+  /** お迎え (迎え先に近づく・乗車して Crane Nest へ): unit01 = 1 号車のお迎え / holo = 前の演出 (近づくときの到着のホログラムだけ)。スマホは unit01 */
+  const pickMode = (): "unit01" | "holo" => { if (phone()) return "unit01"; return ls("cabPick") === "unit01" ? "unit01" : "holo"; };
+  /** BOOST (スカイゲートブリッジ): unit01 = 1 号車の BOOST (点検・点火・巡航) / classic = 前の地図の上の BOOST。スマホは unit01 */
+  const boostMode = (): "unit01" | "classic" => { if (phone()) return "unit01"; return ls("cabBoost") === "unit01" ? "unit01" : "classic"; };
+  /** スマホの画質の指定 (光の点 1/3・画質 0.7 倍・24 コマ) */
+  const hqSet = (q: URLSearchParams) => { const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); } };
   const lite = () => { try { return localStorage.getItem("cabAirFull") !== "1"; } catch { return true; } }; // 古い iPad でも軽く動くように、普段は軽量版
   function mount() {
     if (el) return;
@@ -155,6 +166,41 @@ export function createAirport(c: AirportCtx) {
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
   }
+  /** 1 号車の到着 (軽い版)。public/cabin/air/arrive2.html (約 30 秒) */
+  function arrive2(o: { s: "t1" | "t2" | "r1" | "r2" | "hin"; flight?: string | null; hum?: boolean }) {
+    if (off()) { skip(); return; }
+    const fr = frame(); if (!el || !fr) return; fx(true); guard("arr2_" + o.s);
+    const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
+    const q = new URLSearchParams({ s: o.s, l: c.lang(), hum: o.hum === false ? "0" : "1" }); if (o.flight) q.set("fl", o.flight); hqSet(q);
+    w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1500); };
+    fr.onload = null; fr.src = `/cabin/air/arrive2.html?${q}`; el.classList.add("on");
+    clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
+    clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
+  }
+  /** 1 号車のお迎え。m = pick (迎え先に近づく) / home (乗車して Crane Nest へ)。public/cabin/air/pickup.html (約 20〜30 秒) */
+  function pickup(o: { m: "pick" | "home"; s: string; name?: string | null; flight?: string | null; pax?: number | null; room?: string | null; ac?: string | null; min?: number | null; lang?: GLang; hum?: boolean }) {
+    if (off()) { skip(); return; }
+    const fr = frame(); if (!el || !fr) return; fx(true); guard("pk_" + o.m);
+    const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
+    const q = new URLSearchParams({ m: o.m, s: o.s, l: o.lang ?? c.lang(), hum: o.hum === false ? "0" : "1" });
+    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.pax) q.set("np", String(o.pax)); if (o.room) q.set("rm", o.room); if (o.ac) q.set("ac", o.ac); if (o.min) q.set("min", String(Math.round(o.min))); hqSet(q);
+    w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1500); };
+    fr.onload = null; fr.src = `/cabin/air/pickup.html?${q}`; el.classList.add("on");
+    clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
+    clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
+  }
+  /** 1 号車の BOOST (スカイゲートブリッジ)。public/cabin/air/boost.html。橋の手前で開いて点検 → 橋に入ったら点火 → 巡航 → 渡り終えたらクールダウンと最後のひとこと。
+   *  速さ・橋の進み具合・始まり/終わりは window.__cabBoost (cabinEngine) から読む。音楽は小さくしない (BOOST の曲) */
+  function boost(o: { dir: "in" | "out"; lim: number; hum?: boolean }) {
+    if (off()) return false;
+    const fr = frame(); if (!el || !fr) return false; fx(true); guard("boost");
+    const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
+    const q = new URLSearchParams({ dir: o.dir, lim: String(o.lim), l: c.lang(), hum: o.hum === false ? "0" : "1" }); hqSet(q);
+    w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1200); };
+    fr.onload = null; fr.src = `/cabin/air/boost.html?${q}`; el.classList.add("on");
+    clearInterval(duckT); clearTimeout(maxT); maxT = window.setTimeout(close, 8 * 60 * 1000);
+    return true;
+  }
   /** 🌏 WELCOME, ○○ FAMILY (お迎え: 車の中でパスポート登録が済んだら)。public/cabin/air/welcome.html */
   function welcome(o: { name: string | null; cc: string | null; pax: number }) {
     if (off()) { skip(); return; }
@@ -168,5 +214,5 @@ export function createAirport(c: AirportCtx) {
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
   }
-  return { open, arrive, depart, depMode, starlink, welcome, close, satNew, satMode, /** 前の演出を閉じてからの時間 (ms) */ since: () => Date.now() - closedAt, setImgs: (u: string[]) => { imgs = u.slice(0, 30); }, on: () => !!el?.classList.contains("on") };
+  return { open, arrive, arrive2, pickup, boost, arrMode, pickMode, boostMode, cur: () => cur, depart, depMode, starlink, welcome, close, satNew, satMode, /** 前の演出を閉じてからの時間 (ms) */ since: () => Date.now() - closedAt, setImgs: (u: string[]) => { imgs = u.slice(0, 30); }, on: () => !!el?.classList.contains("on") };
 }
