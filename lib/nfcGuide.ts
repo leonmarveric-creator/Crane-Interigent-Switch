@@ -36,6 +36,8 @@ export interface NfcData {
   /** 🌏 WELCOME 地球儀 (パスポート登録が済んだ宿泊中のゲスト): 代表者の名前・国 (ISO 2 文字)・人数 */
   wc: { nm: string; cc: string | null; np: number; /** 車内 (iPad・お父さんのスマホ) でもう流れた */ car: boolean } | null;
   G: { LOCK_T: typeof LOCK_T; TOILET_T: typeof TOILET_T };
+  /** 出発の日: 送迎の行き先が駅 (りんくうタウン・日根野) なら「次の電車」の案内 (public/cabin/transit) */
+  train: { st: "rinku" | "hineno"; href: string } | null;
   /** ホーム画面のアイコン (春・夏・秋・冬の部屋はその季節、ほかは今の季節) と名前 */
   home: { icon: string; title: string };
 }
@@ -51,7 +53,7 @@ export const homeIconFor = (kanji: string | null | undefined, ms = Date.now()) =
   `/nfc/home/${(kanji && ROOM_SEASON[kanji]) || seasonNow(ms)}`;
 
 export async function nfcData(key: string, codes: { ent: string | null; room: string | null } | null = null, co: GuideCheckout | null = null, rid: string | null = null): Promise<NfcData> {
-  const out: NfcData = { room: null, icon: null, slug: null, knob: false, natsu: false, roomKey: null, entKey: null, trip: "none", ck: CHECKIN_DEFAULT_URL, codes, co: null, wake: null, light: null, arrive: null, wc: null, G: { LOCK_T, TOILET_T }, home: { icon: homeIconFor(null), title: "Crane Nest" } };
+  const out: NfcData = { room: null, icon: null, slug: null, knob: false, natsu: false, roomKey: null, entKey: null, trip: "none", ck: CHECKIN_DEFAULT_URL, codes, co: null, train: null, wake: null, light: null, arrive: null, wc: null, G: { LOCK_T, TOILET_T }, home: { icon: homeIconFor(null), title: "Crane Nest" } };
   const k = decodeURIComponent(key || "").trim().toLowerCase();
   try {
     const [{ data }, entQ] = await Promise.all([
@@ -109,6 +111,11 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
       const d = (drops as any)[leave.id];
       const dest = String(d?.dest || ""), t = String(d?.terminal || "") === "2" ? "t2" : "t1";
       if (d && /りんくう|臨空|rinku/i.test(dest) && d.intent !== "nankai") out.trip = `rinku-${t}`;
+      // 駅で降りるゲスト → 電車の案内 (りんくうタウン = 関空方面・日根野 = 大阪方面を最初に出す)
+      //   チェックインのときに登録した内容に合わせる: りんくうで「南海に乗る」→ 大阪方面の南海・人数 → 運賃の合計・便の時刻 → 間に合うか
+      const tq = (st: string, extra: Record<string, string>) => `/cabin/transit/index.html?${new URLSearchParams({ st, ...extra, pax: String(d?.pax || 1), ...(d?.flightAt ? { flight: String(d.flightAt) } : {}) })}`;
+      if (d && /日根野|hineno/i.test(dest)) out.train = { st: "hineno", href: tq("hineno", { dir: "ct" }) };
+      else if (d && /りんくう|臨空|rinku/i.test(dest)) out.train = { st: "rinku", href: tq("rinku", d.intent === "nankai" ? { dir: "ct", op: "nk" } : { dir: "ap" }) };
       else if (d && /空港|kix|kansai/i.test(dest)) out.trip = `air-${t}`;
     }
   } catch { /* 読めなくてもページは出す */ }
