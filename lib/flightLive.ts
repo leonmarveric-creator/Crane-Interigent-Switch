@@ -48,7 +48,7 @@ export interface LiveFlight {
   /** 出発地・行き先 (hexdb.io の "RCTP-RJBB" の形。わかれば) */
   route?: string | null;
   /** 関空のまわり (約 220 km) のほかの飛行機 (ARRIVAL RADAR に出す・滑走路の判定に使う) */
-  traffic?: { cs: string; ll: [number, number]; altFt: number | "ground"; gsKt: number; trk: number }[];
+  traffic?: { cs: string; ll: [number, number]; altFt: number | "ground"; gsKt: number; trk: number; vs?: number | null }[];
 }
 const routeCache = new Map<string, { at: number; v: string | null }>();
 /** 便の出発地・行き先 (hexdb.io)。6 時間覚えておく */
@@ -69,7 +69,7 @@ export async function kixTraffic(): Promise<NonNullable<LiveFlight["traffic"]>> 
   for (const url of [`https://opendata.adsb.fi/api/v2/lat/${KIX[0]}/lon/${KIX[1]}/dist/120`, `https://api.airplanes.live/v2/point/${KIX[0]}/${KIX[1]}/120`]) {
     const ac = await one(url); if (!ac) continue;
     const v = ac.filter((a) => a.lat != null && a.lon != null && (a.flight || "").trim()).slice(0, 60).map((a) => ({
-      cs: String(a.flight).trim(), ll: [a.lat, a.lon] as [number, number], altFt: a.alt_baro === "ground" ? "ground" as const : typeof a.alt_baro === "number" ? a.alt_baro : 0, gsKt: typeof a.gs === "number" ? a.gs : 0, trk: typeof a.track === "number" ? a.track : 0,
+      cs: String(a.flight).trim(), ll: [a.lat, a.lon] as [number, number], altFt: a.alt_baro === "ground" ? "ground" as const : typeof a.alt_baro === "number" ? a.alt_baro : 0, gsKt: typeof a.gs === "number" ? a.gs : 0, trk: typeof a.track === "number" ? a.track : 0, vs: typeof a.baro_rate === "number" ? a.baro_rate : typeof a.geom_rate === "number" ? a.geom_rate : null,
     }));
     trafficCache = { at: Date.now(), v }; return v;
   }
