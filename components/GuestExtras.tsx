@@ -60,6 +60,14 @@ export default function GuestExtras({ variant, lang, link, wc, season, admin, ro
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [open, setOpen] = useState(false);
+  const [fade, setFade] = useState(false); // 演出が終わったら ✕ を押さなくても、ふわっと消えて部屋の画面に戻る
+  useEffect(() => {
+    if (!open) return;
+    const w = window as any, tm: ReturnType<typeof setTimeout>[] = [];
+    // 演出のページは最後に parent.__cabAirDone() を呼ぶ (車内の画面と同じ合図)
+    w.__cabAirDone = () => { tm.push(setTimeout(() => setFade(true), 1500), setTimeout(() => { setOpen(false); setFade(false); }, 2700)); };
+    return () => { tm.forEach(clearTimeout); if (w.__cabAirDone) delete w.__cabAirDone; setFade(false); };
+  }, [open]);
   /** 一度コピー・送信・保存したら小さく (1 行) する。押すと広がる */
   const [small, setSmall] = useState(false);
   const [expand, setExpand] = useState(false);
@@ -172,7 +180,7 @@ export default function GuestExtras({ variant, lang, link, wc, season, admin, ro
         document.body,
       )}
       {open && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[2147483646] bg-black">
+        <div className={`fixed inset-0 z-[2147483646] bg-black transition-opacity duration-1000 ${fade ? "pointer-events-none opacity-0" : "opacity-100"}`}>
           <iframe src={src} allow="autoplay" className="absolute inset-0 h-full w-full border-0" title="welcome" />
           <button type="button" onClick={() => setOpen(false)} aria-label="close"
             className="absolute right-3 top-[max(12px,env(safe-area-inset-top))] z-10 h-11 w-11 rounded-full border border-white/40 bg-black/50 text-lg text-white">✕</button>
