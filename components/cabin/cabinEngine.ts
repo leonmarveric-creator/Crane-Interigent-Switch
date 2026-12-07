@@ -33,6 +33,7 @@ import { AIR_LEAD_S, HOLO_AFTER_S, HOLO_AUDIO, HOLO_FINISH_S, HOLO_HUSH_S, HOLO_
 import { createAirport } from "./cabinAirport";
 import { createDrive } from "./cabinDrive";
 import { createTelemetry } from "./cabinTelemetry";
+import { createSkyRadar } from "./cabinSky";
 import { fxLogTrip, fxLogSend } from "@/lib/cabinFxLog";
 import { TINT, tintTile } from "@/lib/cabinTint";
 
@@ -222,6 +223,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   };
   /* ---------- 右側の枠: ASTRAEA · TELEMETRY (向き・現在地・速さ・日の入り・時刻)。cabinTelemetry.ts ---------- */
   const tele = createTelemetry({ el: () => $("rec"), head: () => $("h-rec"), lang: () => lang, on: () => !!trip });
+  const sky = createSkyRadar({ map: () => $("map"), btns: () => root.querySelector(".mbtn") as HTMLElement | null, on: () => !!trip }); // 地図の右の上空レーダー (関空の近くで自動・✈ ボタン)
   function cnGuide() { if (trip) tele.mount(); }
   function texts() {
     if (!trip) return;
@@ -334,6 +336,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (!trip) return;
     const tNow = Date.now();
     if (kmh == null && lastFeed && tNow - lastFeed.t > 500) kmh = (dist(lastFeed.ll, ll) / ((tNow - lastFeed.t) / 1000)) * 3.6;
+    sky.feed(ll);
     tele.feed(ll, kmh, bs.phase === "on" || (bridgePos(ll).lat < 150 && bridgePos(ll).t > 0 && bridgePos(ll).t < 1));
     lastFeed = { ll, t: tNow }; kmhNow = kmh; if (kmh != null && kmh > 5) vAvg = vAvg * 0.92 + Math.min(kmh, 90) * 0.08; // 最近の平均の速さ (ホログラムの開始を逆算する)
     const g = $("gpsT"); g.classList.toggle("phone", from === "phone"); (g.querySelector("span") as HTMLElement).textContent = from === "phone" ? "GPS · PHONE" : from === "demo" ? "GPS · DEMO" : "GPS · LIVE";
@@ -999,7 +1002,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     else { linkS(); void say(goKey); $("sweep").classList.add("on"); markDone({ go: true }); }
     slDone = !!done0.sl; slNext = null; slPending = false; wcDone = !!done0.wc; wcWant = null; wcOn = false;
     cqOff(); holoQr = t.dir === "in" && !done0.holo && !!holoRoomOf(r); if (t.dir === "in" && !holoQr) T_(20000, () => cqShow()); // 🛎 コンシェルジュの QR (乗車のあいさつのあと。部屋紹介があるときは、その終わったあと)
-    T_(3000, rcarOn);
+    T_(3000, rcarOn); sky.mount();
     holoDone = !!done0.holo; airEarly = !!done0.air; if (t.dir === "in" && holoRoomOf(r)) void fetch(HOLO_JS).catch(() => {}); // ホログラムを先に読み込んでおく (保存済みなら通信なし)
     if (t.dir === "in") T_(1800, () => { const rm = $("room"); rm.classList.remove("rscanning", "tagged"); void rm.offsetWidth; rm.classList.add("rscanning"); scanS(); setTimeout(() => { rm.classList.remove("rscanning"); rm.classList.add("tagged"); }, 4200); });
     else T_(2000, () => { $("room").classList.remove("lit"); });
@@ -1016,7 +1019,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function rcarOff() { rcar?.stop(); rcar = null; $("rcar").classList.remove("on"); }
 
   function stop() {
-    rcarOff(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
+    rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
     air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
     qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); transit.hide(); stopVoice(voice);
