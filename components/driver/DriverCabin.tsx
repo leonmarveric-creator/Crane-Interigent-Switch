@@ -67,7 +67,15 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
         return { np: { ...np, at: Date.now() }, track: tr ? { id: tr.id, title: tr.title, artist: tr.artist ?? null, cover: tr.cover ?? null, lrc: tr.lrc ?? null } : null };
       } catch { return null; }
     };
-    return () => { try { delete w.__cabLocalNp; } catch { /* ignore */ } };
+    /* スマホだけのとき: 車内画面をタップして出る音楽のパネル (components/cabin/cabinPhoneMusic.ts) から、この iPhone の音楽を直接操作 */
+    w.__cabMusic = {
+      state: () => { const m = mRef.current; const np = m.nowPlaying(); const list = (m.list as { id: string; title: string; artist: string | null; cover?: string | null }[]).map((x) => ({ id: x.id, title: x.title, artist: x.artist ?? null, cover: x.cover ?? null }));
+        return { np, list, cur: m.track?.id ?? null, boost: m.inBoost() || m.prepped() }; },
+      toggle: () => mRef.current.toggle(), next: () => mRef.current.next(), prev: () => mRef.current.prev(),
+      skip: (d: number) => mRef.current.skip(d), seek: (s: number) => mRef.current.seek(s),
+      pick: (id: string) => { const m = mRef.current; const i = (m.list as { id: string }[]).findIndex((x) => x.id === id); if (i >= 0) m.pick(i); },
+    };
+    return () => { try { delete w.__cabLocalNp; delete w.__cabMusic; } catch { /* ignore */ } };
   }, []);
   /* ---------- ボタンひとつの送迎 (自動の部屋オフ・自動乗車・アストレアの確認) ---------- */
   const auto = useRef<AutoPlan | null>(null);
