@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DriverTrack } from "@/lib/driverData";
+import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 import { parseLrc, toLrc, lyricIndex, decodeLrcBytes, type LrcLine } from "@/lib/driverLogic";
 import { sfx, vib } from "@/lib/driverSfx";
 import { driverAddTrack, driverDeleteTrack, driverReorderTracks, driverTrackUploadUrl, driverUpdateTrack, driverCoverUploadUrl, driverSetCover } from "@/app/driver/actions";
@@ -81,7 +82,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     if (routed) a.crossOrigin = "anonymous"; // Web Audio に通すため (Supabase は CORS OK)
     const mine = () => el() === a && !vSwap.current;
     // スマホだけのとき: 位置の知らせ (1 秒に約 4 回) ごとに画面全体を描き直すと重い → 0.5 秒進んだときだけ (歌詞の行・CarPlay の時間は別に毎秒合わせている)
-    a.addEventListener("timeupdate", () => { if (!mine()) return; if (phoneOnly() && Math.abs(a.currentTime - posRef.current) < 0.45) return; setPos(a.currentTime); });
+    a.addEventListener("timeupdate", () => { if (!mine()) return; if (phoneOnly() && Math.abs(a.currentTime - posRef.current) < 0.95) return; setPos(a.currentTime); });
     a.addEventListener("loadedmetadata", () => { if (mine()) setDur(a.duration || 0); });
     a.addEventListener("play", () => { if (mine()) setPlaying(true); });
     a.addEventListener("pause", () => { if (mine()) setPlaying(false); });
@@ -250,9 +251,13 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // 車の「再生中」画面 (曲名・歌手・歌詞) と、ハンドルのボタン
-  useEffect(() => {
-    if (!("mediaSession" in navigator) || !track) return;
-    const line = lyrOnCar && li >= 0 ? lrc[li]?.s : "";
+  //   スマホだけのときは、画面の描き直し (React) が重くて遅れても歌詞が止まらないように、下の「歌詞の見張り」が
+  //   audio の本当の位置から直接 1 秒に約 3 回確かめて、行が変わったときだけ車へ送る。同じ中身は送り直さない (0:00 に戻るチカチカを防ぐ)
+  const metaKey = useRef("");
+  const carRef = useRef({ track, lrc, lyrOnCar }); carRef.current = { track, lrc, lyrOnCar };
+  const pushMeta = (line: string) => {
+    const { track } = carRef.current; if (!("mediaSession" in navigator) || !track) return;
+    const k = track.id + "|" + line; if (k === metaKey.current) return; metaKey.current = k;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: line ? `♪ ${line}` : track.title,
@@ -268,8 +273,31 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
         if (d > 0) navigator.mediaSession.setPositionState({ duration: d, position: Math.min(a.currentTime || 0, d), playbackRate: 1 });
       }
     } catch { /* ignore */ }
+  };
+  useEffect(() => {
+    if (!track) return;
+    if (phoneOnly()) { const a = el(); if (!vSwap.current && !boost.current && !prep.current && a.src) { const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(lyrOnCar && i >= 0 ? lrc[i]?.s || "" : ""); return; } }
+    pushMeta(lyrOnCar && li >= 0 ? lrc[li]?.s || "" : "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, li, lyrOnCar, lrc]);
+  // 歌詞の見張り (スマホだけのとき): React を通さずに、今鳴っている位置 → 歌詞の行 → 車の「再生中」
+  //   記録 (演出の記録に "lyr" として残る): 曲が流れている間のこの画面の fps と、見張りが 2.5 秒以上止められたか (end: stall)
+  useEffect(() => {
+    let last = 0, gap = 0, rec = false;
+    const recOff = () => { if (rec) { rec = false; fxLogEnd("lyr", gap > 2500 ? "stall" : "ok"); } gap = 0; };
+    const iv = setInterval(() => {
+      const now = Date.now(), g = last ? now - last : 0; last = now;
+      const a0 = el(), live = phoneOnly() && !a0.paused && !!a0.src;
+      if (live && !rec) { rec = true; gap = 0; fxLogStart("lyr", () => null); } else if (!live) recOff();
+      if (rec && g > gap) gap = g;
+      if (!phoneOnly() || vSwap.current || boost.current || prep.current) return;
+      const { lrc, lyrOnCar } = carRef.current; if (!lyrOnCar || !lrc.length) return;
+      const a = el(); if (a.paused || !a.src) return;
+      const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(i >= 0 ? lrc[i]?.s || "" : "");
+    }, 300);
+    return () => { clearInterval(iv); recOff(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // ハンドル・CarPlay・ロック画面のボタン (再生・一時停止・次・前・10 秒・位置)
   const apiRef = useRef<any>(null);
   useEffect(() => {
