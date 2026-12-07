@@ -4,6 +4,7 @@
  *     地図の右のボタン「✈」でいつでも出す / しまう (デモでも見られる)。
  *   ・データ: /api/flight/sky (ADS-B・無料・サーバーで 20 秒まとめ)。出ている間だけ 15 秒に 1 回聞く。
  *   ・描くのは 1 秒に 15 回だけ・画面が裏 (__CAB_BG) / 隠れているときは止める。スマホ (__CAB_LITE)・縦の画面では出さない。
+ *   SKY GATE BOOST の間 (チャージ〜BOOST COMPLETE の表示まで) は主役を譲って隠れ、終わって 2 秒後にまた出てくる (その間は描かない・聞かない)。
  *   見た目: 大阪湾の海岸線・A/B 滑走路・06/24 の進入路・回る掃引 (通ると機体が明るくなる)・降りる便は金・上る便は緑・自分の車 YOU。
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -21,6 +22,7 @@ export interface SkyPlane { cs: string; ll: LL; altFt: number | "ground"; gsKt: 
 const CSS = `
 .cab .mrad{position:absolute;right:14px;top:308px;width:270px;height:272px;z-index:999;border-radius:18px;background:linear-gradient(180deg,rgba(6,18,34,.8),rgba(4,12,24,.66));border:1px solid rgba(95,227,255,.32);box-shadow:0 0 26px rgba(95,227,255,.14),inset 0 0 30px rgba(95,227,255,.06);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);opacity:0;transform:translateX(36px) scale(.96);transition:opacity .9s,transform .9s cubic-bezier(.2,.9,.3,1);pointer-events:none}
 .cab .mrad.on{opacity:1;transform:none}
+.cab .mrad.on.hold{opacity:0;transform:translateX(36px) scale(.96);transition:opacity .35s,transform .35s}
 .cab .mrad canvas{position:absolute;left:9px;top:30px;width:252px;height:214px}
 .cab .mrad .rrh{position:absolute;left:14px;top:10px;right:14px;display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.2em;color:#8fd8ff;white-space:nowrap}
 .cab .mrad .rrh i{width:7px;height:7px;border-radius:50%;background:#ffb04a;box-shadow:0 0 8px #ffb04a;animation:cab-bl 1.6s infinite}
@@ -40,6 +42,15 @@ export function createSkyRadar(c: { map: () => HTMLElement | null; btns: () => H
   let planes: SkyPlane[] = [], prev = new Map<string, { ll: LL; at: number }>(), got = 0, me: LL | null = null;
   const trails = new Map<string, [number, number][]>(), lit = new Map<string, number>();
   const W = () => window as any;
+  /** BOOST の演出中か (地図の boost / boost-charge・真ん中の BOOST COMPLETE) */
+  let hold = false, holdEnd = 0, hz: ReturnType<typeof setInterval> | null = null;
+  const boosting = () => { const m = c.map(); return !!m && (m.classList.contains("boost") || m.classList.contains("boost-charge") || !!m.querySelector(".bdone.on")); };
+  function checkHold() {
+    const b = boosting(), now = Date.now();
+    if (b) holdEnd = now + 2000; // 終わってから 2 秒あけて戻る
+    const h = b || now < holdEnd;
+    if (h !== hold) { hold = h; el?.classList.toggle("hold", h); if (!h) void load(); }
+  }
 
   function ensure() {
     if (el) return;
@@ -68,8 +79,8 @@ export function createSkyRadar(c: { map: () => HTMLElement | null; btns: () => H
     const want = c.on() && !W().__CAB_LITE && (manual ?? auto);
     btn?.classList.toggle("on", want);
     if (want === shown) return; shown = want;
-    if (want) { ensure(); requestAnimationFrame(() => el?.classList.add("on")); void load(); poll = setInterval(() => { if (!W().__CAB_BG && !document.hidden) void load(); }, 15000); last = 0; raf = requestAnimationFrame(frame); }
-    else { el?.classList.remove("on"); if (poll) clearInterval(poll); poll = null; cancelAnimationFrame(raf); }
+    if (want) { ensure(); checkHold(); requestAnimationFrame(() => el?.classList.add("on")); if (!hold) void load(); poll = setInterval(() => { if (!W().__CAB_BG && !document.hidden && !hold) void load(); }, 15000); hz = setInterval(checkHold, 400); last = 0; raf = requestAnimationFrame(frame); }
+    else { el?.classList.remove("on"); if (poll) clearInterval(poll); if (hz) clearInterval(hz); poll = null; hz = null; cancelAnimationFrame(raf); }
   }
   /* ---------- 描く ---------- */
   let last = 0, dpr = 1, cw = 0, ch = 0;
@@ -77,7 +88,7 @@ export function createSkyRadar(c: { map: () => HTMLElement | null; btns: () => H
   const proj = (ll: LL, cx: number, cy: number, s: number): [number, number] => [cx + (ll[1] - KIX[1]) * 91.6 * s, cy - (ll[0] - KIX[0]) * 111 * s];
   function frame(ts: number) {
     if (!shown) return; raf = requestAnimationFrame(frame);
-    if (W().__CAB_BG || document.hidden || ts - last < 66) return; last = ts;
+    if (W().__CAB_BG || document.hidden || hold || ts - last < 66) return; last = ts;
     const cvs = cv; if (!cvs) return; const g = cvs.getContext("2d")!;
     const r = cvs.getBoundingClientRect(); if (!r.width) return;
     dpr = Math.min(2, devicePixelRatio || 1); if (cw !== r.width || ch !== r.height) { cw = r.width; ch = r.height; cvs.width = Math.round(cw * dpr); cvs.height = Math.round(ch * dpr); }
