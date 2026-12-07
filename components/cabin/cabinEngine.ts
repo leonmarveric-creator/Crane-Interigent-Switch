@@ -22,6 +22,7 @@ import { createToilet } from "@/components/cabin/cabinToilet";
 import { createLock } from "@/components/cabin/cabinLock";
 import { SFX_MARK } from "@/lib/remoteVoice";
 import { createTrains } from "@/components/cabin/cabinTrains";
+import { createTransitBtn } from "@/components/cabin/cabinTransit";
 import { stationsFor } from "@/lib/cabinTrains";
 import { hasRoomLock, LOCK_T } from "@/lib/cabinLock";
 import { CHECKIN_T, roomGuideOf, GUEST_WIFI, WIFI_T, wifiQrText, CHECKIN_DEFAULT_URL } from "@/lib/cabinAiTalk";
@@ -875,6 +876,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const toilet = createToilet({ stage, lang: () => lang, ac, duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
   /* ---------- お見送り: 電車の案内 (右下の枠) ---------- */
   const trains = createTrains({ box: $("recBox"), title: $("h-rec"), lang: () => lang });
+  const transit = createTransitBtn({ lang: () => lang }); // お見送りで駅へ: 左下の「🚆 電車の案内」ボタン (到着の演出の上にも出る)
   /* ---------- お部屋の鍵の使い方 (春・秋・冬: 内側のつまみ。到着画面のボタンで) ---------- */
   const lock = createLock({ stage, lang: () => lang, ac, room: () => ({ code: room?.roomCode ?? null, name: room ? `${room.kanji} · ${room.en}` : "" }), duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
 
@@ -983,6 +985,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     texts(); draw(); meter(0);
     // お見送りで駅へ: 右下の枠を「電車の案内」に (時刻表を登録した駅だけ)
     if (t.dir === "out") trains.show(stationsFor(t.placeKey, t.placeName)); else trains.hide();
+    { const ts = t.dir === "out" ? ({ rinku: "rinku", r833: "rinku", hineno: "hineno" } as Record<string, "rinku" | "hineno">)[t.placeKey] : undefined; if (ts) transit.show(ts); else transit.hide(); }
     ($("etaM").firstChild as Text).textContent = String(baseMin); setText("km", T.km.replace("{k}", (R.total / 1000).toFixed(1)));
     stage.classList.add("trip"); startedAt = Date.now(); ai.reset(); npId = null; drive.start(); fxLogTrip(t.id); void fxLogSend(); // 演出ごとの記録 (前の送迎の分を送る)
     setTimeout(() => MAP.invalidateSize(), 50);
@@ -1016,7 +1019,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     rcarOff(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
     air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
-    qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); stopVoice(voice);
+    qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); transit.hide(); stopVoice(voice);
   }
 
   /* ---------- 地図をこの iPad に保存 ---------- */
