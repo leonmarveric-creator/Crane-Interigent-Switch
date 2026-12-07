@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>UNIT 01 EN ROUTE</title>
-<style>
+<style>html.pz *,html.pz *::before,html.pz *::after{animation-play-state:paused!important}
 :root{--c:#6fe3ff;--c2:#bff4ff;--m:#5f8597;--o:#ffb14a;--g:#7dffc8}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#02070d;color:#dff6ff;font-family:-apple-system,"Hiragino Sans",sans-serif}
 .wrap{max-width:1000px;margin:0 auto;padding:16px}h1{font-size:18px;margin:4px 0;font-weight:600}p.note{color:#7f9bb0;font-size:12px;line-height:1.7;margin:0 0 12px}
@@ -220,7 +220,8 @@ function lockOn(k,name,sub){const p=GM.pt[k]||k;BAY.updateMatrixWorld(true);pv3.
 function mile(a,b){const e=$("mile");e.textContent=a;if(b){const sm=document.createElement("small");sm.textContent=b;e.appendChild(sm)}e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2600)}
 const once=(k,f)=>{if(evd[k])return;evd[k]=1;f()};
 const esc=t=>String(t==null?"":t);
-function update(o){if(!path)return;const f=Math.max(0,Math.min(1,+o.frac||0));d=f*TOT;const now=performance.now();
+let PZ=false;/* お部屋の演出の間は止める (CSS の動きも 3D も) */function pause(on){PZ=!!on;document.documentElement.classList.toggle("pz",PZ)}
+function update(o){if(!path||PZ)return;const f=Math.max(0,Math.min(1,+o.frac||0));d=f*TOT;const now=performance.now();
  if(now-last3d>=1000&&Math.abs(d-lastD)>2){last3d=now;lastD=d;draw()}
  /* 場所の出来事 */
  if(RK>0&&!IN&&d>RK-250)once("rk",()=>{mile("RINKU TOWN","GATE TOWER · 256 M");lockOn("rinku","RINKU TOWN","GATE TOWER · 256 M")});
@@ -239,8 +240,9 @@ function update(o){if(!path)return;const f=Math.max(0,Math.min(1,+o.frac||0));d=
  if(o.song&&o.song.t){$("song").textContent="♪ ";const b=document.createElement("b");b.textContent=esc(o.song.t);$("song").append(b," · "+esc(o.song.a||""))}else $("song").textContent="";
  {const q=$("qr");if(o.qr&&o.qr.img){if($("qrI").getAttribute("src")!==o.qr.img)$("qrI").setAttribute("src",o.qr.img);$("qrK").textContent=esc(o.qr.k);$("qrT").textContent=esc(o.qr.t);q.classList.add("on")}else q.classList.remove("on")}
  $("clk").textContent=new Date().toTimeString().slice(0,8)}
-window.__drv={setup,update};
+window.__drv={setup,update,pause};
 function fit(){const k=Math.min(innerWidth/844,innerHeight/390);const e=$("scr");e.style.transform=`translate(${(innerWidth-844*k)/2}px,${(innerHeight-390*k)/2}px) scale(${k})`}addEventListener("resize",fit);fit();
 try{parent.postMessage({drv:1,ready:1},"*")}catch(e){}
+/* 演出ごとの記録用 (親が 1 秒に 1 回読む) */{let n=0,t0=0;(function c(t){requestAnimationFrame(c);n++;if(t-t0>1000){window.__fps=n;n=0;t0=t}})(0)}
 }
 </script></body></html>
