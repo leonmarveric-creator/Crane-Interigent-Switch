@@ -73,6 +73,8 @@ const dawnOut = (t: CabinTrip | null) => !!t && t.dir === "out" && new Date(Date
 export function createDeadhead(c: DhCtx): Deadhead {
   const L = (window as any).L;
   const host = document.createElement("div"); host.className = "dh"; host.innerHTML = HTML; c.stage.appendChild(host);
+  // 迎えに行く途中も歌詞 (NOW PLAYING): 車のホログラムの所に出す。上空レーダーはそのまま (少し小さく)
+  if (!document.getElementById("dhNpGoCss")) { const st = document.createElement("style"); st.id = "dhNpGoCss"; st.textContent = ".cab .dh.np:not(.back) .dhnp{display:flex;flex:0 1 44%;min-height:0}.cab .dh.np:not(.back) .dhveh{display:none!important}.cab .stage.port .dh.np:not(.back) .dhnp{grid-column:1/3;min-height:200px}"; document.head.appendChild(st); }
   const $ = (id: string) => host.querySelector("#" + id) as any;
   let trip: CabinTrip | null = null, room: CabinRoom | null = null, info: DhInfo | null = null, back = false, onNow = false;
   let RT: LL[] = [], CUM: number[] = [0], TOT = 1, prog = 0, carLL: LL | null = null, kmh = 0, said: Record<string, number> = {}, spdLv = 0, spdN = 0, spdAt = 0, quietAt = 0, idleAt = 0, boosting = false, t0 = 0;
@@ -328,7 +330,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
   }
   const fm = (x: number) => `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
   function npTick() {
-    const ok = back && !!np && !!tr && np.id === tr.id && !npStale(np, Date.now(), npSkew);
+    const ok = !!np && !!tr && np.id === tr.id && !npStale(np, Date.now(), npSkew); // 帰り道だけでなく、迎えに行く途中も歌詞を出す (車のホログラムの所に)
     if (ok !== npShown) { npShown = ok; host.classList.toggle("np", ok); npLi = -2; }
     if (!ok || !np) return;
     const t = npPos(np, Date.now(), npSkew) + (np.on ? 0.3 : 0), i = lyricIndex(lrc, t);

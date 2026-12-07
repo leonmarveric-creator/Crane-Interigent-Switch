@@ -61,7 +61,7 @@ if (PHONE && !/[?&]lite=0/.test(location.search)) {
   const W = window as any; W.__CAB_LITE = 1; { const m = location.search.match(/[?&]hq=(std|lite|ul|xs|off)/); W.__CAB_HQ = m ? m[1] : "xs"; } document.documentElement.classList.add("lite");
   window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BGP = e.data.cabBg; W.__CAB_BG = e.data.cabBg || !!W.__CAB_FX; document.documentElement.classList.toggle("bg", e.data.cabBg); }
     // お父さんのスマホで「お部屋の自動オン/オフ」の演出が出ている間は、車内画面の走行画面 (3D) と地図を止める (重ねると iPhone がカクつく・落ちる)
-    if (e.origin === location.origin && e.data && e.data.cab === 1 && typeof e.data.roomFx === "boolean") { W.__CAB_RFX = e.data.roomFx; if (e.data.roomFx) W.__CAB_BG = true; else W.__CAB_BG = !!W.__CAB_BGP || !!W.__CAB_FX; } });
+    if (e.origin === location.origin && e.data && e.data.cab === 1 && typeof e.data.roomFx === "boolean") { W.__CAB_RFX = e.data.roomFx; if (!e.data.roomFx) W.__CAB_RFXEND = Date.now(); if (e.data.roomFx) W.__CAB_BG = true; else W.__CAB_BG = !!W.__CAB_BGP || !!W.__CAB_FX; } });
 }
 const toParent = (m: Record<string, unknown>) => { try { if (window.parent !== window) window.parent.postMessage({ cab: 1, ...m }, location.origin); } catch { /* ignore */ } };
 
