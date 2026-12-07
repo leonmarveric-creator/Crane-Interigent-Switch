@@ -18,6 +18,7 @@ import QRCode from "qrcode";
 import { TRIP_HTML } from "@/components/cabin/cabinMarkup";
 import { createEngine, tileCount, type Engine } from "@/components/cabin/cabinEngine";
 import { createDeadhead, type Deadhead } from "@/components/cabin/cabinDeadhead";
+import { createPhoneMusic } from "@/components/cabin/cabinPhoneMusic";
 import { TOILET_IMG } from "@/components/cabin/cabinToilet";
 import { TOILET_VOICE, toiletAudio, type ToiletKey } from "@/lib/cabinToilet";
 import { LOCK_IMG, LOCK_VOICE, lockAudio, type LockKey } from "@/lib/cabinLock";
@@ -208,6 +209,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         });
         eng.current.resize();
         if (wxRef.current) eng.current.weather(wxRef.current);
+        // 📱 スマホだけ: 画面をタップすると音楽のパネル (操作しなければ自動で消える)
+        if (PHONE) createPhoneMusic({ lang: () => { try { return localStorage.getItem("drvLang") === "ja" ? "ja" : "zh"; } catch { return "zh"; } }, active: () => !!tripRef.current }).start();
       } catch { toast("地図の部品を読み込めませんでした（通信を確認してください）"); }
     })();
     const onR = () => eng.current?.resize();
