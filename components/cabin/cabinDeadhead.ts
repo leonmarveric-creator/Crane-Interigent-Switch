@@ -27,6 +27,8 @@ export interface DhCtx {
   say: (url: string, text: string) => Promise<boolean>; // スマホへ声を送る (スマホが鳴らし始めたら true)
   board: (tripId: string) => void;                // ゲスト乗車
   end: (tripId: string) => void;                  // 帰着 (送迎を終わりに)
+  /** 演出 (迎えに行く出発シーケンス) が出ている → 最初のあいさつ (boot) は言わない (演出の中で ASTRAEA が話す) */
+  quiet?: () => boolean;
   near?: (t: CabinTrip, info: DhInfo | null, room: CabinRoom | null) => void; // 迎え先 (関空) のすぐ近くに来た: 到着のホログラム演出
 }
 export interface Deadhead { setPlacePoints(pp: Record<string, [number, number]> | null): void; show(t: CabinTrip, room: CabinRoom | null, info: DhInfo | null, checkin: boolean): void; nowPlaying(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; feed(ll: LL, kmh: number | null): void; hide(): void; on(): boolean; tripId(): string | null; unlock(): void }
@@ -364,7 +366,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
         if (back) {
           $("dhDoneS").textContent = `${pn} · ゲストを無事にお送りしました`; $("dhDone").classList.add("on"); setTimeout(() => $("dhDone").classList.remove("on"), 5000);
           void say("done").then(() => say("forgot"));
-        } else void say("boot");
+        } else if (!c.quiet?.()) void say("boot");
         cancelAnimationFrame(raf); loop(); clearInterval(iv); iv = setInterval(renderMission, 15000); clearInterval(pl); void loadPl(); pl = setInterval(() => void loadPl(), 20000);
       }
       renderMission(); void renderCheck(checkin);

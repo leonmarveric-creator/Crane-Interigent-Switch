@@ -87,7 +87,7 @@ export interface Engine {
   /** お父さんから ASTRAEA への指示 */
   aiCommand(cmd: { c: string; n: number; auto?: boolean } | null): void;
   /** 待機中に ⚙ から手動でガイドを流す (トイレの前・ドアの前で)。送迎中は false */
-  manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "arr2" | "pick" | "home" | "boost" | "stop", room: CabinRoom | null, lang: GLang): boolean;
+  manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "depp" | "arr2" | "pick" | "home" | "boost" | "stop", room: CabinRoom | null, lang: GLang): boolean;
   /** このお部屋で「お部屋の開け方」が使えるか */
   hasRoomGuide(room: CabinRoom | null): boolean;
   /** チェックイン QR の画像 (全員共通) */
@@ -108,6 +108,8 @@ export interface Engine {
   /** お迎え: ゲストが車の中でパスポート登録を済ませた → 「WELCOME, ○○ FAMILY」の地球儀 (声・演出・BOOST が無いときに 1 回) */
   welcome(g: { name: string | null; cc: string | null; pax: number }): void;
   pickArrive(g: { name: string | null; flight: string | null; room: string | null; t2?: boolean; hineno?: boolean; place?: string; tripId?: string }): void;
+  /** 回送 (迎えに行く) の出発: 1 号車の出発シーケンスの「お迎え任務版」。⚙ で前の出発ホログラムを選んでいるときは出さない。出したら true */
+  dhDepart(g: { place: string; name: string | null; flight: string | null; eta: string | null; pt: string | null; lang: string }): boolean;
 }
 
 export function createEngine(root: HTMLElement, routes: Record<string, [number, number][]>, hooks: { onEnd: (tripId: string) => void; onCmd?: (tripId: string, c: MusicCmd, v: number | null) => void; onLights?: (tripId: string) => void; onSay?: (tripId: string, url: string, text: string) => Promise<boolean> | void; /** スマホが最近ちゃんと返事をしている (返事が無かった直後は false) */ phoneOk?: () => boolean ; /** スマホだけ: 同じ iPhone の HIROSHI DRIVE へ声を直接渡せる */ local?: () => boolean; /** もう済んだこと (案内・演出) を送迎の記録に残す (iPad ⇄ スマホの引き継ぎ用) */ onDone?: (tripId: string, p: CabinDone) => void }): Engine {
@@ -1087,7 +1089,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
 
   /* ---------- 待機中の手動ガイド (⚙ から。お部屋と言語を選んで押したときだけ流れる) ---------- */
-  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "arr2" | "pick" | "home" | "boost" | "stop", r: CabinRoom | null, l: GLang): boolean {
+  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "depp" | "arr2" | "pick" | "home" | "boost" | "stop", r: CabinRoom | null, l: GLang): boolean {
     if (trip) return false;
     qrHide(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin();
     if (k === "stop") return true;
@@ -1099,6 +1101,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (k === "sat") { holo.stop(); air.starlink(); return true; }
     /* 🚗 1 号車の出発シーケンスを試しに流す (関空 T1 行き) */
     if (k === "dep") { holo.stop(); air.depart({ s: "dep_t1", hum: aiHumor }); return true; }
+    if (k === "depp") { holo.stop(); air.depart({ s: "dep_t1", m: "pick", flight: "CX 506", gn: "Sample", eta: "14:35", pt: "14:50", lang: "zh", hum: aiHumor }); return true; }
     if (k === "arr2") { holo.stop(); air.arrive2({ s: "t1", hum: aiHumor }); return true; }
     if (k === "pick") { holo.stop(); air.pickup({ m: "pick", s: "pick", name: "Sample", flight: "CX 506", hum: aiHumor }); return true; }
     if (k === "home") { holo.stop(); air.pickup({ m: "home", s: "pick", room: r ? `${r.kanji} ${r.en}`.trim() : null, ac: "cool", min: 20, hum: aiHumor }); return true; }
@@ -1165,6 +1168,12 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     airOn: () => air.on(),
     welcome: (g) => { if (!trip || trip.dir !== "in" || arrived || wcDone) return; wcWant = g; },
     pickArrive: (g) => { if (!arriveNew()) return; holo.stop(); airTrip = g.tripId ?? null; if (air.pickMode() === "unit01") { air.pickup({ m: "pick", s: g.place === "rinku" ? "pickr1" : g.place === "r833" ? "pickr2" : g.hineno ? "pickh" : g.t2 ? "pick2" : "pick", name: g.name, flight: g.flight, room: g.room, lang: "zh", hum: aiHumor }); return; } air.arrive({ /* 迎えに行く間はお父さんが 1 人で見る → 中国語 */ s: g.place === "rinku" ? "pickr1" : g.place === "r833" ? "pickr2" : g.hineno ? "pickh" : g.t2 ? "pick2" : "pick", name: g.name, flight: g.flight, room: g.room, lang: "zh" }); },
+    dhDepart: (g) => {
+      if (air.depMode() !== "unit01") return false;
+      const s = g.place === "kix2" ? "dep_t2" : g.place === "rinku" || g.place === "r833" ? "dep_r" : g.place === "hineno" ? "dep_h" : g.place === "kix" ? "dep_t1" : null;
+      if (!s) return false;
+      holo.stop(); air.depart({ s, m: "pick", flight: g.flight, gn: g.name, eta: g.eta, pt: g.pt, lang: g.lang, hum: aiHumor }); return true;
+    },
     setWifi: (w) => { if (w && typeof w.ssid === "string" && w.ssid && typeof w.pass === "string") wifiMake(w); },
     setCheckin: (u) => { ckSet = u; checkinUrl = u || ckDefault; const b = root.querySelector<HTMLElement>('#aq [data-q="ck"]'); if (b) b.style.display = checkinUrl ? "" : "none"; } };
 }

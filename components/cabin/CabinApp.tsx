@@ -205,6 +205,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           say: (u, s) => { const id = tripRef.current?.id; return id ? sendVoice(id, u, s) : Promise.resolve(false); },
           board: async (id) => { const r = await post({ op: "board", trip: id }); if (!r?.ok) toast(r?.error === "SETUP" ? "Supabase の SQL（migration_cabin_voice.sql）を実行してください" : "切り替えられませんでした"); else { rtKick(CABIN_CH); void poll(); } },
           end: (id) => void endTrip(id, true),
+          quiet: () => !!eng.current?.airOn(),
           near: (t2, info, r) => { eng.current?.pickArrive({ tripId: t2.id, t2: t2.placeKey === "kix2", hineno: t2.placeKey === "hineno", place: t2.placeKey, name: info?.guest ?? null, flight: info?.flightNo ?? null, room: r ? `${r.kanji} ${r.en}`.trim() : null }); },
         });
         eng.current.resize();
@@ -286,6 +287,15 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         const dh = dhRef.current;
         if (t.phase === "dead" && dh) {
           if (e.tripId() === t.id) e.stop();
+          // 迎えに行く出発 (Crane Nest を出てすぐ・この送迎で 1 回だけ): 1 号車の出発シーケンス「お迎え任務版」
+          if (t.dir === "in" && dh.tripId() !== t.id && Date.now() - Date.parse(t.startedAt) < 3 * 60e3) {
+            const k = `dhdep:${t.id}`; let done = false; try { done = !!sessionStorage.getItem(k); sessionStorage.setItem(k, "1"); } catch { /* */ }
+            if (!done) {
+              const inf = j.dh ?? null, f = inf?.flight ?? null, hm = (iso: string | null | undefined) => { const ms = iso ? Date.parse(iso) : NaN; return Number.isFinite(ms) ? new Date(ms + 9 * 3600e3).toISOString().slice(11, 16) : null; };
+              let ul = "zh"; try { if (localStorage.getItem("drvLang") === "ja") ul = "ja"; } catch { /* */ }
+              e.dhDepart({ place: t.placeKey, name: inf?.guest ?? null, flight: inf?.flightNo ?? null, eta: hm(f?.expected ?? f?.scheduled), pt: hm(inf?.pickupAt), lang: ul });
+            }
+          }
           setInTrip(true); setMenu(false);
           e.setArriveImgs(Array.isArray(j.arrImgs) ? j.arrImgs : []);
           dh.setPlacePoints(j.pp && typeof j.pp === "object" ? j.pp : null);
@@ -447,7 +457,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const [mMsg, setMMsg] = useState("");
   const wake = useWake(menu);
   const [wkOpen, setWkOpen] = useState(false);
-  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "arr2" | "pick" | "home" | "boost") {
+  function manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "depp" | "arr2" | "pick" | "home" | "boost") {
     const e = eng.current; if (!e) return;
     if (inTrip) { setMMsg("送迎中は使えません（到着画面のボタンを使ってください）"); return; }
     const ok = e.manual(k, rooms.find((r) => r.id === mRoom) ?? null, mLang);
@@ -539,6 +549,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           <div className="row gsel"><button className={depMode === "unit01" ? "on" : ""} onClick={() => setDep("unit01")}>🚗 1 号車の出発シーケンス</button><button className={depMode === "holo" ? "on" : ""} onClick={() => setDep("holo")}>🗂 前の出発ホログラム</button></div>
           <small>お見送りで Crane Nest を出た直後の演出。1 号車の版は、忘れ物チェック → 点検 → 分解 → ライト → ルート → ALL SYSTEMS GO（約 40 秒。忘れ物チェックの声も中に入っています）。この iPad ごとに覚えます。</small>
           <div className="row"><button onClick={() => manual("dep")}>▶ 1 号車の出発シーケンスを試しに流す（関空 T1 行き）</button></div>
+          <div className="row"><button onClick={() => manual("depp")}>▶ 迎えに行く出発（お迎え任務版）を試しに流す</button></div>
           <h4>衛星リンク（Starlink）の演出</h4>
           <div className="row gsel"><button className={satMode === "holo" ? "on" : ""} onClick={() => setSat("holo")}>🌏 ホログラム地球＋Wi-Fi QR</button><button className={satMode === "new" ? "on" : ""} onClick={() => setSat("new")}>✨ レーザー網</button><button className={satMode === "v1" ? "on" : ""} onClick={() => setSat("v1")}>🌐 ホログラムの地球（前の版）</button><button className={satMode === "old" ? "on" : ""} onClick={() => setSat("old")}>🛰 以前の演出</button></div>
           <div className="row"><button onClick={() => manual("sat")}>▶ 選んだ版を試しに流す</button></div>
