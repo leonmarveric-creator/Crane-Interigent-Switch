@@ -245,4 +245,4 @@ function fit(){const k=Math.min(innerWidth/844,innerHeight/390);const e=$("scr")
 try{parent.postMessage({drv:1,ready:1},"*")}catch(e){}
 /* 演出ごとの記録用 (親が 1 秒に 1 回読む) */{let n=0,t0=0;(function c(t){requestAnimationFrame(c);n++;if(t-t0>1000){window.__fps=n;n=0;t0=t}})(0)}
 }
-</script></body></html>
+</script><script>/* タップ → 親の車内画面に知らせる (音楽のパネルを出す) */addEventListener("pointerup",function(){try{parent.postMessage({drv:1,tap:1},location.origin)}catch(e){}});</script></body></html>
