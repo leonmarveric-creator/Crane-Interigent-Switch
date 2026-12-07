@@ -40,6 +40,7 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
   const [fi, setFi] = useState<FlightInfo | null>(info ?? null), [fiBusy, setFiBusy] = useState(false);
   const radar = useRef<ArrivalRadar | null>(null), landed = useRef(false), au = useRef<HTMLAudioElement | null>(null);
   const [landedAt, setLandedAt] = useState<number | null>(info?.actual ? Date.parse(info.actual) : null); // 着陸した時刻 (ADS-B で見た・AeroDataBox の実績)
+  const [ready, setReady] = useState(false), [rdErr, setRdErr] = useState(""); // レーダーが本当に出たか (部品が読めないと真っ黒になっていた)
   const [route, setRoute] = useState<string | null>(null), [now, setNow] = useState(Date.now()), [paused, setPaused] = useState(false);
   const opened = useRef(Date.now());
 
@@ -54,7 +55,10 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
       if (!j.found || j.lat == null || j.lon == null) return;
       setSeen(true);
       if (!radar.current) {
-        const [geo, M] = await Promise.all([loadGeo(), import("@/lib/arrivalRadar")]); if (!geo || radar.current) return;
+        let geo: any = null, M: typeof import("@/lib/arrivalRadar") | null = null;
+        try { [geo, M] = await Promise.all([loadGeo(), import("@/lib/arrivalRadar")]); } catch { /* 下で知らせる */ }
+        if (radar.current) return;
+        if (!geo || !M) { setRdErr(!geo ? t("レーダーの地図（/cabin/radar/geo.json）を読み込めませんでした") : t("レーダーを読み込めませんでした")); return; }
         const { arrivalRadar, detectRunway } = M;
         const tr: Traffic[] = (j.traffic ?? []).map((x) => ({ cs: x.cs, ll: x.ll, altFt: x.altFt, gsKt: x.gsKt, trk: x.trk }));
         radar.current = arrivalRadar({
@@ -63,7 +67,7 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
           voice: (k) => new Promise<void>((res) => { try { au.current?.pause(); const a = new Audio(`/cabin/radar/${k}.mp3`); au.current = a; a.onended = () => res(); a.onerror = () => res(); void a.play().catch(() => res()); } catch { res(); } }),
         });
       }
-      const rd = radar.current;
+      const rd = radar.current; if (!rd) return; setReady(true); setRdErr("");
       rd.update({ ll: [j.lat, j.lon], altFt: j.ground ? 0 : j.altFt ?? 0, gsKt: j.gsKt ?? 0, vs: j.vrate ?? undefined, trk: j.track ?? undefined } as any);
       if (j.traffic) rd.traffic(j.traffic.filter((x) => x.cs !== j.cs).map((x) => ({ cs: x.cs, ll: x.ll, altFt: x.altFt, gsKt: x.gsKt, trk: x.trk })));
       if (j.phase === "landed" && !landed.current) { landed.current = true; rd.landed(); }
@@ -82,7 +86,7 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
 
   const expTime = fi?.actual ? jstTime(fi.actual) : fi?.expected ? jstTime(fi.expected) : fi?.scheduled ? jstTime(fi.scheduled) : null;
   const late = (fi?.delayMin ?? 0) >= 15;
-  const showRadar = seen;
+  const showRadar = seen && ready; // 位置が取れて、レーダーも出たときだけ (出ないときは説明を出す)
   // どのゲストの便か
   const iata = flightKey(flightName(no).no);
   const [assigned, setAssigned] = useState<string | null>(null), [pick, setPick] = useState(false);
@@ -114,8 +118,8 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
       {!showRadar && (
         <div className="flr-wait">
           <b>✈ {no}</b>
-          {stageEl ?? <p>{!v ? t("探しています…") : err || t("まだ出発していないか、受信できない場所にいます。出発のあとに、もう一度見てください")}</p>}
-          {v && !v.found ? <button onClick={() => void load()}>↻ {t("更新")}</button> : null}
+          {stageEl ?? <p>{!v ? t("探しています…") : rdErr || err || (seen ? t("レーダーを準備しています…") : t("まだ出発していないか、受信できない場所にいます。出発のあとに、もう一度見てください"))}</p>}
+          {v && (!v.found || rdErr) ? <button onClick={() => { geoP = null; void load(); }}>↻ {t("更新")}</button> : null}
         </div>
       )}
       </div>
