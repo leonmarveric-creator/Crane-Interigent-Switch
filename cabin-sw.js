@@ -1,7 +1,7 @@
 /* 車内 iPad (/cabin): 声・効果音・部屋の写真・地図の部品を iPad に保存して、2 回目からは通信なし・待ち時間なしで出す。
  * 対象: /cabin/** の静的ファイル と Supabase に上げた部屋の写真 (driver-music/rooms/)。ページ本体や API は保存しない (いつも最新)。
  * 中身を差し替えたら VERSION を上げる。 */
-const VERSION = "cabin-static-v7"; // v7: 演出のページから声・画像を外へ出した (/cabin/air/a/)。ページが軽くなり落ちにくい // v6: ホログラムのページ (/cabin/holo・/cabin/air) と 3D の部品 (three.js) も保存 // v5: 声を元に戻す (聞き取りやすくはスマホでその場で)、BOOST の起動音を選べるように
+const VERSION = "cabin-static-v10"; // v10: スマホだけのとき、演出の声を HIROSHI DRIVE の音で鳴らす // v9: 衛星リンクにセリフと暗号化の場面を追加 // v7: 演出のページから声・画像を外へ出した (/cabin/air/a/)。ページが軽くなり落ちにくい // v6: ホログラムのページ (/cabin/holo・/cabin/air) と 3D の部品 (three.js) も保存 // v5: 声を元に戻す (聞き取りやすくはスマホでその場で)、BOOST の起動音を選べるように
 // v3: 入り方ガイドの声 (外から・スマホの電池切れのとき)
 
 self.addEventListener("install", () => { self.skipWaiting(); });
