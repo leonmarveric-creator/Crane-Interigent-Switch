@@ -1126,7 +1126,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const toXY = (p: LL): [number, number] => [(p[1] - CRANE_NEST[1]) * 111320 * Math.cos((CRANE_NEST[0] * Math.PI) / 180), -(p[0] - CRANE_NEST[0]) * 110950];
   const drive = createDrive({
     host: () => stage,
-    canShow: () => !!trip && stage.classList.contains("trip") && !arrived && !air.on() && !holo.on() && !holoOverlay(),
+    // スマホ: 演出 (特に BOOST は 4.6 MB) を閉じた直後に走行画面 (three.js) を作ると、メモリが片づく前に重なって落ちる (12/8 BOOST 直後に落ちた) → 8 秒おく
+    canShow: () => !!trip && stage.classList.contains("trip") && !arrived && !air.on() && !holo.on() && !holoOverlay() && (!(window as any).__CAB_LITE || air.since() > 8000),
     coverOk: () => !!trip && stage.classList.contains("trip") && !arrived && !holoOverlay(),
     route: () => { if (!trip) return null; const k = DRV_KEY[trip.placeKey] ?? "other"; return { key: k, dir: trip.dir, xy: k === "other" ? toXY(trip.dir === "in" ? origin : dest) : undefined }; },
     data: () => {
