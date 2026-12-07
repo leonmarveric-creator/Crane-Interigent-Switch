@@ -4,12 +4,14 @@
  *   - 見張るのは「便名が入っている今日のお迎え」だけ。到着予定の 3 時間前〜2 時間後の間だけ
  *   - 位置は ADS-B (lib/flightLive・無料)。遠いうちは 6 分に 1 回、到着予定の 75 分前からは 2 分に 1 回
  *   - 着陸の判断: 関空の近く (8 km 以内) で地上にいる / 関空のすぐ手前を低く飛んでいたのに見えなくなった
+ *     最後に見えた位置は予約の flight_info.last にも残す (サーバーが入れ替わっても判断できる・お父さんの画面の推定にも使う)
  *   - 着陸した時刻を予約の flight_info (actual・status) に残す → お父さんの「今どこ」に「入国審査っぽい」が出る
  *   - 同じ便の通知は 1 回だけ (notify_log)。送り先は管理画面の「スマホへのお知らせ」で「送迎」にチェックした人
  *   - 通知に「家を出る目安」= 着陸 + 出てくる早いほうの目安 − 家から関空まで (約 20 分・環境変数 DRIVE_TO_KIX_MIN で変更可)
  *   - 国内線は出てくるのが早いので、着陸の少し前 (関空まで 45 km 以内・降下中) に「そろそろ出発」を先に知らせる
  *   AeroDataBox (有料) は使わない。
  */
+import { toLastSeen } from "@/lib/flightGap";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendWxPusher } from "@/lib/wxpusher";
 import { claimNotify, recipientsFor, unclaimNotify } from "@/lib/notifyRecipients";
@@ -48,12 +50,19 @@ export async function runFlightLandNotify(res: DRes[], rooms: Map<string, { name
       st.at = nowMs;
       const v = await fetchLive(r.flightNo).catch(() => null);
       if (!v) continue;
+      // 覚えている位置が無ければ (サーバーが入れ替わった)、予約に残した最後の位置を使う
+      if (!st.last && fi?.last && nowMs - fi.last.at < 30 * 60e3) st.last = { at: fi.last.at, dist: fi.last.dist, alt: fi.last.alt, ground: fi.last.ground };
       route = v.route ?? null;
       if (v.found && v.ground && (v.distKm ?? 99) < 8) landedAt = nowMs;
-      else if (!v.found && st.last && !st.last.ground && st.last.dist < 20 && st.last.alt < 3000 && nowMs - st.last.at < 15 * 60e3) landedAt = st.last.at + 2 * 60e3;
+      else if (!v.found && st.last && !st.last.ground && st.last.dist < 25 && st.last.alt < 4000 && nowMs - st.last.at < 20 * 60e3) landedAt = st.last.at + 2 * 60e3;
+      else if (!v.found && st.last && st.last.ground && st.last.dist < 8 && nowMs - st.last.at < 20 * 60e3) landedAt = st.last.at;
       // 国内線: 着陸の少し前に「そろそろ出発」(出てくるのが 12〜25 分と早いので)
       if (v.found && !v.ground && isDomestic(v.route) && (v.distKm ?? 999) < 45 && (v.altFt ?? 99999) < 10000) await notifySoon(r, rooms.get(r.roomId) ?? null);
-      if (v.found) st.last = { at: nowMs, dist: v.distKm ?? 999, alt: v.altFt ?? 0, ground: !!v.ground };
+      if (v.found) {
+        st.last = { at: nowMs, dist: v.distKm ?? 999, alt: v.altFt ?? 0, ground: !!v.ground };
+        const last = toLastSeen(v, nowMs);
+        if (last && !landedAt) await supabaseAdmin.from("reservations").update({ flight_info: { ...(fi ?? {}), last } }).eq("id", r.id).then(() => null, () => null);
+      }
     }
     if (!landedAt) continue;
     // 予約に着陸の時刻を残す (お父さんの「今どこ」の段階表示に使う)

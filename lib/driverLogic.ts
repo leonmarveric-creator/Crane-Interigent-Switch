@@ -18,6 +18,8 @@ export interface FlightInfo {
   actual?: string | null;       // 着陸 (ISO)
   terminal?: string | null; gate?: string | null;
   delayMin?: number | null;
+  /** ADS-B で最後に見えた位置 (見えなくなったときの推定用。lib/flightGap.ts) */
+  last?: import("@/lib/flightGap").LastSeen | null;
 }
 export interface DRes {
   id: string; roomId: string; guest: string | null; lang: Lang4;
