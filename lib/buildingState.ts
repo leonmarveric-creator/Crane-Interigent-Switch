@@ -39,6 +39,10 @@ export const ACTION_EFFECT: Record<string, Partial<Record<Part, boolean>>> = {
   dream_fade: { wa: ON, ceil: OFF, galaxy: OFF, nest: OFF },
   good_night: { ceil: OFF, galaxy: OFF, nest: OFF, wa: OFF },
   away: { ac: OFF, ceil: OFF, galaxy: OFF, nest: OFF, wa: OFF },
+  // 中身は「外出」と同じ全部オフ (送迎で自動OFF・チェックアウト日の自動OFF・ゲストのチェックアウト)
+  drive_off: { ac: OFF, ceil: OFF, galaxy: OFF, nest: OFF, wa: OFF },
+  auto_checkout_off: { ac: OFF, ceil: OFF, galaxy: OFF, nest: OFF, wa: OFF },
+  checkout: { ac: OFF, ceil: OFF, galaxy: OFF, nest: OFF, wa: OFF },
 };
 /** Dream Fade は 30 分で消える */
 export const DREAM_FADE_MS = 31 * 60000;
