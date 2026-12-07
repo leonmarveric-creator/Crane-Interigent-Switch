@@ -5,6 +5,8 @@
  *   /api/flight/live (ADS-B・無料) の本物の位置を 10 秒ごとに渡して動かす。まわりの便・使っている滑走路も一緒に。
  *   到着見込み・ターミナル (AeroDataBox) は予約の「確認」の結果を右上に出す (無いときは、ここで 1 回だけ確認できる)。
  *   着陸したあとは「降機 → 入国審査 → 荷物 → 税関 → 出口」のどこにいそうか (着陸からの時間で) と、出口に出てくる時刻の目安を出す。
+ *   見えなくなったとき (海の上・着陸してゲートで発信を止めた) は、最後に見えた位置から「着陸した」「信号が途切れた・関空まで約○ km」を推定する (lib/flightGap.ts)。
+ *   最後の位置はこのスマホ (localStorage) と、予約の flight_info.last (着陸のお知らせの Cron が残す) の新しいほう。
  *   送迎中ではなく、調べるときだけ開く画面 (閉じるとレーダーも更新も止める。30 分開いたままなら自動で止める)。
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -14,6 +16,7 @@ import { nearText } from "@/lib/flightNear";
 import type { ArrivalRadar, Traffic } from "@/lib/arrivalRadar"; // レーダー本体は開いたときだけ読む (ふだんの送迎画面を軽く)
 import { arrivalStage, isDomestic, flightKey, type StageKey, type GuestTag } from "@/lib/arrivalStage";
 import { flightName } from "@/lib/flightNames";
+import { gapGuess, newer, toLastSeen, type LastSeen } from "@/lib/flightGap";
 
 type T = (s: string, v?: Record<string, string | number>) => string;
 type UiLang = "zh" | "ja";
@@ -43,6 +46,12 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
   const [ready, setReady] = useState(false), [rdErr, setRdErr] = useState(""); // レーダーが本当に出たか (部品が読めないと真っ黒になっていた)
   const [route, setRoute] = useState<string | null>(null), [now, setNow] = useState(Date.now()), [paused, setPaused] = useState(false);
   const opened = useRef(Date.now());
+  // 最後に見えた位置 (このスマホに残したもの・予約に残っているもの の新しいほう)
+  const lsKey = `flLast:${no.normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
+  const [last, setLast] = useState<LastSeen | null>(() => { let mine: LastSeen | null = null; try { mine = JSON.parse(localStorage.getItem(lsKey) || "null"); } catch { /* */ } return newer(mine, info?.last ?? null); });
+  const [landGuess, setLandGuess] = useState(false); // 着陸を「推定」で出しているか
+  const lastRef = useRef(last); lastRef.current = last;
+  const landedRef = useRef<number | null>(null); landedRef.current = landedAt; // load() から最新を読む
 
   async function load() {
     setErr("");
@@ -52,6 +61,11 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
       if (!j.ok) { setErr((j as any).error === "UNAUTHORIZED" ? t("ログインし直してください") : t("取得できませんでした")); return; }
       setV(j); if (j.route) setRoute(j.route);
       if (j.found && j.phase === "landed") setLandedAt((x) => x ?? Date.now());
+      if (j.found && j.lat != null) { const ls = toLastSeen(j as any, j.at ?? Date.now()); if (ls) { lastRef.current = ls; setLast(ls); try { localStorage.setItem(lsKey, JSON.stringify(ls)); } catch { /* */ } } }
+      if (!j.found) { // 見えない: 最後の位置から推定 (関空のすぐ近くで消えた → 着陸)
+        const g = gapGuess(lastRef.current, Date.now());
+        if (g?.kind === "landed" && landedRef.current == null) { landedRef.current = g.at; setLandedAt(g.at); setLandGuess(true); }
+      }
       if (!j.found || j.lat == null || j.lon == null) return;
       setSeen(true);
       if (!radar.current) {
@@ -104,10 +118,24 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
   const SN: Record<StageKey, string> = { taxi: t("降機"), imm: t("入国審査"), bag: t("荷物"), cus: t("税関"), out: t("出口") };
   const stageEl = st ? (
     <div className="flr-st">
-      <div className="h">🛬 {t("着陸")} {jstTime(lAt!)} · {t("{n}分前", { n: Math.floor(st.minSince) })}</div>
+      <div className="h">🛬 {t("着陸")} {jstTime(lAt!)}{landGuess ? `（${t("推定")}）` : ""} · {t("{n}分前", { n: Math.floor(st.minSince) })}</div>
       <div className="steps">{st.steps.map((k, i) => <span key={k} className={i < st.idx ? "d" : i === st.idx ? "c" : ""}>{i < st.idx ? "✓ " : i === st.idx ? "▶ " : ""}{SN[k]}</span>)}</div>
       <div className="x">{st.idx >= st.steps.length - 1 ? t("そろそろ出てくるころです") : t("出口の目安 {a}〜{b}", { a: jstTime(st.exitFrom), b: jstTime(st.exitTo) })}</div>
       <small>{t("着陸からの時間での目安（混み具合で前後します）")}</small>
+    </div>
+  ) : null;
+
+  // 見えないけれど前に見えていた → 推定 (着陸のときは上の stageEl が出る)
+  const gap = v && !v.found ? gapGuess(last, now) : null;
+  const where = last?.near ? nearText(last.near, lang) : "";
+  const gapEl = gap?.kind === "lost" ? (
+    <div className="flr-st gap">
+      <div className="h">📡 {t("信号が途切れています")}</div>
+      <div className="g1">{t("最後に見えたのは {n} 分前", { n: gap.minAgo })}{where ? ` · ${where}` : ""}</div>
+      {gap.overdue
+        ? <div className="x">{t("もう着陸しているかもしれません（見込み {a} ごろ）", { a: jstTime(gap.estLand) })}</div>
+        : <div className="x">{t("推定：関空まで約 {k} km・着陸 {a} ごろ", { k: gap.estKm, a: jstTime(gap.estLand) })}</div>}
+      <small>{t("海の上などで受信できないと見えなくなります。陸に近づくとまた見えます")}</small>
     </div>
   ) : null;
 
@@ -118,7 +146,7 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
       {!showRadar && (
         <div className="flr-wait">
           <b>✈ {no}</b>
-          {stageEl ?? <p>{!v ? t("探しています…") : rdErr || err || (seen ? t("レーダーを準備しています…") : t("まだ出発していないか、受信できない場所にいます。出発のあとに、もう一度見てください"))}</p>}
+          {stageEl ?? gapEl ?? <p>{!v ? t("探しています…") : rdErr || err || (v.found ? t("レーダーを準備しています…") : t("まだ出発していないか、受信できない場所にいます。出発のあとに、もう一度見てください"))}</p>}
           {v && (!v.found || rdErr) ? <button onClick={() => { geoP = null; void load(); }}>↻ {t("更新")}</button> : null}
         </div>
       )}
@@ -128,7 +156,8 @@ export default function FlightLive({ no, info, t, lang, onClose, onLookup, pollM
         <button className="flr-x" onClick={onClose} aria-label="close">✕</button>
         {guestEl}
         {v?.found && v.near && v.phase !== "landed" ? <span className="flr-chip">📍 {nearText(v.near, lang)}</span> : null}
-        {v && !v.found && seen ? <span className="flr-chip w">{t("今は見えません")}</span> : null}
+        {v && !v.found && seen && !gap ? <span className="flr-chip w">{t("今は見えません")}</span> : null}
+        {showRadar && !stageEl ? gapEl : null}
         {fi ? (
           <span className={`flr-chip ${late ? "w" : ""}`}>{t("到着見込み")} {expTime ?? "—"}{fi.terminal ? ` · T${fi.terminal}` : ""}{fi.gate ? ` · ${t("ゲート")} ${fi.gate}` : ""}{late ? ` · ${t("{n}分遅れ", { n: fi.delayMin ?? 0 })}` : ""}</span>
         ) : onLookup ? (
@@ -167,4 +196,6 @@ const CSS = `
 .flr-st .steps span.c{color:#04201a;background:#7dffc4;border-color:#7dffc4;font-weight:800}
 .flr-st .x{font-size:16px;font-weight:800;color:#ffd48a}
 .flr-st small{display:block;margin-top:4px;font-size:11px;color:#8fb3c9}
+.flr-st.gap{border-color:rgba(255,212,138,.45);background:rgba(18,12,2,.85)}.flr-st.gap .h{color:#ffd48a}
+.flr-st .g1{font-size:13px;color:#cfe3f2;margin:6px 0}
 `;
