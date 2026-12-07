@@ -41,9 +41,9 @@
 #lyr.hide{opacity:0;transform:translateY(6px)}
 #sub{opacity:0;transform:translateY(6px)}#sub.on{opacity:1;transform:none}
 #sub>div{display:flex;align-items:center;gap:14px;padding:7px 22px;background:linear-gradient(90deg,rgba(0,20,35,0),rgba(0,20,35,.7) 20%,rgba(0,20,35,.7) 80%,rgba(0,20,35,0))}
-#sub .wv{display:flex;gap:2px;height:20px;align-items:center}#sub .wv i{width:2px;background:var(--c);height:30%;animation:wv .9s ease-in-out infinite}
+#sub .wv{display:flex;gap:2px;height:20px;align-items:center}#sub .wv i{width:2px;background:var(--c);height:100%;transform:scaleY(.3);will-change:transform;animation:wv .9s ease-in-out infinite}
 #sub .wv i:nth-child(2){animation-delay:.15s}#sub .wv i:nth-child(3){animation-delay:.3s}#sub .wv i:nth-child(4){animation-delay:.45s}#sub .wv i:nth-child(5){animation-delay:.6s}
-@keyframes wv{50%{height:100%}}
+@keyframes wv{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
 #sub .nm{font-size:7px;letter-spacing:.4em;color:var(--c)}#sub p{margin:0;font-size:15px;letter-spacing:.1em;color:#fff}#sub p small{display:block;font-size:10px;color:#7f9bb0;margin-top:2px;letter-spacing:.08em}
 #holo{position:absolute;inset:0;transform-origin:64% 62%;will-change:transform;animation:flick 7s steps(1) infinite}
 @keyframes sway{0%,100%{transform:perspective(900px) rotateY(-5deg) rotateX(1.5deg) translateY(0)}25%{transform:perspective(900px) rotateY(0deg) rotateX(-1deg) translateY(-3px)}50%{transform:perspective(900px) rotateY(5deg) rotateX(1deg) translateY(0)}75%{transform:perspective(900px) rotateY(0deg) rotateX(2.5deg) translateY(3px)}}
