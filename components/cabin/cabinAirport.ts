@@ -8,6 +8,7 @@ import QRCode from "qrcode";
 import type { GLang } from "@/lib/cabinGeo";
 import { holoQs } from "@/lib/cabinHolo";
 import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
+import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 
 const GUIDE_L: Record<GLang, string> = { zh: "zh-hans", ja: "ja", en: "en", ko: "ko" };
 
@@ -56,15 +57,17 @@ export function createAirport(c: AirportCtx) {
     return fr;
   }
   /** 見張り: 落ちた印・3D が止まったら閉じる・固まったら閉じる。k = どの演出か (安全モードの印に使う) */
+  let endHow: "ok" | "stall" | "lost" = "ok";
   function guard(k: string) {
-    cur = k; fxRun(k);
-    const w = window as any; w.__cabAirLost = () => { if (cur) fxMark(cur); close(); };
+    if (cur) fxLogEnd(cur);
+    cur = k; fxRun(k); endHow = "ok"; fxLogStart(k, () => (fr?.contentWindow as Window | null) ?? null, { safe: fxSafe(k) });
+    const w = window as any; w.__cabAirLost = () => { if (cur) fxMark(cur); endHow = "lost"; close(); };
     clearInterval(dogT); let low = 0; const t0 = Date.now();
     dogT = window.setInterval(() => {
       if (document.hidden || Date.now() - t0 < 8000) { low = 0; return; }
       let f = 99; try { f = (fr?.contentWindow as any)?.__fps ?? 99; } catch { /* */ }
       low = f < 4 ? low + 1 : 0;
-      if (low >= 6) { if (cur) fxMark(cur); close(); } // 6 秒ほぼ止まったまま → 無理せず閉じて次へ (次からこの演出は安全モード)
+      if (low >= 6) { if (cur) fxMark(cur); endHow = "stall"; close(); } // 6 秒ほぼ止まったまま → 無理せず閉じて次へ (次からこの演出は安全モード)
     }, 1000);
   }
   const sq = (k: string) => (fxSafe(k) ? "&safe=1" : "");
@@ -84,7 +87,7 @@ export function createAirport(c: AirportCtx) {
   const off = () => (window as any).__CAB_HQ === "off";
   function skip() { mount(); if (!el) return; el.classList.add("on"); setTimeout(close, 60); }
   function close() {
-    if (!el) return; cur = null; closedAt = Date.now();
+    if (!el) return; if (cur) fxLogEnd(cur, endHow); cur = null; closedAt = Date.now();
     clearInterval(duckT); clearTimeout(closeT); clearTimeout(maxT); clearInterval(dogT); duckT = closeT = maxT = dogT = 0;
     el.classList.remove("on");
     // 順番が大事 (iPhone で落ちないように): ① 3D と音をすぐ捨てる → ② 1.2 秒おいて (メモリが片づいてから) うしろの車内画面を描き直す

@@ -88,3 +88,4 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
     return NextResponse.json({ ok: false, error: "UPSTREAM_ERROR" }, { status: 502 });
   }
 }
+

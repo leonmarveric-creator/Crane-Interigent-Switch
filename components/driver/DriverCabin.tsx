@@ -9,6 +9,7 @@
  */
 import { directOn, directAlive } from "@/lib/sharedAc";
 import { roomHudFx2, primeHudAudio, type RoomHudFx2 } from "@/lib/roomHudFx2";
+import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 import { loadHoloGeo } from "@/lib/holoLite";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -91,7 +92,8 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     // スマホだけのとき: 演出の間は車内画面の走行画面 (3D) と地図を止めてもらう (2 つ同時に動かさない)
     const tell = (on: boolean) => document.querySelectorAll("iframe").forEach((f) => { try { f.contentWindow?.postMessage({ cab: 1, roomFx: on }, location.origin); } catch { /* */ } });
     tell(true); const safe = setTimeout(() => tell(false), 12000);
-    return roomHudFx2({ ...q.o, sound: !cabVoiceOn }).finally(() => { clearTimeout(safe); setTimeout(() => tell(false), 600); });
+    const lk = "room_" + q.o.kind; fxLogStart(lk, () => null); // 演出ごとの記録 (この画面の fps)
+    return roomHudFx2({ ...q.o, sound: !cabVoiceOn }).finally(() => { fxLogEnd(lk); clearTimeout(safe); setTimeout(() => tell(false), 600); });
   }, []);
   useEffect(() => {
     const f = (e: MessageEvent) => { if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || typeof e.data.fx !== "boolean") return; cabFx.current = e.data.fx; if (!e.data.fx) setTimeout(() => { void fxTry(); }, 4000); }; // 演出のあと、スマホが落ち着いてから

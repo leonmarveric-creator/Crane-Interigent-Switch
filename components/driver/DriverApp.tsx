@@ -18,13 +18,17 @@ import { sfx, say, roomVoice, vib, setDriverMute, onVoiceChange } from "@/lib/dr
 import { makeT, type UiLang } from "@/lib/driverI18n";
 import { guideSteps, type GuideLang } from "@/lib/driverGuide";
 import {
-  driverRefresh, driverRoomAction, driverPrepare, driverCheckout, driverSavePickup, driverSetFlight, driverCheckFlight,
+  driverRefresh, driverRoomAction, driverPrepare, driverCheckout, driverSavePickup, driverSetFlight, driverCheckFlight, driverLookupFlight,
   driverSavePlaces, driverSaveSettings, driverResolveAlert, driverAllOff,
 } from "@/app/driver/actions";
 import { useDriverMusic, MusicPlayer, MusicSheet, MusicAdmin, MusicFull, useMusicFull, type MLang } from "@/components/driver/DriverMusic";
 import { useCabin, useCabinSheet, CabinSheet, CabinBar, CabinSettings, PhoneSave, HoloQPick } from "@/components/driver/DriverCabin";
 import { PLACES, acModeFor, placeFromText, type PlaceKey } from "@/lib/cabinGeo";
 import { toCountryCode } from "@/lib/countryCode";
+import FlightLive from "@/components/driver/FlightLive";
+import FlightNear from "@/components/driver/FlightNear";
+import { pickFlightNo, flightKey, type GuestTag } from "@/lib/arrivalStage";
+import { knownAirline } from "@/lib/flightLive";
 
 type Page = "home" | "pick" | "guide" | "set";
 const P = (x: number, y: number, w: number, h: number, W: number, H: number) =>
@@ -347,6 +351,40 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
     setData((d) => ({ ...d, res: d.res.map((x) => (x.id === r.id ? { ...x, flightNo: no, flightInfo: null, flightCheckedAt: null } : x)) }));
     setFlightEdit(""); await driverSetFlight(r.id, no || "");
   };
+  /* ✈ 便の「今どこ」(予約の便名 / 便名検索から開く) */
+  const [live, setLive] = useState<{ no: string; resId?: string } | null>(null);
+  const [flq, setFlq] = useState("");
+  const [near, setNear] = useState(false);
+  const liveRes = live?.resId ? data.res.find((x) => x.id === live.resId) ?? null : null;
+  // 今日・これから 3 日のお迎え → どのゲストがどの便か (★ を付ける・便を予約に登録する)
+  const guestTags: GuestTag[] = useMemo(() => {
+    const seen = new Set<string>(), today = jstDay(nowMs), out: GuestTag[] = [];
+    for (const r of [...board.arrivals, ...upcoming]) {
+      if (seen.has(r.id) || r.pickupNone) continue; seen.add(r.id);
+      const at = Date.parse(pickupBase(r)), d = jstDay(at);
+      out.push({ resId: r.id, no: r.flightNo ? flightKey(r.flightNo) : null, label: `${roomOf(r.roomId)?.name ?? "—"} · ${r.guest ?? t("ゲスト")}`, when: `${d === today ? t("今日") : d.slice(5).replace("-", "/")} ${jstTime(at)}` });
+    }
+    return out;
+  }, [board.arrivals, upcoming, nowMs, roomOf, t]);
+  const assignFlight = async (resId: string, no: string) => { const r = data.res.find((x) => x.id === resId); if (!r) return; await saveFlight(r, no); sfx.notify(); toast(t("✓ {f} を {g} の予約に登録しました", { f: no, g: `${roomOf(r.roomId)?.name ?? ""} ${r.guest ?? ""}`.trim() })); };
+  const liveLookup = async (): Promise<FlightInfo | null> => {
+    if (!live) return null;
+    const x = liveRes ? await driverCheckFlight(liveRes.id) : await driverLookupFlight(live.no);
+    if (!x.ok) { sfx.error(); toast(x.error === "NOT_CONFIGURED" ? t("飛行機の確認はまだ設定されていません") : t("確認できませんでした")); return null; }
+    if (liveRes && "checkedAt" in x) setData((d) => ({ ...d, res: d.res.map((y) => (y.id === liveRes.id ? { ...y, flightInfo: x.info, flightCheckedAt: x.checkedAt } : y)) }));
+    if (!("reused" in x) || !x.reused) setData((d) => ({ ...d, flightUsed: d.flightUsed + 1 }));
+    return x.info;
+  };
+  const nearEl = near && !live ? <FlightNear guests={guestTags} t={t} lang={lang} onClose={() => setNear(false)} onPick={(cs) => { sfx.tick(); setLive({ no: cs }); }} /> : null;
+  const liveEl = live ? <FlightLive key={live.no} guests={guestTags} onAssign={assignFlight} no={live.no} info={liveRes?.flightInfo ?? null} t={t} lang={lang} onClose={() => setLive(null)} onLookup={liveLookup} /> : null;
+  const flSearch = (
+    <form className="fl-q" onSubmit={(e) => { e.preventDefault(); const no = pickFlightNo(flq, knownAirline); if (!no) return; sfx.tick(); setFlq(no); setLive({ no }); }}>
+      <span>✈</span>
+      <input value={flq} onChange={(e) => setFlq(e.target.value)} placeholder={t("便名かメッセージを貼り付け（例: CI152）")} autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="text" />
+      <button type="submit">📍 {t("今どこ")}</button>
+      <button type="button" className="near" onClick={() => { sfx.tick(); setNear(true); }}>✈ {t("関空のまわり")}</button>
+    </form>
+  );
   const checkFlight = async (r: DRes) => {
     setFlightBusy(r.id); sfx.sweep();
     const x = await driverCheckFlight(r.id);
@@ -447,6 +485,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
                 : <button className="v mono" onClick={() => setFlightEdit(r.id)}>{r.flightNo}</button>}
               <span className="rt">{f ? `${f.from ?? ""} → ${f.to ?? ""}` : ""}</span>
               <button className="fchk" disabled={flightBusy === r.id} onClick={() => void checkFlight(r)}>{flightBusy === r.id ? "…" : t("確認")}</button>
+              <button className="fchk flw" onClick={() => { sfx.tick(); setLive({ no: r.flightNo!, resId: r.id }); }}>📍 {t("今どこ")}</button>
             </div>
             {f && (
               <div className="fres4">
@@ -482,8 +521,8 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
           {m === "wafu" ? chip("lt", t("和風ライト"), t("暖色")) : chip("lt", t("照明"), "ON")}
           {room?.hasLock && <span className="lock"><i>🔒</i>{t("鍵")}<em>{t("施錠のまま")}</em></span>}
         </div>
-        {data.settings.autoPrep && !r.preparedAt && today && (
-          <div className="autoline">⏱ {t("到着 {m}分前に自動で準備する（{t}）", { m: data.settings.autoPrepMin, t: jstTime(Date.parse(pickupBase(r)) - data.settings.autoPrepMin * 60e3) })}</div>
+        {!r.preparedAt && today && (
+          <div className="autoline">⏱ {t("乗車したとき／部屋の鍵を開けたときに自動で準備")}</div>
         )}
       </div>
     );
@@ -535,6 +574,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
         <div className="sg-wrap">
           <div className="sg-hd"><b>{t("今日の送迎")}</b><span>{jstDay(nowMs).slice(5).replace("-", "/")}</span>
             <button className="sg-lang" onClick={() => setUiLang(lang === "zh" ? "ja" : "zh")}>{lang === "zh" ? "日本語" : "中文"}</button></div>
+          {flSearch}
           <div className="sg-mode"><span>{t("車内の画面")}</span>
             <button className={cab.mode === "ipad" ? "on" : ""} disabled={!!cab.trip} onClick={() => { sfx.tick(); cab.setMode("ipad"); }}>📟 iPad</button>
             <button className={cab.mode === "phone" ? "on" : ""} disabled={!!cab.trip} onClick={() => { sfx.tick(); cab.setMode("phone"); }}>📱 {t("スマホだけ")}</button></div>
@@ -555,7 +595,11 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
               <div key={r.id + dir} className={`sg-card ${dir} ${done ? "done" : ""}`} style={{ ["--rc" as any]: roomColor(roomOf(r.roomId)?.slug ?? "") }}>
                 <div className="sg-tm"><span className={`sg-tag ${dir}`}>{dir === "in" ? t("お迎え") : t("お見送り")}</span><b>{hm(at)}</b></div>
                 <div className="sg-nm">{r.guest ?? t("ゲスト")}<em>{rName(r)}</em></div>
-                {dir === "in" && r.flightNo ? <div className="sg-fl">✈ {r.flightNo}{r.flightInfo?.terminal ? ` · T${r.flightInfo.terminal}` : ""}</div> : null}
+                {dir === "in" ? (flightEdit === r.id
+                  ? <div className="sg-fl"><input className="sg-fli" autoFocus defaultValue={r.flightNo ?? ""} placeholder={t("例: CI152")} onBlur={(e) => void saveFlight(r, flightKey(pickFlightNo(e.target.value, knownAirline)))} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /></div>
+                  : r.flightNo
+                    ? <div className="sg-fl"><button className="sg-fln" onClick={() => setFlightEdit(r.id)}>✈ {r.flightNo}{r.flightInfo?.terminal ? ` · T${r.flightInfo.terminal}` : ""}</button><button className="sg-flw" onClick={() => { sfx.tick(); setLive({ no: r.flightNo!, resId: r.id }); }}>📍 {t("今どこ")}</button></div>
+                    : <div className="sg-fl"><button className="sg-flw add" onClick={() => setFlightEdit(r.id)}>✈ {t("便名を入れる")}</button></div>) : null}
                 {dir === "out" ? <DropInfo d={r.drop ?? null} t={t} /> : null}
                 {QuickGo({ r, dir })}
               </div>
@@ -567,6 +611,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
         <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
         <CabinBar cab={cab} data={data} t={t} ui={lang} />
         <MusicFull m={music} t={t} full={full} />
+        {nearEl}{liveEl}
         <div className={`toast ${toastMsg ? "show" : ""}`}>{toastMsg}</div>
       </div>
     );
@@ -693,7 +738,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             <div className="chips">
               {board.arrivals.map((r) => (
                 <div key={r.id} className={`chip ${preparing.includes(r.id) ? "run" : r.preparedAt ? "done" : ""}`}><i /><b>{nr(r)}</b>
-                  <span>{preparing.includes(r.id) ? t("準備中…") : r.preparedAt ? t("準備完了") + " " + jstTime(r.preparedAt) : data.settings.autoPrep ? t("未準備・{t} に自動", { t: jstTime(Date.parse(pickupBase(r)) - data.settings.autoPrepMin * 60e3) }) : t("未準備")}</span></div>
+                  <span>{preparing.includes(r.id) ? t("準備中…") : r.preparedAt ? t("準備完了") + " " + jstTime(r.preparedAt) : t("乗車したとき／部屋の鍵を開けたときに自動で準備")}</span></div>
               ))}
             </div>
 
@@ -761,6 +806,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
                   const card = (x: DRes) => <Fragment key={x.id}>{ArrivalCard({ r: x, open: x.id === openId, onOpen: () => setPickOpen(x.id) })}</Fragment>;
                   return (
                     <>
+                      {flSearch}
                       {PickMonitor({ r: cur })}
                       {board.arrivals.length ? board.arrivals.map(card) : <p className="note">{t("本日のお迎えはありません")}</p>}
                       {upcoming.length > 0 && <><div className="sec">{t("これからの予定")}</div>{upcoming.map(card)}</>}
@@ -847,8 +893,8 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             </div>
             <div className="card">
               <div className="ctitle">⚡ {t("自動準備")}</div>
-              <div className="auto"><button className={`sw ${data.settings.autoPrep ? "on" : ""}`} onClick={() => void saveSetting({ autoPrep: !data.settings.autoPrep })} />{t("到着前に自動でお部屋を準備する")}</div>
-              {data.settings.autoPrep && <div className="mins">{[10, 20, 30, 45, 60].map((m) => <button key={m} className={data.settings.autoPrepMin === m ? "on" : ""} onClick={() => void saveSetting({ autoPrepMin: m })}>{t("{m}分前", { m })}</button>)}</div>}
+              {/* スイッチはやめた: 時刻では準備しない。お迎えは乗車したとき・自分で来るゲストは部屋の鍵を初めて開けたときに、いつも自動 */}
+              <div className="cnote">{t("乗車したら自動でお部屋のエアコンをつける（お迎えのゲスト。自分で来るゲストは部屋の鍵を開けたときに自動）")}</div>
             </div>
             <div className="card">
               <div className="ctitle">📍 {t("よく使うお迎え場所")}</div>
@@ -958,6 +1004,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
       <MusicFull m={music} t={t} full={full} />
       <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
       <CabinBar cab={cab} data={data} t={t} ui={lang} />
+      {nearEl}{liveEl}
       <div className={`toast ${toastMsg ? "show" : ""}`}>{toastMsg}</div>
     </div>
   );

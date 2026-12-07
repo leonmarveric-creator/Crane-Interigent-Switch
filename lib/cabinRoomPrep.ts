@@ -17,6 +17,8 @@ export async function boardTrip(tripId: string): Promise<{ ok: true; prep: RoomP
   if (error) return { ok: false, error: /phase/.test(error.message) ? "SETUP" : error.message };
   if (!before || before.phase !== "dead" || before.direction !== "in" || !before.room_id) return { ok: true, prep: null };
   const prep = await prepareRoom(tripId, before.room_id).catch(() => null);
+  // 予約にも「準備済み」を残す (エントランスの鍵を開けたときに、もう一度つけないように)
+  if (prep?.ok && before.reservation_id) await supabaseAdmin.from("reservations").update({ prepared_at: new Date().toISOString() }).eq("id", before.reservation_id).is("prepared_at", null).then(() => null, () => null);
   return { ok: true, prep };
 }
 

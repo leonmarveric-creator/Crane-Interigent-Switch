@@ -32,6 +32,7 @@ import { AIR_LEAD_S, HOLO_AFTER_S, HOLO_AUDIO, HOLO_FINISH_S, HOLO_HUSH_S, HOLO_
 import { createAirport } from "./cabinAirport";
 import { createDrive } from "./cabinDrive";
 import { createTelemetry } from "./cabinTelemetry";
+import { fxLogTrip, fxLogSend } from "@/lib/cabinFxLog";
 import { TINT, tintTile } from "@/lib/cabinTint";
 
 const TILES = {
@@ -983,7 +984,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     // お見送りで駅へ: 右下の枠を「電車の案内」に (時刻表を登録した駅だけ)
     if (t.dir === "out") trains.show(stationsFor(t.placeKey, t.placeName)); else trains.hide();
     ($("etaM").firstChild as Text).textContent = String(baseMin); setText("km", T.km.replace("{k}", (R.total / 1000).toFixed(1)));
-    stage.classList.add("trip"); startedAt = Date.now(); ai.reset(); npId = null; drive.start();
+    stage.classList.add("trip"); startedAt = Date.now(); ai.reset(); npId = null; drive.start(); fxLogTrip(t.id); void fxLogSend(); // 演出ごとの記録 (前の送迎の分を送る)
     setTimeout(() => MAP.invalidateSize(), 50);
     // 出発の演出
     // 引き継ぎ (iPad ⇄ スマホ): もう済んだ案内・あいさつ・演出は繰り返さない
@@ -1012,7 +1013,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function rcarOff() { rcar?.stop(); rcar = null; $("rcar").classList.remove("on"); }
 
   function stop() {
-    rcarOff(); drive.stop();
+    rcarOff(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
     air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
     qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); stopVoice(voice);

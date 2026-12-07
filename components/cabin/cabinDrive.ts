@@ -6,6 +6,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { freeFrame } from "@/lib/cabinSafe";
+import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 
 export interface DriveData {
   frac: number; remKm: number; eta: number | null; kmh: number | null; arrived: boolean;
@@ -40,14 +41,15 @@ export function createDrive(c: DriveCtx) {
     if (fr) return;
     if (Date.now() - goneAt < 1500) return; // ほかの演出を閉じてすぐは作らない (メモリを片づける時間)
     fr = document.createElement("iframe"); fr.className = "drvFr"; fr.title = "drive"; fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
-    ready = false; setupKey = "";
+    ready = false; setupKey = ""; pz = false;
     fr.src = "/cabin/air/drive.html?v=1"; c.host().appendChild(fr);
+    fxLogStart("drive", () => (fr?.contentWindow as Window | null) ?? null);
     requestAnimationFrame(() => fr?.classList.add("on"));
     bg();
   }
   function hide() {
     if (!fr) return;
-    const f = fr; fr = null; ready = false; goneAt = Date.now(); f.classList.remove("on"); freeFrame(f); bg();
+    fxLogEnd("drive"); const f = fr; fr = null; ready = false; goneAt = Date.now(); f.classList.remove("on"); freeFrame(f); bg();
   }
   function push() {
     if (!fr || !ready) return;
@@ -56,10 +58,17 @@ export function createDrive(c: DriveCtx) {
     const k = `${r.key}:${r.dir}`;
     try { if (k !== setupKey) { setupKey = k; w.__drv.setup(r); } const d = c.data(); if (d) w.__drv.update(d); } catch { /* ignore */ }
   }
+  let pz = false;
+  function pause(on: boolean) {
+    if (!fr || !ready) { pz = false; return; }
+    if (pz === on) return; pz = on;
+    try { (fr.contentWindow as any)?.__drv?.pause?.(on); } catch { /* ignore */ }
+  }
   function tick() {
     if (!W.__CAB_LITE) { hide(); return; }
     setCover(!!c.route() && c.coverOk());
-    if (W.__CAB_RFX) { W.__CAB_BG = true; return; } // お部屋の演出の間: 走行画面はそのまま (作り直さない・新しく作らない)。うしろの地図は止める
+    pause(!!W.__CAB_RFX);
+    if (W.__CAB_RFX) { W.__CAB_BG = true; return; } // お部屋の演出の間: 走行画面はそのまま (作り直さない・新しく作らない)。動き (CSS・3D) とうしろの地図は止める
     if (c.canShow() && c.route()) { show(); push(); bg(); } else hide();
   }
   function start() { if (iv) return; window.addEventListener("message", onMsg); iv = window.setInterval(tick, 1000); tick(); }

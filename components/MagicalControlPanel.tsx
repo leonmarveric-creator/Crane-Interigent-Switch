@@ -24,6 +24,8 @@ import {
   Sunrise,
   Volume2,
   VolumeX,
+  Settings,
+  ChevronDown,
   type LucideIcon,
 } from "lucide-react";
 import { callDevice, type DeviceAction } from "@/lib/deviceClient";
@@ -112,6 +114,19 @@ const MAGIC_COPY: Record<Lang, {
     sound: "소리",
   },
 };
+
+/** 新しい並び (シーン → 機器ごとの行 → もっと魔法を) の文字 */
+const NX: Record<Lang, { settings: string; lang: string; style: string; rec: string; more: string; less: string; lock: string; ac: string; light: string; open: string; close: string; on: string; off: string; away: string; galaxy: string; nest: string; subWelcome: string; subNight: string; subAway: string }> = {
+  ja: { galaxy: "ギャラクシー", nest: "ネスト", settings: "設定", lang: "言語", style: "画面のスタイル", rec: "おすすめ", more: "眠りと目覚まし（Dream Fade・光目覚まし）", less: "閉じる", lock: "鍵", ac: "エアコン", light: "照明", open: "開ける", close: "閉める", on: "つける", off: "消す", away: "おでかけ", subWelcome: "エアコンと照明をつける", subNight: "明かりを消す（エアコンはそのまま）", subAway: "エアコンも明かりも全部消す" },
+  en: { galaxy: "Galaxy", nest: "Nest", settings: "Settings", lang: "Language", style: "Screen style", rec: "Suggested", more: "Sleep & wake (Dream Fade, wake-up light)", less: "Close", lock: "Door", ac: "Air con", light: "Lights", open: "Unlock", close: "Lock", on: "On", off: "Off", away: "Going out", subWelcome: "Air con & lights on", subNight: "Lights off, air con stays", subAway: "Everything off" },
+  zh: { galaxy: "银河", nest: "鸟巢灯", settings: "设置", lang: "语言", style: "画面风格", rec: "推荐", more: "睡眠与唤醒（Dream Fade・唤醒灯）", less: "收起", lock: "门锁", ac: "空调", light: "照明", open: "开锁", close: "上锁", on: "开", off: "关", away: "外出", subWelcome: "打开空调和照明", subNight: "关灯（空调保持）", subAway: "空调和灯全部关闭" },
+  ko: { galaxy: "갤럭시", nest: "네스트", settings: "설정", lang: "언어", style: "화면 스타일", rec: "추천", more: "수면과 기상 (Dream Fade・기상 조명)", less: "닫기", lock: "도어", ac: "에어컨", light: "조명", open: "열기", close: "잠그기", on: "켜기", off: "끄기", away: "외출", subWelcome: "에어컨과 조명 켜기", subNight: "불 끄기 (에어컨은 그대로)", subAway: "에어컨・조명 모두 끄기" },
+};
+/** 今の時間帯におすすめのシーン (日本時間): 朝・夕方〜夜はくつろぐ、日中はおでかけ、夜遅くはおやすみ */
+function recScene(): "welcome" | "good_night" | "away" {
+  const h = new Date(Date.now() + 9 * 3600e3).getUTCHours();
+  return h >= 21 || h < 5 ? "good_night" : h >= 9 && h < 16 ? "away" : "welcome";
+}
 
 const SPELL_INCANTATIONS: Partial<Record<DeviceAction | "alarm", string[]>> = {
   unlock: ["Alohomora"],
@@ -663,7 +678,23 @@ function SectionLabel({ children }: { children: ReactNode }) {
   );
 }
 
+/** 機器ごとの 1 行: 名前 + [つける | 消す] */
+function DeviceRow({ Icon, name, children }: { Icon: LucideIcon; name: string; children: ReactNode }) {
+  return (
+    <div className="parchment-panel flex items-center gap-2 rounded-lg border border-[#e7ce96]/22 bg-[#222334]/55 py-1 pl-2.5 pr-1">
+      <Icon className="h-4 w-4 shrink-0 text-[#e9cf93]" strokeWidth={1.6} />
+      <span className="w-[84px] shrink-0 overflow-hidden break-words text-[12.5px] font-semibold leading-tight text-[#fff0c7]">{name}</span>
+      <div className="grid min-w-0 flex-1 grid-cols-2 gap-1">{children}</div>
+    </div>
+  );
+}
+
 function MagicAction({
+  variant = "tile",
+  wide,
+  sub,
+  hint,
+  hintLabel,
   roomSlug,
   roomSeason,
   muted,
@@ -675,6 +706,11 @@ function MagicAction({
   tone,
   onCast,
 }: {
+  variant?: "tile" | "big" | "seg";
+  wide?: boolean;
+  sub?: string;
+  hint?: boolean;
+  hintLabel?: string;
   roomSlug: string;
   roomSeason: MagicSeasonKey;
   muted: boolean;
@@ -726,7 +762,7 @@ function MagicAction({
       data-action={action}
       data-emblem={ACTION_EMBLEM[action] ?? "radiance"}
       data-dormant={action.endsWith("_off")}
-      className={`spell-tile parchment-panel relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 overflow-hidden border p-1 text-center disabled:opacity-65 ${isGalaxy ? "galaxy-action" : ""} ${castKey > 0 ? "is-casting" : ""}`}
+      className={`spell-tile parchment-panel relative flex min-w-0 ${wide ? "w-full" : ""} items-center justify-center overflow-hidden border text-center disabled:opacity-65 ${variant === "seg" ? "min-h-[40px] flex-row gap-1.5 px-1.5 py-1" : variant === "big" ? "min-h-[92px] flex-col gap-1 px-1 pb-1.5 pt-3" : "min-h-[52px] flex-col gap-1 p-1"} ${hint ? "ring-2 ring-[#f5c26b]/80 shadow-[0_0_22px_-6px_rgba(245,194,107,0.85)]" : ""} ${isGalaxy ? "galaxy-action" : ""} ${castKey > 0 ? "is-casting" : ""}`}
     >
       <span key={`engraving-${castKey}`} className="spell-tile-engraving" aria-hidden="true" />
       {castKey > 0 && (
@@ -743,7 +779,9 @@ function MagicAction({
         {busy ? <Loader2 className="spell-seal-icon h-[18px] w-[18px] animate-spin" /> : <Icon className="spell-seal-icon h-[18px] w-[18px]" strokeWidth={1.55} />}
         <span className="spell-seal-rune">{ACTION_SIGILS[action] ?? "✦"}</span>
       </span>
-      <span className="spell-tile-label relative z-10 max-w-full break-words text-[11px] font-semibold leading-[1.15]">{label}</span>
+      {hint && hintLabel && <span className="absolute left-1/2 top-0.5 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#f5c26b] px-1.5 text-[8.5px] font-bold leading-[13px] text-[#2a1d08]">✦ {hintLabel}</span>}
+      <span className={`spell-tile-label relative z-10 max-w-full break-words font-semibold leading-[1.15] ${variant === "big" ? "text-[13px]" : variant === "seg" ? "text-[12px]" : "text-[11px]"}`}>{label}</span>
+      {sub && <span className="relative z-10 max-w-full break-words text-[9px] leading-[1.2] opacity-70">{sub}</span>}
       {res !== null && (
         <span className={`absolute right-2 top-2 z-20 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${res ? "bg-[#a4e48f] text-[#152316]" : "bg-[#ff979c] text-[#2b1014]"}`}>
           {res ? "✓" : "×"}
@@ -954,6 +992,11 @@ export default function MagicalControlPanel({
   }, [dreamInfo]);
   const t = T[lang];
   const copy = MAGIC_COPY[lang];
+  const nx = NX[lang];
+  const [menu, setMenu] = useState(false);
+  const [more, setMore] = useState(false);
+  const [rec, setRec] = useState<"welcome" | "good_night" | "away" | null>(null);
+  useEffect(() => { setRec(recScene()); const id = setInterval(() => setRec(recScene()), 60000); return () => clearInterval(id); }, []);
   const roomSeason = seasonFromRoomName(roomName);
   const roomConcept = getSeasonConcept(roomSeason ?? "spring");
   const bgStyle = useMemo<CSSProperties>(() => ({
@@ -1137,38 +1180,39 @@ export default function MagicalControlPanel({
       </div>
 
       <div className="relative z-10 mx-auto max-w-md px-3.5 pb-4 pt-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label className="magic-utility flex items-center gap-1 px-2 py-1 text-[11px] backdrop-blur">
-            <Globe className="h-3.5 w-3.5 text-[#d8bf86]" />
-            <select
-              value={lang}
-              onChange={(ev) => { setLang(ev.target.value as Lang); rememberLang(ev.target.value); }}
-              className="bg-transparent focus:outline-none [&>option]:text-black"
-            >
-              {LANGS.map((l) => <option key={l} value={l}>{LANG_LABEL[l]}</option>)}
-            </select>
-          </label>
-          <button
-            onClick={toggleMuted}
-            className="magic-utility flex items-center gap-1 px-2 py-1 text-[11px] backdrop-blur"
-          >
-            {muted ? <VolumeX className="h-3.5 w-3.5 text-[#d8bf86]" /> : <Volume2 className="h-3.5 w-3.5 text-[#d8bf86]" />}
-            {muted ? copy.muted : copy.sound}
-          </button>
-          {onSwitchTech && (
-            <button onClick={onSwitchTech} className="magic-utility magic-utility-blue flex items-center gap-1 px-2 py-1 text-[11px] backdrop-blur">
-              <PanelsTopLeft className="h-3.5 w-3.5" /> {copy.tech}
+        {/* 上: 言語・画面のスタイルは ⚙ にまとめる (いつも出ているボタンを減らす) */}
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#d8bf86]/70">✦ {copy.mode}</span>
+          <div className="flex items-center gap-1.5">
+            <button onClick={toggleMuted} aria-label={muted ? copy.muted : copy.sound} className="magic-utility flex h-8 w-8 items-center justify-center backdrop-blur">
+              {muted ? <VolumeX className="h-4 w-4 text-[#d8bf86]" /> : <Volume2 className="h-4 w-4 text-[#d8bf86]" />}
             </button>
-          )}
-          {onSwitchWafu && (
-            <button onClick={onSwitchWafu} className="magic-utility flex items-center gap-1 px-2 py-1 text-[11px] backdrop-blur">
-              <Lamp className="h-3.5 w-3.5" /> {copy.wafu}
+            <button onClick={() => setMenu((v) => !v)} aria-label={nx.settings} className="magic-utility flex h-8 items-center gap-1 px-2.5 text-[11px] backdrop-blur">
+              <Settings className="h-4 w-4 text-[#d8bf86]" /> {LANG_LABEL[lang]}
             </button>
-          )}
+          </div>
         </div>
+        {menu && (
+          <div className="parchment-panel mt-1.5 space-y-2 rounded-lg border border-[#e7ce96]/30 bg-[#1d1e2b]/92 p-2.5 text-[12px] text-[#f8ecd1] backdrop-blur">
+            <div>
+              <p className="mb-1 text-[10px] text-[#d8bf86]/80"><Globe className="mr-1 inline h-3 w-3" />{nx.lang}</p>
+              <div className="grid grid-cols-4 gap-1">
+                {LANGS.map((l) => <button key={l} onClick={() => { setLang(l); rememberLang(l); setMenu(false); }} className={`magic-utility px-1 py-1.5 text-[11px] ${l === lang ? "ring-1 ring-[#f5c26b]" : ""}`}>{LANG_LABEL[l]}</button>)}
+              </div>
+            </div>
+            {(onSwitchTech || onSwitchWafu) && (
+              <div>
+                <p className="mb-1 text-[10px] text-[#d8bf86]/80">{nx.style}</p>
+                <div className="grid grid-cols-2 gap-1">
+                  {onSwitchTech && <button onClick={onSwitchTech} className="magic-utility magic-utility-blue flex items-center justify-center gap-1 px-2 py-1.5 text-[11px]"><PanelsTopLeft className="h-3.5 w-3.5" /> {copy.tech}</button>}
+                  {onSwitchWafu && <button onClick={onSwitchWafu} className="magic-utility flex items-center justify-center gap-1 px-2 py-1.5 text-[11px]"><Lamp className="h-3.5 w-3.5" /> {copy.wafu}</button>}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         <section className="pt-2 text-center">
-          <p className="text-[10px] font-semibold uppercase text-[#d8bf86]/70">{copy.mode}</p>
           {guestName && (
             <p className="truncate text-[13px] font-semibold text-[#ffe7b3]">✦ {GX[lang].welcomeName(guestName)} ✦</p>
           )}
@@ -1180,7 +1224,7 @@ export default function MagicalControlPanel({
           )}
           <WakeAutoBanner roomSlug={roomSlug} initial={wake} lang={lang} variant="magic" demo={admin} className="mx-auto mt-3 max-w-md text-left" />
           <CheckoutBanner roomSlug={roomSlug} checkOut={checkOut} lang={lang} admin={admin} variant="magic" className="mx-auto mt-3 max-w-md" />
-          <div className="magic-hero-art">
+          <div className="magic-hero-art hero-compact">
             <div className="hero-casting-stage">
               <MagicCircle key={`circle-${castPulse}`} activeKey={castPulse} tone={castTone} />
               <Wand active={castPulse > 0} />
@@ -1228,59 +1272,64 @@ export default function MagicalControlPanel({
             <EntranceKeyButton href={entranceHref} lang={lang} variant="magic" />
           </div>
         )}
-        <GuestExtras variant="magic" roomName={roomName} lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mb-2 text-left" />
 
-        <SectionLabel>{copy.circles}</SectionLabel>
-        <div className="magic-primary-grid grid grid-cols-2 gap-1.5">
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="unlock" label={t.unlock} Icon={LockKeyholeOpen} tone="green" onCast={onCast} />
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="lock" label={t.lock} Icon={LockKeyhole} tone="blue" onCast={onCast} />
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="ac_on" label={`${t.ac} ${t.on}`} Icon={Snowflake} tone="teal" onCast={onCast} />
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="ac_off" label={`${t.ac} ${t.off}`} Icon={Snowflake} tone="rose" onCast={onCast} />
+        {/* ① いちばん使う 3 つ: 1 回押すだけで部屋をまとめて整える。時間帯に合うものに「おすすめ」 */}
+        <SectionLabel>{copy.scenes}</SectionLabel>
+        <div className="grid grid-cols-3 gap-1.5">
+          <MagicAction variant="big" hint={rec === "welcome"} hintLabel={nx.rec} sub={nx.subWelcome} roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="welcome" label={t.comfortMode} Icon={Home} tone="green" onCast={onCast} />
+          <MagicAction variant="big" hint={rec === "good_night"} hintLabel={nx.rec} sub={nx.subNight} roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="good_night" label={t.goodNightMode} Icon={Moon} tone="blue" onCast={onCast} />
+          <MagicAction variant="big" hint={rec === "away"} hintLabel={nx.rec} sub={nx.subAway} roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="away" label={nx.away} Icon={DoorOpen} tone="rose" onCast={onCast} />
         </div>
 
+        {/* ② ひとつずつ: 機器ごとに 1 行 (和風ライト・ネスト・ギャラクシーもここで 1 つだけ操作できる)。赤外線は今の状態が分からないので、切り替えボタンにはしない */}
+        <SectionLabel>{copy.circles}</SectionLabel>
+        <div className="space-y-1.5">
+          <DeviceRow Icon={LockKeyhole} name={nx.lock}>
+            <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="unlock" label={nx.open} Icon={LockKeyholeOpen} tone="green" onCast={onCast} />
+            <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="lock" label={nx.close} Icon={LockKeyhole} tone="blue" onCast={onCast} />
+          </DeviceRow>
+          <DeviceRow Icon={Snowflake} name={nx.ac}>
+            <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="ac_on" label={nx.on} Icon={Snowflake} tone="teal" onCast={onCast} />
+            <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="ac_off" label={nx.off} Icon={Power} tone="rose" onCast={onCast} />
+          </DeviceRow>
+        </div>
         <SectionLabel>{copy.lights}</SectionLabel>
-        <div className="magic-light-grid grid grid-cols-4 gap-1.5">
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="light_on" label={`${t.light} ${t.on}`} Icon={Lightbulb} tone="gold" onCast={onCast} />
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="light_off" label={`${t.light} ${t.off}`} Icon={Lightbulb} tone="rose" onCast={onCast} />
+        <div className="space-y-1.5">
+          <DeviceRow Icon={Lightbulb} name={nx.light}>
+            <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="light_on" label={nx.on} Icon={Lightbulb} tone="gold" onCast={onCast} />
+            <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="light_off" label={nx.off} Icon={Power} tone="rose" onCast={onCast} />
+          </DeviceRow>
           {hasWafu && (
-            <>
-              <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action={admin ? "wafu_on_warm" : "wafu_on"} label={`${t.wafu} ${t.on}`} Icon={Lamp} tone="gold" onCast={onCast} />
-              <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="wafu_off" label={`${t.wafu} ${t.off}`} Icon={Lamp} tone="rose" onCast={onCast} />
-            </>
+            <DeviceRow Icon={Lamp} name={t.wafu}>
+              <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action={admin ? "wafu_on_warm" : "wafu_on"} label={nx.on} Icon={Lamp} tone="gold" onCast={onCast} />
+              <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="wafu_off" label={nx.off} Icon={Power} tone="rose" onCast={onCast} />
+            </DeviceRow>
           )}
           {hasNest && (
-            <>
-              <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="nest_on" label={`${t.nest} ${t.on}`} Icon={Moon} tone="green" onCast={onCast} />
-              <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="nest_off" label={`${t.nest} ${t.off}`} Icon={Moon} tone="rose" onCast={onCast} />
-            </>
+            <DeviceRow Icon={Moon} name={nx.nest}>
+              <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="nest_on" label={nx.on} Icon={Moon} tone="green" onCast={onCast} />
+              <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="nest_off" label={nx.off} Icon={Power} tone="rose" onCast={onCast} />
+            </DeviceRow>
+          )}
+          {hasGalaxy && (
+            <DeviceRow Icon={Orbit} name={nx.galaxy}>
+              <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="galaxy_on" label={nx.on} Icon={Orbit} tone="blue" onCast={onCast} />
+              <MagicAction variant="seg" roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="galaxy_off" label={nx.off} Icon={Eclipse} tone="rose" onCast={onCast} />
+            </DeviceRow>
           )}
         </div>
 
-        {hasGalaxy && (
-          <div className="galaxy-rite relative mt-2 overflow-hidden border-y border-[#bdd5ff]/35 py-2">
-            <span className="galaxy-rite-sky" aria-hidden="true" />
-            <div className="relative z-10 mb-1.5 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#d8e8ff]">
-              <Orbit className="h-4 w-4" strokeWidth={1.4} />
-              <span>{t.galaxy}</span>
-              <span className="galaxy-rite-mark" aria-hidden="true">✶</span>
-            </div>
-            <div className="relative z-10 grid grid-cols-2 gap-1.5">
-              <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="galaxy_on" label={`${t.galaxy} ${t.on}`} Icon={Orbit} tone="blue" onCast={onCast} />
-              <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="galaxy_off" label={`${t.galaxy} ${t.off}`} Icon={Eclipse} tone="rose" onCast={onCast} />
-            </div>
-          </div>
-        )}
-
-        <SectionLabel>{copy.scenes}</SectionLabel>
-        <div className="magic-scene-grid grid grid-cols-3 gap-1.5">
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="welcome" label={t.comfortMode} Icon={Home} tone="green" onCast={onCast} />
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="good_night" label={t.goodNightMode} Icon={Moon} tone="blue" onCast={onCast} />
-          <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="away" label={t.awayMode} Icon={DoorOpen} tone="rose" onCast={onCast} />
-        </div>
+        {/* ③ 眠りと目覚まし: Dream Fade・光目覚まし (夜に 1 回使うもの。開けば今までどおり) */}
+        <button onClick={() => setMore((v) => !v)} className="magic-utility mt-2.5 flex w-full items-center justify-center gap-1.5 px-3 py-2.5 text-[12px] font-semibold text-[#ffe7b3]">
+          <AlarmClock className="h-4 w-4 text-[#f5c26b]" /> {more ? nx.less : nx.more}
+          <ChevronDown className={`h-4 w-4 transition-transform ${more ? "rotate-180" : ""}`} />
+        </button>
+        {more && (
+          <div className="mt-1">
         {/* Dream Fade: 和風ライトだけにして 30 分でゆっくり消灯 */}
         {hasWafu && (
           <div className="mt-1.5">
-            <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} action="dream_fade" label={`${t.dreamMode} · ${t.dreamDesc}`} Icon={Moon} tone="blue" onCast={onCast} />
+            <MagicAction roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} wide action="dream_fade" label={`${t.dreamMode} · ${t.dreamDesc}`} Icon={Moon} tone="blue" onCast={onCast} />
             {dreamInfo && (
               <div className="relative mt-1 rounded-md border border-[#f5c26b]/25 bg-black/20 px-2.5 py-2 text-[11px] leading-relaxed">
                 <p className="pr-5 font-semibold">{t.dreamStarted}</p>
@@ -1295,6 +1344,9 @@ export default function MagicalControlPanel({
         <div className="mt-2.5">
           <WakeMagic roomSlug={roomSlug} roomSeason={roomConcept.key} muted={muted} admin={admin} t={t} hasWafu={hasWafu} onCast={onCast} />
         </div>
+          </div>
+        )}
+        <GuestExtras variant="magic" roomName={roomName} lang={lang} link={myLink} wc={welcome} season={season} admin={admin} className="mt-3 text-left" />
         {!admin && (
           <div className="mt-3">
             <AddToHomePrompt lang={lang} roomName={roomName} variant="tech" />
@@ -1791,6 +1843,10 @@ export default function MagicalControlPanel({
           max-width: 350px;
           margin: 4px auto 2px;
         }
+        /* ボタンを最初の画面に入れるため、肖像画と魔法陣を少し小さく */
+        .magic-hero-art.hero-compact { height: 236px; }
+        .hero-compact .living-portrait { width: min(46vw, 160px); }
+        .hero-compact .grand-magic-circle { width: min(60vw, 214px); }
         .hero-casting-stage {
           position: absolute;
           inset: 0;

@@ -4,6 +4,7 @@
  *   送迎画面の say / sfx (= お父さんの iPhone から。来ていなければ iPad から) で流す。
  */
 import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
+import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 import { HOLO_PAGE, HOLO_LEN_MS, isHoloSfx, isHoloVoice, holoQs, type HoloRoom } from "@/lib/cabinHolo";
 
 export interface Holo { on(): boolean; start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }): boolean; stop(): void; eta(min: number): void }
@@ -17,7 +18,7 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     if (m.ready && opts) { send({ start: 1, ...opts }); fr.classList.add("on"); }
     else if (isHoloVoice(m.say)) c.say(m.say);
     else if (isHoloSfx(m.sfx)) c.sfx(m.sfx);
-    else if (m.lost) { fxMark("holo"); stop(); } // 3D が止まった → 閉じる (次から安全モード)
+    else if (m.lost) { fxMark("holo"); stop("lost"); } // 3D が止まった → 閉じる (次から安全モード)
     else if (m.end) stop();
   }
   /** スマホ (軽量): ホログラムの間は、うしろの地図を描かない */
@@ -26,7 +27,8 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     // 前は地図を見えなくするだけで、裏では描き続けていた → ホログラムの 3D と重なって iPhone 12 のメモリが足りず落ちていた
     w.__CAB_FX = on; w.__CAB_BG = on ? true : !!w.__CAB_BGP;
     try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } document.documentElement.classList.toggle("holoon", on); setTimeout(() => document.documentElement.classList.toggle("holoon", on && !!fr), on ? 800 : 0); }
-  function stop() {
+  function stop(how: "ok" | "lost" = "ok") {
+    if (fr) fxLogEnd("holo", how);
     timers.forEach(clearTimeout); timers = []; window.removeEventListener("message", onMsg);
     const f = fr; fr = null; opts = null; if (!f) return;
     f.classList.remove("on"); fxRun(null); setTimeout(() => freeFrame(f), 700); // ゆっくり消して、地図に戻る
@@ -35,7 +37,7 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
   }
   function start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }) {
     const host = c.host(); if (!host || fr) return false;
-    fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo");
+    fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo"); fxLogStart("holo", () => (fr?.contentWindow as Window | null) ?? null, { safe: fxSafe("holo") });
     fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ).replace("q=lite&xs=1", "q=ul&xs=1") /* スマホ: 粒は少なめ (メモリを減らす)・画素 0.8 倍 */ + (fxSafe("holo") ? "&safe=1" : "") : (fxSafe("holo") ? "?safe=1" : "")); fr.title = "Crane Nest hologram";
     fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
     host.appendChild(fr); lite(true);

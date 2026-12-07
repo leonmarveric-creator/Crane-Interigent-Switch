@@ -5,6 +5,7 @@
  *     その演出だけ次から安全モード (safe=1: 画質 0.65 倍・光のにじみ無し) で流す (7 日で元に戻る)。
  *   - 演出を閉じるときは 3D (WebGL) と音をはっきり捨ててから iframe ごと消す (メモリを残さない)。
  */
+import { fxLogCrash } from "./cabinFxLog";
 const RUN = "cabFxRun", SAFE = "cabSafe", DAYS = 7;
 type M = Record<string, number>;
 const rd = (): M => { try { return JSON.parse(localStorage.getItem(SAFE) || "{}") || {}; } catch { return {}; } };
@@ -17,7 +18,7 @@ export function fxSafeInit() {
   if (inited || typeof window === "undefined") return; inited = true;
   try {
     const r = JSON.parse(localStorage.getItem(RUN) || "null") as { k: string; t: number } | null;
-    if (r?.k && Date.now() - r.t < 20 * 60e3) fxMark(r.k);
+    if (r?.k && Date.now() - r.t < 20 * 60e3) { fxMark(r.k); fxLogCrash(r.k, r.t); }
     localStorage.removeItem(RUN);
   } catch { /* */ }
   window.addEventListener("pagehide", () => { try { localStorage.removeItem(RUN); } catch { /* */ } }); // ふつうに閉じた・読み直した → 落ちたのではない

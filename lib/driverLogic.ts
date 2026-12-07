@@ -104,6 +104,7 @@ export const autoPrepAt = (r: DRes, minutes: number) => ms(pickupBase(r)) - minu
 /** 自動準備の対象か (今日のお迎え・未準備・準備時刻を過ぎた・まだチェックアウト前・送迎なしでも部屋は準備する) */
 export function prepDue(r: DRes, nowMs: number, minutes: number): boolean {
   if (r.preparedAt) return false;
+  if (!r.pickupNone) return false; // お迎えのあるゲストは、乗車したときに部屋を準備する (車内の「乗車」で自動)。ここで先に入れない
   if (jstDay(r.checkIn) !== jstDay(nowMs)) return false;
   return nowMs >= autoPrepAt(r, minutes) && nowMs < ms(r.checkOut);
 }

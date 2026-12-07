@@ -113,6 +113,15 @@ export async function driverCheckFlight(resId: string): Promise<R<{ info: Flight
   return { ok: true, info: f.info ?? null, checkedAt, reused: false };
 }
 
+/** 予約に関係なく便名で到着見込みを確認 (送迎タブの便名検索。AeroDataBox を 1 回使う) */
+export async function driverLookupFlight(flightNo: string): Promise<R<{ info: FlightInfo | null; checkedAt: string }>> {
+  const g = guard(); if (g) return g;
+  const no = normFlightNo(flightNo); if (!no) return fail("NO_FLIGHT");
+  const f = await fetchFlight(no, new Date().toISOString());
+  if (!f.ok) return fail(f.error || "FLIGHT");
+  return { ok: true, info: f.info ?? null, checkedAt: new Date().toISOString() };
+}
+
 /* ---------------- よく使うお迎え場所 ---------------- */
 export async function driverSavePlaces(list: { id?: string; name: string }[]): Promise<R> {
   const g = guard(); if (g) return g;

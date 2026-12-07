@@ -28,6 +28,7 @@ import { acModeFor, type LL, type GLang } from "@/lib/cabinGeo";
 import { SFX_MARK } from "@/lib/remoteVoice";
 import { rtJoinMsg, rtKick, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
+import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec } from "@/lib/cabinFxLog";
 
 const WX = { lat: 34.4066, lng: 135.3269 };
 const POLL_MS = 3000;
@@ -77,6 +78,12 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   // 🛰 衛星リンク (Starlink) の演出: 新しい版 (ホログラムの地球 + 衛星群) / 以前の版
   const [satMode, setSatMode] = useState<"holo" | "new" | "v1" | "old">("holo");
   const [depMode, setDepMode] = useState<"unit01" | "holo">("unit01");
+  const [fxTxt, setFxTxt] = useState<string | null>(null);
+  const fxAll = async () => {
+    setFxTxt("読み込み中…"); await fxLogSend();
+    const j = await fetch("/api/cabin/fxlog?n=300", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    setFxTxt(j?.ok ? (j.recs.length ? fxLogText(j.recs as FxRec[]) : "まだ記録はありません") : "サーバーの記録を読めませんでした（通信・ログインを確認）");
+  };
   useEffect(() => { try { if (localStorage.getItem("cabDep") === "holo") setDepMode("holo"); } catch { /* ignore */ } }, []);
   const setDep = (m: "unit01" | "holo") => { setDepMode(m); try { localStorage.setItem("cabDep", m); } catch { /* ignore */ } };
   useEffect(() => { try { const v = localStorage.getItem("cabSat"); if (v === "old" || v === "v1" || v === "new") setSatMode(v); } catch { /* ignore */ } }, []);
@@ -533,6 +540,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           <div className="row gsel"><button className={satMode === "holo" ? "on" : ""} onClick={() => setSat("holo")}>🌏 ホログラム地球＋Wi-Fi QR</button><button className={satMode === "new" ? "on" : ""} onClick={() => setSat("new")}>✨ レーザー網</button><button className={satMode === "v1" ? "on" : ""} onClick={() => setSat("v1")}>🌐 ホログラムの地球（前の版）</button><button className={satMode === "old" ? "on" : ""} onClick={() => setSat("old")}>🛰 以前の演出</button></div>
           <div className="row"><button onClick={() => manual("sat")}>▶ 選んだ版を試しに流す</button></div>
           <small>お迎えのとき、部屋紹介のあとに出る演出です。ホログラム地球＋Wi-Fi QR は約 30 秒（最後に Wi-Fi の QR を 13 秒）、レーザー網は約 22 秒、前のホログラムの地球は約 18 秒、以前の演出は約 45 秒。この iPad ごとに覚えます。</small>
+          <h4>演出の記録（カクつき・安全モード・落ちた）</h4>
+          <div className="row"><button onClick={() => void fxAll()}>📋 全部の端末の記録</button><button onClick={() => { const a = fxLogRead().slice().reverse(); setFxTxt(a.length ? fxLogText(a) : "この端末の記録はまだありません"); }}>この端末だけ</button><button onClick={() => { if (confirm("この端末の記録を消しますか？（サーバーに送った分は残ります）")) { fxLogClear(); setFxTxt(null); } }}>消す</button></div>
+          {fxTxt && <pre style={{ maxHeight: 260, overflow: "auto", fontSize: 11, lineHeight: 1.5, whiteSpace: "pre-wrap", background: "rgba(0,0,0,.35)", padding: 8, borderRadius: 8, margin: "6px 0", userSelect: "text" }}>{fxTxt}</pre>}
+          <small>実際の送迎で、演出ごとに「何秒・平均 fps・いちばん低い fps・カクついた秒数・画質・安全モード」を残します。○ ＝なめらか ／ △ ＝カクつき ／ ⚠ ＝固まって閉じた ／ 💥 ＝画面ごと落ちた。送迎が終わるとサーバーに送るので、スマホの記録もここで見られます（新しい順）。</small>
           <h4>設定</h4>
           <div className="row"><button onClick={() => void rename()}>✎ 名前を変える</button><button onClick={() => { setMenu(false); }}>閉じる</button></div>
           <small>GPS: {gpsState === "yes" ? "この iPad の GPS を使います" : gpsState === "no" ? "GPS が無いので、お父さんのスマホの位置を使います" : "確認中…"}</small>

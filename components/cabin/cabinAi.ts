@@ -6,7 +6,7 @@
  *   話す前にお父さんのスマホの音楽を下げる (music_cmd "duck")。ゲストが光の玉を押すと、おまけのひと言。
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { AI_CHAT_MS, AI_FACT_MS, AI_GAP_MS, AI_LINES, AI_PRIORITY, AI_SPEED, aiAudio, aiPick, aiAllowed, sunsetMin, zorome, type AiId, type AiLine } from "@/lib/cabinAiLines";
+import { AI_CHAT_MS, AI_FACT_MS, AI_GAP_MS, AI_LINES, AI_PRIORITY, AI_SPEED, aiAudio, aiPick, aiAllowed, sunsetMin, zoromeIdx, type AiId, type AiLine } from "@/lib/cabinAiLines";
 import { CAPTAIN, GUEST_Q, REPEAT, UNKNOWN, captainAudio, guestAudio, talkAudioUrls, weatherAnswer } from "@/lib/cabinAiTalk";
 
 const GUIDE_Q: Record<GLang, string> = { ja: "入り方を教えて", zh: "怎么进门？", en: "How do I get in?", ko: "들어가는 방법" };
@@ -77,7 +77,7 @@ export function createAi(c: AiCtx): Ai {
       if (s.prep && id !== "bridge" && id !== "bridgeIn") return false; // 起動の効果音と重ねない
       if (!prio && !spd && now - lastAt < AI_GAP_MS) return false;
     }
-    const i = opt.i ?? aiPick(id, last[id], Math.random(), c.humor()); if (i < 0) return false; last[id] = i;
+    const i = opt.i ?? aiPick(id, last[id], Math.random(), c.humor(), s.dir); if (i < 0) return false; last[id] = i;
     if (!prio || id === "depart") lastAt = now;
     const line = AI_LINES[id].v[i] as AiLine;
     return speak(aiAudio(id, i), line, { duck: opt.duck, credit: line.film ? `INSPIRED BY · ${line.film}` : undefined });
@@ -110,7 +110,7 @@ export function createAi(c: AiCtx): Ai {
     setTimeout(() => { if (subTok === my) { c.stage.classList.remove("ai-talk"); $("aiSt").textContent = "ONLINE"; } }, hold);
     speaking = false; return true;
   }
-  const once = (key: string, id: AiId, opt?: { force?: boolean; duck?: boolean }) => { if (done.has(key)) return; void say(id, opt).then((ok) => { if (ok) done.add(key); }); };
+  const once = (key: string, id: AiId, opt?: { force?: boolean; duck?: boolean; i?: number }) => { if (done.has(key)) return; void say(id, opt).then((ok) => { if (ok) done.add(key); }); };
 
   /* ---------- 毎秒: 今の状況を見て、話すことがあれば ---------- */
   function tick() {
@@ -121,7 +121,7 @@ export function createAi(c: AiCtx): Ai {
     // 出発
     // お見送りは出発直後に忘れ物チェック (まだ引き返せるうちに)、口コミのお願いはその後
     if (el2 > 9) once("depart", s.dir === "in" ? "depart" : "forgot", { force: true });
-    if (el2 > 40 && s.lang !== "en" && done.has("depart")) once("subs", "subs");
+    if (el2 > 40 && s.lang !== "en" && s.lang !== "ja" && done.has("depart")) once("subs", "subs"); // 日本語のゲストには言わない
     if (s.dir === "in" && el2 > 70) once("stay", "stay");
     if (s.dir === "out" && el2 > 80) once("review", "review");
     // 深夜の到着 (夜 10 時〜朝 2 時に出発したお迎え): 手短なあいさつ → 道の途中のひと言・案内 → 到着の手前
@@ -195,7 +195,7 @@ export function createAi(c: AiCtx): Ai {
     // 夕日・時刻・曜日・天気
     const ss = sunsetMin(now);
     if (minNow > ss - 16 && minNow < ss - 3) once("sunset", "sunset");
-    if (zorome(hh, mm)) once("zorome", "zorome");
+    { const zi = zoromeIdx(hh, mm); if (zi >= 0) once("zorome", "zorome", { i: zi }); } // その時刻のセリフ (11:11 / 22:22 / 12:34 …)
     if (el2 > 100) {
       if (hh >= 5 && hh < 10) once("tod", "morning"); else if (hh >= 19 || hh < 4) once("tod", "night");
       const dow = t.getUTCDay(); if (dow === 5 || dow === 6) once("friday", "friday");

@@ -383,13 +383,13 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     nextTrack(): DriverTrack | null { const n = nextIndex(); return list[n.i] ?? null; },
     /** 高速モード (スカイゲートブリッジ): 今の曲を止めて「⚡ BOOST 用」の曲を開始位置から。iPad の点火に合わせて少し待つ */
     /** BOOST の準備: 今の曲をゆっくり (2.5 秒) 小さくして止める。準備のセリフと効果音は無音の中で鳴る。
-        40 秒たっても BOOST が始まらなければ (遅くなって起動しなかった)、元の曲に戻す */
+        60 秒たっても BOOST が始まらなければ (遅くなって起動しなかった)、元の曲に戻す */
     boostPrep() {
       if (boost.current || prep.current) return;
       const a0 = el(); const p = { url: track?.url ?? null, pos: a0.currentTime, wasPlaying: playing, at: Date.now() }; prep.current = p;
       if (playing) { switching.current = true; fadeTo(0, 2500); setTimeout(() => { if (prep.current === p && !boost.current) { p.pos = a0.currentTime; a0.pause(); } }, 2550); }
       if (prepSafety.current) clearTimeout(prepSafety.current);
-      prepSafety.current = setTimeout(() => { if (prep.current === p) apiRef.current?.boostPrepCancel(); }, 40000);
+      prepSafety.current = setTimeout(() => { if (prep.current === p) apiRef.current?.boostPrepCancel(); }, 60000); // 1 号車の BOOST は点検があるので早めに準備が来る
     },
     prepped(): boolean { return !!prep.current; },
     boostPrepCancel() {

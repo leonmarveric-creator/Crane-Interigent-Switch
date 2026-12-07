@@ -15,6 +15,7 @@ import type { CabinRoom, CabinTrip } from "@/lib/cabinData";
 import { playSafe, unlockAudio, stopVoice, playFxUrl } from "@/lib/cabinAudio";
 import { parseLrc, lyricIndex, type LrcLine } from "@/lib/driverLogic";
 import { npPos, npStale, type CabinTrack, type NowPlaying } from "@/lib/cabinMusic";
+import { nearText } from "@/lib/flightNear";
 
 export interface DhInfo { guest: string | null; flightNo: string | null; flight: any; prepared: string | null; pickupAt: string | null; battery: number | null }
 export interface DhCtx {
@@ -137,8 +138,24 @@ export function createDeadhead(c: DhCtx): Deadhead {
   /* ---------- 右の 3 つの枠 ---------- */
   const minsTo = (iso: string | null | undefined) => { const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? Math.round((t - Date.now()) / 60000) : null; };
   function flightLand(): string | null { const f = info?.flight; const v = f ? f.actual || f.expected || f.scheduled || null : null; return v && Number.isFinite(Date.parse(v)) ? v : null; }
+  /* お迎えの便の「今どこ」(ADS-B・/api/flight/live)。1 分に 1 回まで */
+  let liveAt = 0, liveNo = "", liveTxt = "";
+  async function pollLive() {
+    const no = info?.flightNo; if (!no || back || !trip || trip.dir !== "in") return;
+    if (no !== liveNo) { liveNo = no; liveAt = 0; liveTxt = ""; }
+    if (Date.now() - liveAt < 55000) return; liveAt = Date.now();
+    try {
+      const j = await (await fetch(`/api/flight/live?no=${encodeURIComponent(no)}`, { cache: "no-store" })).json();
+      if (!j?.ok) return;
+      liveTxt = !j.found ? "📍 位置：受信範囲外（出発前・海の上など）"
+        : j.ground ? (j.distKm < 6 ? "📍 着陸済み・地上（国際線は出口まで 30〜60 分）" : `📍 地上 · ${nearText(j.near, "ja")}`)
+        : `📍 ${nearText(j.near, "ja")} · ${Math.round((j.altFt ?? 0) * 0.3048 / 100) * 100}m · 着陸まで約 ${j.etaMin ?? "--"} 分`;
+      const el = host.querySelector(".dhlv"); if (el) el.textContent = liveTxt;
+    } catch { /* 取れなければ出さない */ }
+  }
   function renderMission() {
     if (!trip) return;
+    void pollLive();
     if (back) {
       const sec = Math.round((Date.now() - t0) / 1000);
       $("dhMis").innerHTML = `<h3>任務完了 · MISSION COMPLETE</h3><div class="dhbig g">✓ ${esc(PLACES[trip.placeKey as keyof typeof PLACES]?.name.ja ?? trip.placeName ?? "")} までお送りしました</div>
@@ -149,7 +166,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
     const stTxt = /Landed|Arrived/i.test(st) || f?.actual ? "LANDED" : f?.delayMin && f.delayMin > 5 ? `DELAY +${f.delayMin}` : f?.delayMin && f.delayMin < -5 ? `EARLY ${f.delayMin}` : f ? "ON TIME" : "";
     $("dhMis").innerHTML = `<h3>ミッション · お迎え</h3>
       <div class="dhg"><b>${esc(info?.guest || "ゲスト")} 様</b><small>${LANG[trip.lang]}${room ? " · " + esc(room.kanji + " " + room.en) : ""}${info?.pickupAt ? " · お迎え " + tfm(new Date(info.pickupAt)) : ""}</small></div>
-      ${info?.flightNo ? `<div class="dhf"><b>${esc(info.flightNo)}</b><span class="${/DELAY/.test(stTxt) ? "w" : /EARLY/.test(stTxt) ? "a" : ""}">${stTxt}</span><small>${land ? "着陸 " + tfm(new Date(land)) : "着陸時刻 確認中"}${f?.terminal ? " · " + esc(f.terminal) : ""}</small></div>` : ""}
+      ${info?.flightNo ? `<div class="dhf"><b>${esc(info.flightNo)}</b><span class="${/DELAY/.test(stTxt) ? "w" : /EARLY/.test(stTxt) ? "a" : ""}">${stTxt}</span><small>${land ? "着陸 " + tfm(new Date(land)) : "着陸時刻 確認中"}${f?.terminal ? " · " + esc(f.terminal) : ""}</small><div class="dhlv">${esc(liveTxt)}</div></div>` : ""}
       <div class="dhcds"><div><b id="dhCdE">--</b><small>到着まで 分</small></div><div class="a"><b>${lm == null ? "--" : lm <= 0 ? "✓" : lm}</b><small>${info?.flightNo ? "着陸まで 分" : "お迎えまで 分"}</small></div></div>`;
     if (!info?.flightNo && info?.pickupAt) { const pm = minsTo(info.pickupAt); (host.querySelector(".dhcds .a b") as HTMLElement).textContent = pm == null ? "--" : pm <= 0 ? "✓" : String(pm); }
   }

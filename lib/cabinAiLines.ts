@@ -7,7 +7,8 @@
 import type { GLang } from "@/lib/cabinGeo";
 
 /** film: 映画のオマージュなら元ネタ (iPad の右上に「INSPIRED BY · …」と小さく出す) */
-export type AiLine = Record<GLang, string> & { film?: string };
+/** dir = お迎え (in) だけ / お見送り (out) だけで話すセリフ (無ければ両方) */
+export type AiLine = Record<GLang, string> & { film?: string; dir?: "in" | "out" };
 export interface AiScene { cat: string; when: string; v: AiLine[] }
 export const AI_NAME = "ASTRAEA";
 
@@ -34,11 +35,12 @@ export const AI_LINES = {
   ] },
   "km5": { cat: "出発・到着", when: "残り 5 km", v: [
     { en: "Five kilometers to go. Plenty of time to enjoy the view.", ja: "残り 5 km。景色を楽しむ時間は、まだたっぷりあります。", zh: "还有 5 公里。欣赏风景的时间还很充足。", ko: "5킬로미터 남았습니다. 경치를 즐길 시간은 아직 충분해요." },
-    { en: "Five kilometers remaining. I've started preparing your welcome. Mentally.", ja: "残り 5 km。歓迎の準備を始めました。心の中で。", zh: "还剩 5 公里。我已经开始准备欢迎仪式了。在心里。", ko: "5킬로미터 남았습니다. 환영 준비를 시작했어요. 마음속으로요." },
+    { dir: "in", en: "Five kilometers remaining. I've started preparing your welcome. Mentally.", ja: "残り 5 km。歓迎の準備を始めました。心の中で。", zh: "还剩 5 公里。我已经开始准备欢迎仪式了。在心里。", ko: "5킬로미터 남았습니다. 환영 준비를 시작했어요. 마음속으로요." },
   ] },
   "km1": { cat: "出発・到着", when: "残り 1 km", v: [
     { en: "One kilometer left. I'm getting a little excited. Professionally, of course.", ja: "残り 1 km。少しわくわくしてきました。もちろん、仕事としてです。", zh: "还有 1 公里。我有点兴奋了。当然，是职业性的兴奋。", ko: "1킬로미터 남았습니다. 살짝 설레네요. 물론 업무적으로요." },
-    { en: "One kilometer to go. Please prepare to be welcomed.", ja: "残り 1 km。歓迎される準備をお願いします。", zh: "还有 1 公里。请准备好接受热烈欢迎。", ko: "1킬로미터 남았습니다. 환영받을 준비를 해 주세요." },
+    { dir: "in", en: "One kilometer to go. Please prepare to be welcomed.", ja: "残り 1 km。歓迎される準備をお願いします。", zh: "还有 1 公里。请准备好接受热烈欢迎。", ko: "1킬로미터 남았습니다. 환영받을 준비를 해 주세요." },
+    { dir: "out", en: "One kilometer to go. Almost time to say goodbye. I'm handling it well. Mostly.", ja: "残り 1 km。もうすぐお別れです。平気です。たぶん。", zh: "还有 1 公里。快要说再见了。我还撑得住。大概吧。", ko: "1킬로미터 남았습니다. 곧 작별이네요. 괜찮아요. 아마도요." },
   ] },
   "soon": { cat: "出発・到着", when: "到着の 1 分前", v: [
     { en: "Arriving in one minute. In Japan, taking off your shoes is a small but sacred ritual.", ja: "まもなく到着です。日本では、靴を脱ぐのは小さいけれど大切な儀式です。", zh: "一分钟后到达。在日本，脱鞋是一个小小的神圣仪式。", ko: "1분 후 도착합니다. 일본에서 신발을 벗는 건 작지만 신성한 의식이에요." },
@@ -155,7 +157,7 @@ export const AI_LINES = {
     { en: "Moving again. Momentum restored. Dignity intact.", ja: "再び走り出しました。勢い回復、品格も保たれています。", zh: "重新出发。动力恢复，风度依旧。", ko: "다시 출발합니다. 추진력 회복, 품위도 유지." },
   ] },
   "late": { cat: "走り方", when: "渋滞で予定より遅れそう", v: [
-    { en: "A little traffic ahead. I've asked your room to keep cooling a bit longer.", ja: "少し混んでいます。お部屋には、もう少し冷やしておくよう伝えました。", zh: "前方有点堵。我已经让房间再多降一会儿温。", ko: "앞쪽이 조금 막히네요. 객실에 조금 더 시원하게 해 두라고 전했습니다." },
+    { dir: "in", en: "A little traffic ahead. I've asked your room to keep cooling a bit longer.", ja: "少し混んでいます。お部屋には、もう少し冷やしておくよう伝えました。", zh: "前方有点堵。我已经让房间再多降一会儿温。", ko: "앞쪽이 조금 막히네요. 객실에 조금 더 시원하게 해 두라고 전했습니다." },
     { en: "Traffic is slower than planned. I blame the other cars.", ja: "予定より少し遅れています。ほかの車のせいにしておきます。", zh: "交通比预计慢。我决定怪其他车。", ko: "예정보다 조금 늦어지고 있어요. 다른 차들 탓으로 하겠습니다." },
     { en: "Traffic again. Don't worry. I don't get angry. I'm not Hulk.", ja: "また渋滞。ご心配なく。私は怒りません。ハルクではないので。", zh: "又堵车了。别担心。我不会生气。我不是绿巨人。", ko: "또 정체네요. 걱정 마세요. 저는 화내지 않아요. 헐크가 아니니까요.", film: "THE INCREDIBLE HULK" },
     { en: "If this car could time-travel, we'd skip this traffic. Unfortunately, the flux capacitor is out of stock.", ja: "この車がタイムトラベルできたら、渋滞を飛ばせるのですが。残念ながら、次元転移装置は在庫切れです。", zh: "如果这辆车能穿越时空，我们就能跳过堵车。可惜，通量电容器缺货了。", ko: "이 차가 시간 여행을 할 수 있다면 정체를 건너뛸 텐데요. 아쉽게도 플럭스 커패시터는 품절이에요.", film: "BACK TO THE FUTURE" },
@@ -163,7 +165,7 @@ export const AI_LINES = {
   ] },
   "early": { cat: "走り方", when: "予定より早く進んでいる", v: [
     { en: "We're ahead of schedule. The driver's skill, or my math. I suspect my math.", ja: "予定より早いペースです。ドライバーの腕か、私の計算か。私の計算だと思います。", zh: "比预定更快。是司机的技术，还是我的计算？我怀疑是我的计算。", ko: "예정보다 빠릅니다. 기사님 실력일까요, 제 계산일까요. 제 계산인 것 같아요." },
-    { en: "Ahead of schedule. At this rate, your room may not be ready for how early you are.", ja: "予定より早いペースです。この調子だと、お部屋の方が驚くかもしれません。", zh: "比预定更快。照这个速度，房间可能要被您的早到吓一跳。", ko: "예정보다 빠른 페이스예요. 이대로면 객실이 깜짝 놀랄지도 몰라요." },
+    { dir: "in", en: "Ahead of schedule. At this rate, your room may not be ready for how early you are.", ja: "予定より早いペースです。この調子だと、お部屋の方が驚くかもしれません。", zh: "比预定更快。照这个速度，房间可能要被您的早到吓一跳。", ko: "예정보다 빠른 페이스예요. 이대로면 객실이 깜짝 놀랄지도 몰라요." },
   ] },
   "topspeed": { cat: "走り方", when: "その日の最高速度を出した (橋の上など)", v: [
     { en: "New top speed for today. Very smooth. I'll keep it between us.", ja: "本日の最高速度を記録しました。とてもなめらか。ここだけの話にしておきます。", zh: "刷新了今天的最高速度。非常平稳。这事就我们知道。", ko: "오늘 최고 속도를 기록했습니다. 아주 부드럽네요. 우리끼리 비밀로 해요." },
@@ -214,24 +216,40 @@ export const AI_LINES = {
     { en: "It's dark, but my sensors see everything. Like the Sharingan. Less dramatic.", ja: "暗いですが、私のセンサーには全部見えています。写輪眼のように。もっと地味ですが。", zh: "天黑了，但我的传感器什么都看得见。就像写轮眼。只是没那么夸张。", ko: "어둡지만 제 센서엔 다 보여요. 사륜안처럼요. 덜 화려하지만요.", film: "NARUTO" },
   ] },
   "rain": { cat: "時間・天気", when: "雨のとき", v: [
-    { en: "It's raining. Don't worry. The forecast inside your room is sunny.", ja: "雨です。ご心配なく、お部屋の中は晴れの予報です。", zh: "下雨了。别担心，房间里的天气预报是晴天。", ko: "비가 오네요. 걱정 마세요. 객실 안은 맑음 예보입니다." },
+    { dir: "in", en: "It's raining. Don't worry. The forecast inside your room is sunny.", ja: "雨です。ご心配なく、お部屋の中は晴れの予報です。", zh: "下雨了。别担心，房间里的天气预报是晴天。", ko: "비가 오네요. 걱정 마세요. 객실 안은 맑음 예보입니다." },
     { en: "Rain detected. The wipers and I are working together beautifully.", ja: "雨を確認しました。ワイパーと私の連携は完璧です。", zh: "检测到下雨。雨刷和我配合得天衣无缝。", ko: "비를 감지했습니다. 와이퍼와 저의 호흡은 완벽해요." },
     { en: "Rain at a bus stop is a classic Ghibli scene. If you share your umbrella, something good may happen.", ja: "バス停の雨は、ジブリの名場面です。傘を貸してあげると、良いことがあるかもしれません。", zh: "在公交站下雨，是吉卜力的经典场景。把伞借给别人，也许会有好事发生。", ko: "버스 정류장의 비는 지브리의 명장면이죠. 우산을 빌려주면 좋은 일이 생길지도 몰라요.", film: "MY NEIGHBOR TOTORO" },
   ] },
   "hot": { cat: "時間・天気", when: "暑い日", v: [
-    { en: "It's hot outside. Your room has already been cooled to a civilized temperature.", ja: "外は暑いです。お部屋はすでに、文明的な温度まで冷やしてあります。", zh: "外面很热。房间已经降到了文明的温度。", ko: "밖은 덥습니다. 객실은 이미 문명적인 온도로 식혀 두었어요." },
-    { en: "Outside, it's summer. Inside your room, it's a very pleasant spring.", ja: "外は夏。お部屋の中は、とても心地よい春です。", zh: "外面是夏天。您的房间里，是非常舒适的春天。", ko: "밖은 여름. 객실 안은 아주 쾌적한 봄이에요." },
+    { dir: "in", en: "It's hot outside. Your room has already been cooled to a civilized temperature.", ja: "外は暑いです。お部屋はすでに、文明的な温度まで冷やしてあります。", zh: "外面很热。房间已经降到了文明的温度。", ko: "밖은 덥습니다. 객실은 이미 문명적인 온도로 식혀 두었어요." },
+    { dir: "in", en: "Outside, it's summer. Inside your room, it's a very pleasant spring.", ja: "外は夏。お部屋の中は、とても心地よい春です。", zh: "外面是夏天。您的房间里，是非常舒适的春天。", ko: "밖은 여름. 객실 안은 아주 쾌적한 봄이에요." },
     { en: "Japanese summer: thirty-five degrees and one hundred percent humidity. The air conditioner and I are on your side.", ja: "日本の夏：35度、湿度100%。エアコンと私は、あなたの味方です。", zh: "日本的夏天：35 度，湿度 100%。空调和我都站在您这边。", ko: "일본의 여름: 35도, 습도 100%. 에어컨과 저는 당신 편이에요." },
   ] },
   "cold": { cat: "時間・天気", when: "寒い日", v: [
-    { en: "It's cold outside. Your room has been warming up, just for you.", ja: "外は寒いです。お部屋は、あなたのために温めておきました。", zh: "外面很冷。房间已经为您暖好了。", ko: "밖은 춥습니다. 객실은 당신을 위해 데워 두었어요." },
-    { en: "It's chilly outside. Your room, however, is expecting you with open arms. Well, open heaters.", ja: "外は冷えます。でもお部屋は、両手を広げてお待ちしています。正確には、暖房を広げて。", zh: "外面有点冷。不过房间正张开双臂等您。准确地说，是开着暖气。", ko: "밖은 쌀쌀해요. 하지만 객실은 두 팔 벌려 기다리고 있어요. 정확히는 난방을 켜고요." },
+    { dir: "in", en: "It's cold outside. Your room has been warming up, just for you.", ja: "外は寒いです。お部屋は、あなたのために温めておきました。", zh: "外面很冷。房间已经为您暖好了。", ko: "밖은 춥습니다. 객실은 당신을 위해 데워 두었어요." },
+    { dir: "in", en: "It's chilly outside. Your room, however, is expecting you with open arms. Well, open heaters.", ja: "外は冷えます。でもお部屋は、両手を広げてお待ちしています。正確には、暖房を広げて。", zh: "外面有点冷。不过房间正张开双臂等您。准确地说，是开着暖气。", ko: "밖은 쌀쌀해요. 하지만 객실은 두 팔 벌려 기다리고 있어요. 정확히는 난방을 켜고요." },
+    { dir: "out", en: "It's cold outside. Wrap up warm. The heater stays on until the very last second.", ja: "外は寒いです。暖かくしてお出かけください。暖房は最後の一秒までつけておきます。", zh: "外面很冷。请穿暖和一点。暖气我会开到最后一秒。", ko: "밖은 추워요. 따뜻하게 입고 가세요. 히터는 마지막 순간까지 켜 둘게요." },
   ] },
   "rain_tmrw": { cat: "時間・天気", when: "明日が雨の予報", v: [
     { en: "Tomorrow's forecast is rain. I recommend an umbrella. Or a hot spring.", ja: "明日は雨の予報です。傘か、温泉をおすすめします。", zh: "明天预报有雨。我推荐带伞。或者去泡温泉。", ko: "내일은 비 예보입니다. 우산을 추천해요. 아니면 온천을." },
   ] },
-  "zorome": { cat: "時間・天気", when: "11:11 などのぞろ目の時刻", v: [
+  "zorome": { cat: "時間・天気", when: "11:11 などのぞろ目の時刻 (その時刻のセリフ・ZOROME の順)", v: [
     { en: "It's eleven eleven. Make a wish. Granting it is outside my job description.", ja: "今、11 時 11 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 11 点 11 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 11시 11분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's five fifty-five. Make a wish. Granting it is outside my job description.", ja: "今、5 時 55 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 5 点 55 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 5시 55분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's ten ten. Make a wish. Granting it is outside my job description.", ja: "今、10 時 10 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 10 点 10 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 10시 10분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's twelve twelve. Make a wish. Granting it is outside my job description.", ja: "今、12 時 12 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 12 点 12 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 12시 12분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's twelve thirty-four. One, two, three, four. Even the clock is in perfect order today.", ja: "今、12 時 34 分。1、2、3、4。今日は時計まで、きれいに並んでいます。", zh: "现在是 12 点 34 分。1、2、3、4。今天连时钟都排得整整齐齐。", ko: "지금 12시 34분. 1, 2, 3, 4. 오늘은 시계까지 가지런하네요." },
+    { en: "It's thirteen thirteen. Make a wish. Granting it is outside my job description.", ja: "今、13 時 13 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 13 点 13 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 13시 13분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's fourteen fourteen. Make a wish. Granting it is outside my job description.", ja: "今、14 時 14 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 14 点 14 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 14시 14분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's fifteen fifteen. Make a wish. Granting it is outside my job description.", ja: "今、15 時 15 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 15 点 15 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 15시 15분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's sixteen sixteen. Make a wish. Granting it is outside my job description.", ja: "今、16 時 16 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 16 点 16 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 16시 16분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's seventeen seventeen. Make a wish. Granting it is outside my job description.", ja: "今、17 時 17 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 17 点 17 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 17시 17분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's eighteen eighteen. Make a wish. Granting it is outside my job description.", ja: "今、18 時 18 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 18 点 18 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 18시 18분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's nineteen nineteen. Make a wish. Granting it is outside my job description.", ja: "今、19 時 19 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 19 点 19 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 19시 19분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's twenty twenty. Make a wish. Granting it is outside my job description.", ja: "今、20 時 20 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 20 点 20 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 20시 20분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's twenty-one twenty-one. Make a wish. Granting it is outside my job description.", ja: "今、21 時 21 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 21 点 21 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 21시 21분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's twenty-two twenty-two. Make a wish. Granting it is outside my job description.", ja: "今、22 時 22 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 22 点 22 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 22시 22분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
+    { en: "It's twenty-three twenty-three. Make a wish. Granting it is outside my job description.", ja: "今、23 時 23 分。願い事をどうぞ。叶えるのは私の担当外ですが。", zh: "现在是 23 点 23 分。许个愿吧。实现愿望不在我的职责范围内。", ko: "지금 23시 23분이에요. 소원을 비세요. 이뤄 드리는 건 제 업무 밖이지만요." },
   ] },
   "friday": { cat: "時間・天気", when: "金曜・週末", v: [
     { en: "It's Friday. Your only plan tonight should be relaxing.", ja: "今日は金曜日。今夜の予定は、休むことだけで十分です。", zh: "今天是星期五。今晚唯一的计划就是放松。", ko: "오늘은 금요일. 오늘 밤 계획은 쉬는 것 하나면 충분해요." },
@@ -442,10 +460,10 @@ export const aiAudioUrls = () => (Object.keys(AI_LINES) as AiId[]).flatMap((id) 
 
 /** 前回と違うセリフを選ぶ */
 /** 話してよいセリフの番号。映画・アニメなどのオマージュ (film 付き) はユーモアモードのときだけ */
-export const aiAllowed = (id: AiId, humor: boolean): number[] => (AI_LINES[id].v as AiLine[]).map((l, i) => (humor || !l.film ? i : -1)).filter((i) => i >= 0);
+export const aiAllowed = (id: AiId, humor: boolean, dir?: "in" | "out"): number[] => (AI_LINES[id].v as AiLine[]).map((l, i) => ((humor || !l.film) && !(dir && l.dir && l.dir !== dir) ? i : -1)).filter((i) => i >= 0);
 /** 次に話すセリフを選ぶ (前回と同じものは続けない)。話せるものが無ければ -1 */
-export function aiPick(id: AiId, last: number | undefined, rnd = Math.random(), humor = true): number {
-  const ok = aiAllowed(id, humor), n = ok.length; if (!n) return -1; if (n === 1) return ok[0];
+export function aiPick(id: AiId, last: number | undefined, rnd = Math.random(), humor = true, dir?: "in" | "out"): number {
+  const ok = aiAllowed(id, humor, dir), n = ok.length; if (!n) return -1; if (n === 1) return ok[0];
   let k = Math.floor(rnd * n) % n; if (ok[k] === last) k = (k + 1) % n;
   return ok[k];
 }
@@ -460,4 +478,7 @@ export function sunsetMin(ms: number, lat = 34.4066, lng = 135.3269): number {
   return 720 - 4 * (lng - ha) - eq + 540; // UTC → 日本時間
 }
 /** 11:11 / 12:12 / 12:34 などのぞろ目 */
-export const zorome = (h: number, m: number) => (h === m && h > 0) || (h === 12 && m === 34);
+export const ZOROME: [number, number][] = [[11, 11], [5, 55], [10, 10], [12, 12], [12, 34], [13, 13], [14, 14], [15, 15], [16, 16], [17, 17], [18, 18], [19, 19], [20, 20], [21, 21], [22, 22], [23, 23]];
+/** ぞろ目なら zorome のセリフの番号、ちがえば -1 */
+export const zoromeIdx = (h: number, m: number) => ZOROME.findIndex(([a, b]) => a === h && b === m);
+export const zorome = (h: number, m: number) => zoromeIdx(h, m) >= 0;

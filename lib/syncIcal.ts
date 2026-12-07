@@ -99,7 +99,7 @@ export async function checkoutCleanup(): Promise<number> {
   const ended = ((q.data ?? []) as any[]).filter((r) => new Date(effectiveOut(r)).getTime() <= nowMs);
   if (!ended.length) return 0;
 
-  const roomIds = [...new Set(ended.map((r) => r.room_id))];
+  const roomIds = [...new Set(ended.map((r) => r.assigned_room_id || r.room_id))]; // 部屋を移ったゲストは移った先の部屋
   let offCount = 0;
   await Promise.all(roomIds.map(async (roomId) => {
     // 現在その部屋に滞在中の客がいれば絶対にOFFしない (退室後のみOFF)
@@ -107,7 +107,7 @@ export async function checkoutCleanup(): Promise<number> {
     let oq: any = await supabaseAdmin
       .from("reservations")
       .select("id, check_in, check_out, early_checkin_at, late_checkout_at")
-      .eq("room_id", roomId)
+      .or(`room_id.eq.${roomId},assigned_room_id.eq.${roomId}`)
       .eq("status", "active")
       .lte("check_in", new Date(nowMs + STAY_SHIFT_WINDOW_MS).toISOString())
       .gt("check_out", new Date(nowMs - STAY_SHIFT_WINDOW_MS).toISOString());
@@ -119,14 +119,9 @@ export async function checkoutCleanup(): Promise<number> {
 
     const { data: room } = await supabaseAdmin.from("rooms").select("*").eq("id", roomId).maybeSingle();
     if (!room) return;
-    if (room.switchbot_ac_device_id) {
-      const x = await executeDeviceAction(room, "ac_off", "Checkout");
-      await logDevice({ room_id: roomId, action: "ac_off", source: "cron", success: x.ok });
-    }
-    if (room.switchbot_light_device_id) {
-      const x = await executeDeviceAction(room, "light_off", "Checkout");
-      await logDevice({ room_id: roomId, action: "light_off", source: "cron", success: x.ok });
-    }
+    // 全部 OFF (エアコン・照明・和風ライト・ギャラクシー・NEST)。前はエアコンと照明だけだった
+    const x = await executeDeviceAction(room, "away", "Checkout");
+    await logDevice({ room_id: roomId, action: "away", source: "cron", success: x.ok });
     offCount++;
   }));
 

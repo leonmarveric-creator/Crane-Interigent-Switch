@@ -1,6 +1,6 @@
 /**
  * お父さんの送迎画面の自動処理 (wake-alarm の Cron から 1〜2 分毎に呼ぶ)。サーバ専用。
- *   1. 自動準備: お迎え (なければチェックイン) の N 分前に、その部屋を快適モードに (設定でオフにできる)
+ *   1. (自動準備は時刻では動かさない: お迎えは乗車時・自分で来るゲストは部屋の鍵を初めて開けたとき)
  *   2. 飛行機の自動確認: 便名がある予約だけ、到着の 1 時間前に 1 回 (設定でオフにできる)
  *   3. 鍵の電池: 鍵のある部屋を 15 日に 1 回だけ確認 (朝 9 時以降)。10% 以下なら父の画面と WxPusher で知らせる
  *   migration_driver.sql 未実行なら何もしない。
@@ -10,9 +10,10 @@ import { executeDeviceAction, logDevice } from "@/lib/deviceControl";
 import { getSesameStatus } from "@/lib/sesame";
 import { fetchFlight, flightConfigured } from "@/lib/flight";
 import { loadReservations, getDriverSettings, toDRoom } from "@/lib/driverData";
-import { prepDue, pickupBase, batteryTargets, batteryLow, jstDay } from "@/lib/driverLogic";
+import { pickupBase, batteryTargets, batteryLow, jstDay } from "@/lib/driverLogic";
 import { sendWxPusher } from "@/lib/wxpusher";
 import { runTripNotify } from "@/lib/tripNotify";
+import { runFlightLandNotify } from "@/lib/flightLandNotify";
 import { toCabinRoom } from "@/lib/cabinData";
 
 export async function runDriverAuto(nowMs = Date.now()) {
@@ -27,22 +28,14 @@ export async function runDriverAuto(nowMs = Date.now()) {
     const rooms = new Map((roomRows ?? []).map((r: any) => { const c = toCabinRoom(r, nowMs); return [r.id, { name: String(r.display_name || r.slug || ""), kanji: c.kanji }]; }));
     out.notified = await runTripNotify(res, rooms, tokens, nowMs);
   } catch (e) { console.error("tripNotify", e); }
+  // 0'. お迎えの便が着陸したら知らせる (ADS-B・無料。今日のお迎えで便名がある予約だけ)
+  try {
+    const rooms = new Map((roomRows ?? []).map((r: any) => { const c = toCabinRoom(r, nowMs); return [r.id, { name: String(r.display_name || r.slug || ""), kanji: c.kanji }]; }));
+    out.notified += await runFlightLandNotify(res, rooms, nowMs);
+  } catch (e) { console.error("flightLandNotify", e); }
 
-  // 1. 自動準備
-  if (settings.autoPrep) {
-    for (const r of res.filter((x) => prepDue(x, nowMs, settings.autoPrepMin))) {
-      const room = byId.get(r.roomId); if (!room) continue;
-      // 先に記録して二重実行を防ぐ (失敗したら戻す)
-      const { data: claimed } = await supabaseAdmin.from("reservations").update({ prepared_at: new Date(nowMs).toISOString() })
-        .eq("id", r.id).is("prepared_at", null).select("id").maybeSingle();
-      if (!claimed) continue;
-      const ok = (await executeDeviceAction(room, "welcome", "Driver Auto Prep").catch(() => ({ ok: false }))).ok;
-      await logDevice({ room_id: room.id, reservation_id: r.id, action: "welcome", source: "cron", success: ok });
-      if (!ok) await supabaseAdmin.from("reservations").update({ prepared_at: null }).eq("id", r.id);
-      else out.prepared++;
-    }
-  }
-
+  // 1. 自動準備 (時刻で部屋をつけるのはやめた): お迎えのゲストは乗車したとき (lib/cabinRoomPrep)、
+  //    自分で来るゲストは部屋の鍵を初めて開けたときのウェルカム (エアコン + 明かり)。チェックイン時刻 (15 時など) には入れない
   // 2. 飛行機の自動確認 (到着 1 時間前〜到着、まだ自動確認していない)
   if (settings.flightAuto && flightConfigured()) {
     for (const r of res) {
