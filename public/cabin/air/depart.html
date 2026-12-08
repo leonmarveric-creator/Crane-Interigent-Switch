@@ -1330,7 +1330,7 @@ function lightUpd(t,e){const on=lights?1:0,k=lights?t-ltT:9;const off=lights?1:M
 /* 前の光 */
 const hl=new THREE.Group();root.add(hl);[.6,-.6].forEach(z=>{const c=new THREE.Mesh(new THREE.ConeGeometry(.32,1.2,32,1,true),new THREE.MeshBasicMaterial({color:0xbff2ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));c.rotation.z=Math.PI/2;c.position.set(2.75,.66,z);hl.add(c)});
 /* ブルーム */
-let comp=null;if(!window.__SAFE)try{comp=new THREE.EffectComposer(R);comp.addPass(new THREE.RenderPass(scene,cam));const bp=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.75,.5,.12);comp.addPass(bp)}catch(e){comp=null}
+let comp=null;if(!window.__SAFE&&window.__HQ!=="ul"&&!window.__XS)try{comp=new THREE.EffectComposer(R);comp.addPass(new THREE.RenderPass(scene,cam));const bp=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.75,.5,.12);comp.addPass(bp)}catch(e){comp=null}
 /* ---------- 音: 本格的な UI の音 (オリジナル・その場で合成。残響 + 左右の広がり) ---------- */
 let AC=null,DRY=null,WET=null,NZ=null;
 function audio(){if(AC)return;let P=null;try{P=window.__FXAC||(parent!==window&&parent.__cabAC)||null}catch(e){}const C=window.AudioContext||window.webkitAudioContext;if(!C&&!P)return;try{navigator.audioSession&&(navigator.audioSession.type="playback")}catch(e){}AC=P||new C();

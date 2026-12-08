@@ -1,3 +1,4 @@
+import { createCabinMapLayer } from "@/components/cabin/cabinMapLayer";
 /**
  * 車内 iPad の送迎画面を動かす (地図・位置・到着予想・観光案内・高速モード・部屋の写真・到着画面・音)。
  *   React の外で DOM を直接動かす (地図や演出は 1 秒に何十回も変わるため)。
@@ -133,11 +134,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     },
   });
   const MAP = L.map($("lmap"), { zoomControl: false, attributionControl: false, zoomSnap: 0.25, inertia: false, ...((window as any).__CAB_LITE ? { fadeAnimation: false, markerZoomAnimation: false } : {}) }); // スマホ: 地図の絵がふわっと出る動きは省く (見た目はほぼ同じ)
-  let base: any = null, mode: "photo" | "dark" = "photo";
+  let mode: "photo" | "dark" = "photo";
   try { if (localStorage.getItem("cabMap") === "dark") mode = "dark"; } catch { /* ignore */ }
+  const baseLayer = createCabinMapLayer({
+    phone: !!(window as any).__CAB_LITE, mode,
+    add: (m) => new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 2 : 4, tint: m }).addTo(MAP),
+    remove: (layer) => MAP.removeLayer(layer),
+  });
   const setMode = (m: "photo" | "dark") => {
-    mode = m; if (base) MAP.removeLayer(base);
-    base = new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 2 : 4, tint: m }).addTo(MAP);
+    mode = m; baseLayer.setMode(m);
     $("map").classList.toggle("mode-dark", m === "dark"); $("map").classList.toggle("mode-photo", m === "photo");
     $("mDark").classList.toggle("on", m === "dark"); $("mPhoto").classList.toggle("on", m === "photo");
     try { localStorage.setItem("cabMap", m); } catch { /* ignore */ }
@@ -1002,6 +1007,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     pois = poisFor(R, t.dir).map((k) => ({ k, d: project(R, POIS[k]).d }));
     $("room").classList.remove("lit", "rscanning", "tagged"); $("arrive").classList.remove("on"); $("cap").classList.remove("show");
     if (t.dir === "out") $("room").classList.add("lit");
+    baseLayer.start();
     texts(); draw(); meter(0);
     // お見送りで駅へ: 右下の枠を「電車の案内」に (時刻表を登録した駅だけ)
     if (t.dir === "out") trains.show(stationsFor(t.placeKey, t.placeName)); else trains.hide();
@@ -1039,6 +1045,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function rcarOff() { rcar?.stop(); rcar = null; $("rcar").classList.remove("on"); }
 
   function stop() {
+    baseLayer.stop();
     departPending = null; pickupPending = null; clearTimeout(pickupTimer); rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
     air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
@@ -1097,8 +1104,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     stage.style.width = W + "px"; stage.style.height = H + "px";
     const s = Math.min(window.innerWidth / W, window.innerHeight / H);
     stage.style.transform = `translate(-50%,-50%) scale(${s})`;
-    MAP.invalidateSize();
-    if (was !== port + "" + stage.dataset.fit) requestAnimationFrame(() => {
+    const layoutChanged = was !== port + "" + stage.dataset.fit;
+    // スマホで向きが変わったときは、次のフレームで確定した寸法に一度だけ合わせる。
+    if (!(window as any).__CAB_LITE || !layoutChanged) MAP.invalidateSize();
+    if (layoutChanged) requestAnimationFrame(() => {
       MAP.invalidateSize();
       if (trip) { if (carLL) MAP.panTo(carLL, { animate: false }); else MAP.fitBounds(L.latLngBounds(R.pts.concat([room?.home ?? CRANE_NEST])).pad(0.18)); }
       if (ptOn) startPtc();
