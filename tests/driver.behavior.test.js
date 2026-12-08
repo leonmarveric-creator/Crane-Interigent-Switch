@@ -50,7 +50,7 @@ test("driver: music ducks under the voice through a Web Audio gain (works on iPh
   assert.match(m, /createMediaElementSource\(main\(\)\)/);
   assert.match(m, /gain\.gain\.value = level\.current/);
   assert.match(m, /visibilitychange/);
-  assert.match(m, /vol\.current \* 0\.2/);
+  assert.match(m, /vol\.current \* 0\.5/);
   assert.match(read("components", "driver", "DriverApp.tsx"), /onVoiceChange\(\(s\) => music\.duck\(s\)\)/);
 });
 
