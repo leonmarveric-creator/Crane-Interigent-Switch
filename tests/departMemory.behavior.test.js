@@ -22,7 +22,7 @@ test('departure applies the same crash safety setting used by its guard', () => 
   assert.equal(normal.q.get('xs'), '1');
 });
 
-test('normal phone and iPad retain bloom; safety mode avoids allocating it', () => {
+test('phone and safety mode avoid bloom; normal iPad retains it', () => {
   const line = html.split('\n').find(line => line.startsWith('let comp=null;if('));
   function created(xs, safe) {
     let count = 0;
@@ -30,7 +30,7 @@ test('normal phone and iPad retain bloom; safety mode avoids allocating it', () 
     vm.runInNewContext(line, { window:{__XS:xs,__SAFE:safe}, THREE:{EffectComposer:Composer,RenderPass:class {},UnrealBloomPass:class {},Vector2:class {}}, R:{}, scene:{}, cam:{} });
     return count;
   }
-  assert.equal(created(true, false), 1);
+  assert.equal(created(true, false), 0);
   assert.equal(created(false, true), 0);
   assert.equal(created(false, false), 1);
 });

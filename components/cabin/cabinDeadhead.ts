@@ -79,6 +79,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
   let trip: CabinTrip | null = null, room: CabinRoom | null = null, info: DhInfo | null = null, back = false, onNow = false;
   let RT: LL[] = [], CUM: number[] = [0], TOT = 1, prog = 0, carLL: LL | null = null, kmh = 0, said: Record<string, number> = {}, spdLv = 0, spdN = 0, spdAt = 0, quietAt = 0, idleAt = 0, boosting = false, t0 = 0;
   let map: any = null, done: any = null, dash: any = null, car: any = null, tgt: any = null;
+  let routeLayout: ReturnType<typeof setTimeout> | null = null;
 
   /* ---------- 声 (スマホから。スマホが来ていなければ iPad から) ---------- */
   const el = new Audio(); let Q: Promise<void> = Promise.resolve(), talking = false;
@@ -127,7 +128,9 @@ export function createDeadhead(c: DhCtx): Deadhead {
     map.eachLayer((l: any) => { if (l.options?.className === "dhbg") l.setLatLngs(RT); }); dash.setLatLngs(RT); done.setLatLngs([RT[0]]); tgt.setLatLng(RT[RT.length - 1]); car.setLatLng(RT[0]);
     const tl = document.getElementById("dhTgL"); if (tl) tl.textContent = back ? "HOME · CRANE NEST" : "PICKUP";
     // 奥へ傾けているので、上は広め・下は狭めに余白をとる
-    setTimeout(() => { map.invalidateSize(); map.fitBounds(L.latLngBounds(RT), { paddingTopLeft: [90, 150], paddingBottomRight: [90, 130] }); }, 80);
+    if (routeLayout !== null) clearTimeout(routeLayout);
+    const currentMap = map;
+    routeLayout = setTimeout(() => { routeLayout = null; if (map !== currentMap) return; currentMap.invalidateSize(); currentMap.fitBounds(L.latLngBounds(RT), { paddingTopLeft: [90, 150], paddingBottomRight: [90, 130] }); }, 80);
   }
   function project(p: LL) {
     let best = { d: 0, off: Infinity, hd: 0 }; const cx = Math.cos(p[0] * Math.PI / 180), R = 6371000, rad = Math.PI / 180;
@@ -381,7 +384,12 @@ export function createDeadhead(c: DhCtx): Deadhead {
     },
     feed,
     nowPlaying: npSet,
-    hide() { if (!onNow) return; onNow = false; trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); clearInterval(pl); stopVoice(el); jvCar(); },
+    hide() { if (!onNow) return; onNow = false; trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); clearInterval(pl); stopVoice(el); jvCar();
+      if ((window as any).__CAB_LITE && map) {
+        if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }
+        map.remove(); map = done = dash = car = tgt = null;
+      }
+    },
     on: () => onNow,
     tripId: () => trip?.id ?? null,
     // 声 (audio 要素) と一緒に、効果音・合図の音 (AudioContext) も指で触れたときに動かしておく。

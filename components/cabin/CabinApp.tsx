@@ -366,7 +366,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         // 回送中 (ゲストなし) は父向けの画面。ゲスト乗車 (phase = guest) でいつもの送迎画面へ
         const dh = dhRef.current;
         if (t.phase === "dead" && dh) {
-          if (e.tripId() === t.id) e.stop();
+          if (e.tripId()) e.stop();
           // 迎えに行く出発 (Crane Nest を出てすぐ・この送迎で 1 回だけ): 1 号車の出発シーケンス「お迎え任務版」
           if (t.dir === "in" && dh.tripId() !== t.id && Date.now() - Date.parse(t.startedAt) < 3 * 60e3) {
             const k = `dhdep:${t.id}`; let done = false; try { done = !!sessionStorage.getItem(k); sessionStorage.setItem(k, "1"); } catch { /* */ }
