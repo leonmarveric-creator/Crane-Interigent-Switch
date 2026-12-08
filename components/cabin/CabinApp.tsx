@@ -184,26 +184,64 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         if (!host.current.firstChild) host.current.innerHTML = TRIP_HTML;
         /* 声をスマホへ送り、スマホが「鳴らし始めた」と返事をするまで最大 5 秒待つ (初めての声はスマホが読み込むのに時間がかかる)。
            返事が無ければ false (iPad が自分で鳴らす)。そのあと 8 秒はスマホに任せない (毎回待たないように) */
-        const sendVoice = async (id: string, u: string, s: string): Promise<boolean> => {
+        const sendVoice = async (id: string, u: string, s: string, signal?: AbortSignal): Promise<boolean> => {
+          if (signal?.aborted) return false;
+          let cancelSecure: ReturnType<typeof createSecureChannel> | null = null;
+          if (signal && !PHONE && rtOn() && globalThis.crypto?.subtle) {
+            const secure = createSecureChannel({ crypto, load: (slot?: number) => loadDepartureKey(id, slot), now: Date.now, connected: rtOn,
+              send: (event: string, payload: unknown) => rtSend(CABIN_CH, event, payload), receive: () => {},
+            });
+            try { if (await secure.prepare()) { cancelSecure = secure; setTimeout(() => secure.stop(), 30000); } else secure.stop(); }
+            catch { secure.stop(); }
+            if (signal.aborted) { cancelSecure?.stop(); return false; }
+          }
+          let canceled = false;
+          const watchCancel = (n: number, local: any = null) => {
+            if (!signal) return;
+            const cancel = () => {
+              if (canceled) return; canceled = true;
+              if (local) { try { local.__cabLocalCancel?.(n); } catch { /* unavailable */ } return; }
+              if (cancelSecure?.send("voice-cancel", { t: id, n, at: cancelSecure.now() })) void cancelSecure.drain().finally(() => cancelSecure?.stop());
+              void (async () => {
+                for (let attempt = 0; attempt < 3; attempt++) {
+                  if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt === 1 ? 150 : 500));
+                  const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 2000);
+                  try {
+                    const response = await fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "cancel_voice", trip: id, target: n }), signal: controller.signal });
+                    const result = await response.json();
+                    if (response.ok && result?.ok === true) return;
+                  } catch { /* retry briefly */ }
+                  finally { clearTimeout(timeout); }
+                }
+                toast("iPhoneへの音声停止を確認できません。再生が続く場合はiPhone側で停止してください。");
+              })();
+            };
+            signal.addEventListener("abort", cancel, { once: true }); if (signal.aborted) cancel();
+          };
           // スマホだけ: 同じ iPhone の HIROSHI DRIVE へ直接渡す (サーバーを往復しない・電波が無くても鳴る)
           if (PHONE) {
             let P: any = null; try { P = window.parent as any; } catch { /* */ }
             const n = P && typeof P.__cabLocalVoice === "function" ? Number(P.__cabLocalVoice({ t: id, u, s })) : 0;
             if (n > 0) {
+              watchCancel(n, P);
+              if (signal?.aborted) return false;
               if (s === SFX_MARK) return true;
               const until = Date.now() + 5000;
-              while (Date.now() < until) { await new Promise((ok) => setTimeout(ok, 80)); if ((Number(P.__cabLocalAck) || 0) >= n) return true; if ((Number(P.__cabLocalNak) || 0) >= n) return false; }
+              while (Date.now() < until) { await new Promise((ok) => setTimeout(ok, 80)); if (signal?.aborted) return false; if ((Number(P.__cabLocalAck) || 0) >= n) return true; if ((Number(P.__cabLocalNak) || 0) >= n) return false; }
               return false; // 鳴らせなかった → 車内画面が自分で鳴らす
             }
           }
           const r = await fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "say", trip: id, u, s }) }).then((x) => x.json()).catch(() => null);
           if (s === SFX_MARK) { if (r?.ok && Number(r?.n)) rtSend(CABIN_CH, "v", { t: id, u, s, n: Number(r.n) }); return true; } // 効果音は返事を待たない
           const n = Number(r?.n || 0);
-          if (!r?.ok || !n) { phoneMissUntil.current = Date.now() + 8000; return false; }
+          if (!r?.ok || !n) { phoneMissUntil.current = Date.now() + 8000; cancelSecure?.stop(); return false; }
+          watchCancel(n);
+          if (signal?.aborted) return false;
           rtSend(CABIN_CH, "v", { t: id, u, s, n }); // スマホへ直接 (サーバー経由の分は、届かなかったときの控え)
           const until = Date.now() + 5000; let peekAt = Date.now();
           while (Date.now() < until) {
             await new Promise((ok) => setTimeout(ok, 100));
+            if (signal?.aborted) return false;
             if (rtx.current.ack >= n) return true; // 返事が直接届いた
             // サーバーへの確認: 今までは 0.4 秒ごと。スマホの印が届いている間は 1.5 秒ごと
             if (Date.now() - peekAt < (rtOn() && Date.now() - rtx.current.prAt < 6000 ? 1500 : 400)) continue;
@@ -225,7 +263,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           // ゲストの「お部屋の明かりをつけて」→ 本物の照明
           onLights: (id) => void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "lights", trip: id }) }).catch(() => {}),
           // 声はスマホ (Bluetooth) から流す
-          onSay: (id, u, s) => sendVoice(id, u, s),
+          onSay: (id, u, s, signal) => sendVoice(id, u, s, signal),
           // もう済んだこと (引き継ぎ用)。SQL (migration_cabin_done.sql) がまだなら何もしない
           onDone: (id, p) => void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "done", trip: id, p }) }).catch(() => {}),
           phoneOk, local: () => PHONE && hasLocal(),

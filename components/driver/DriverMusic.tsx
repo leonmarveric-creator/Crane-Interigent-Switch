@@ -44,6 +44,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const vEl = useRef<HTMLAudioElement | null>(null);    // ASTRAEA の声専用 (画面が消えている・ほかのアプリを使っている間)
   const vFail = useRef(false);                          // 裏で声専用の要素が鳴らせなかった (画面に戻るまで iPad に任せる)
   const vSwap = useRef(false);                          // 今、音楽の audio 要素で声を鳴らしている (この間の再生・終了の知らせは音楽として扱わない)
+  const activeVoice = useRef<(() => void) | null>(null);
   const graph = useRef<{ ctx: AudioContext; gain: GainNode } | null>(null);
   const blobUrl = useRef<string | null>(null);
   const fade = useRef<number>(0);
@@ -358,32 +359,42 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     /** 裏に回っている間の声: 音楽が流れていれば、その audio 要素で声を鳴らし、終わったら同じ位置から曲に戻す
      *  (iPhone は鳴っている要素なら裏でも中身を替えて鳴らせる)。音楽が止まっていれば声専用の要素で鳴らす。
      *  started は声が鳴り始めた瞬間、戻り値は「最後まで鳴らせたか」(鳴らせなければ false → iPad が代わりに話す) */
-    voiceOver(url: string, started: () => void): Promise<boolean> {
+    voiceOver(url: string, started: () => void, signal?: AbortSignal): Promise<boolean> {
       return new Promise<boolean>((res) => {
+        if (signal?.aborted) { res(false); return; }
+        activeVoice.current?.();
         const p = plain.current;
         if (onPlain.current && p && !p.paused && !vSwap.current) {
           const src = p.src, at = p.currentTime, loop = p.loop, v0 = p.volume;
-          let done = false;
+          let done = false, timer: ReturnType<typeof setTimeout> | undefined;
+          const cancel = () => back(false);
           const back = (ok: boolean) => {
             if (done) return; done = true; p.onended = null;
+            signal?.removeEventListener("abort", cancel);
+            if (timer) clearTimeout(timer);
+            if (activeVoice.current === cancel) activeVoice.current = null;
             if (p.src !== new URL(url, location.href).href) { vSwap.current = false; res(ok); return; } // 途中で曲が替わった (BOOST など): そのまま
-            p.loop = loop; p.src = src;
-            const go = () => { try { p.currentTime = at; } catch { /* ignore */ } p.volume = v0; p.play().catch(() => {}).finally(() => { vSwap.current = false; }); };
+            p.pause(); p.loop = loop; p.src = src;
+            const go = () => { if (p.src !== src) { vSwap.current = false; return; } try { p.currentTime = at; } catch { /* ignore */ } p.volume = v0; p.play().catch(() => {}).finally(() => { vSwap.current = false; }); };
             if (p.readyState >= 1) go(); else p.addEventListener("loadedmetadata", go, { once: true });
             setTimeout(() => { vSwap.current = false; }, 5000);
             res(ok);
           };
+          activeVoice.current = cancel; signal?.addEventListener("abort", cancel, { once: true });
           vSwap.current = true; p.loop = false; p.volume = 1; p.src = url;
           p.onended = () => back(true);
-          p.play().then(() => { started(); setTimeout(() => back(true), ((p.duration || 20) + 1.5) * 1000); }).catch(() => back(false));
+          p.play().then(() => { if (done) return; started(); if (!done) timer = setTimeout(() => back(true), ((p.duration || 20) + 1.5) * 1000); }).catch(() => back(false));
           return;
         }
         const v = vEl.current;
         if (!v || !v.dataset.primed) { res(false); return; }
         v.src = url; v.volume = 1;
-        let done = false; const fin = (ok: boolean) => { if (!done) { done = true; v.onended = null; res(ok); } };
+        let done = false, timer: ReturnType<typeof setTimeout> | undefined;
+        const cancel = () => { if (!done) { v.pause(); fin(false); } };
+        const fin = (ok: boolean) => { if (!done) { done = true; v.onended = null; signal?.removeEventListener("abort", cancel); if (timer) clearTimeout(timer); if (activeVoice.current === cancel) activeVoice.current = null; res(ok); } };
+        activeVoice.current = cancel; signal?.addEventListener("abort", cancel, { once: true });
         v.onended = () => fin(true);
-        v.play().then(() => { started(); setTimeout(() => fin(true), ((v.duration || 20) + 1.5) * 1000); }).catch(() => { vFail.current = true; fin(false); });
+        v.play().then(() => { if (done) return; started(); if (!done) timer = setTimeout(() => fin(true), ((v.duration || 20) + 1.5) * 1000); }).catch(() => { if (!done) vFail.current = true; fin(false); });
       });
     },
     /** 次に流す: 予約 (今の曲の終わりに流れる。何曲でも順番に) */

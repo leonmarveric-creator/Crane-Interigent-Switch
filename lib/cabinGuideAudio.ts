@@ -3,7 +3,7 @@ import { playSafe, stopVoice } from "@/lib/cabinAudio";
 /** Optional phone relay. When it is unavailable, retain the existing local playback. */
 export interface GuideAudioRelay {
   remote?: () => boolean;
-  send?: (url: string, text: string) => Promise<boolean>;
+  send?: (url: string, text: string, signal?: AbortSignal) => Promise<boolean>;
   tone?: (frequency: number, delay: number, duration: number, volume: number) => boolean;
 }
 
@@ -16,12 +16,14 @@ export function createGuideAudio(c: GuideAudioRelay & {
 }) {
   let generation = 0;
   let finish: (() => void) | null = null;
+  let controller: AbortController | null = null;
 
   async function say(url: string, text: string, onStart?: () => void): Promise<void> {
     const current = generation;
+    const request = new AbortController(); controller = request;
     let relayed = false;
     if (c.remote?.() && c.send) {
-      try { relayed = await c.send(url, text); } catch { /* preserve local playback */ }
+      try { relayed = await c.send(url, text, request.signal); } catch { /* preserve local playback */ }
     }
     if (current !== generation) return;
     onStart?.();
@@ -30,6 +32,7 @@ export function createGuideAudio(c: GuideAudioRelay & {
       const done = () => {
         if (finish !== done) return;
         finish = null;
+        if (controller === request) controller = null;
         clearTimeout(timer);
         c.el.onended = c.el.onerror = null;
         resolve();
@@ -50,6 +53,7 @@ export function createGuideAudio(c: GuideAudioRelay & {
 
   function stop() {
     generation++;
+    controller?.abort(); controller = null;
     finish?.();
     stopVoice(c.el);
   }

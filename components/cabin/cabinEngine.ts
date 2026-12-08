@@ -112,7 +112,7 @@ export interface Engine {
   dhDepart(g: { place: string; name: string | null; flight: string | null; eta: string | null; pt: string | null; lang: string }): boolean;
 }
 
-export function createEngine(root: HTMLElement, routes: Record<string, [number, number][]>, hooks: { onEnd: (tripId: string) => void; onCmd?: (tripId: string, c: MusicCmd, v: number | null) => void; onLights?: (tripId: string) => void; onSay?: (tripId: string, url: string, text: string) => Promise<boolean> | void; /** スマホが最近ちゃんと返事をしている (返事が無かった直後は false) */ phoneOk?: () => boolean ; /** スマホだけ: 同じ iPhone の HIROSHI DRIVE へ声を直接渡せる */ local?: () => boolean; /** もう済んだこと (案内・演出) を送迎の記録に残す (iPad ⇄ スマホの引き継ぎ用) */ onDone?: (tripId: string, p: CabinDone) => void }): Engine {
+export function createEngine(root: HTMLElement, routes: Record<string, [number, number][]>, hooks: { onEnd: (tripId: string) => void; onCmd?: (tripId: string, c: MusicCmd, v: number | null) => void; onLights?: (tripId: string) => void; onSay?: (tripId: string, url: string, text: string, signal?: AbortSignal) => Promise<boolean> | void; /** スマホが最近ちゃんと返事をしている (返事が無かった直後は false) */ phoneOk?: () => boolean ; /** スマホだけ: 同じ iPhone の HIROSHI DRIVE へ声を直接渡せる */ local?: () => boolean; /** もう済んだこと (案内・演出) を送迎の記録に残す (iPad ⇄ スマホの引き継ぎ用) */ onDone?: (tripId: string, p: CabinDone) => void }): Engine {
   const L = (window as any).L;
   const $ = (id: string) => root.querySelector("#" + id) as HTMLElement;
   const stage = root.querySelector(".stage") as HTMLElement;
@@ -175,9 +175,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let phoneSeen = 0;
   const remote = () => !!trip && !trip.id.startsWith("demo") && (Date.now() - phoneSeen < 12000 || !!hooks.local?.()) && (hooks.phoneOk?.() ?? true);
   /** スマホへ声を送り、スマホが鳴らし始めたら true (返事が無ければ false → iPad が鳴らす) */
-  const viaPhone = async (url: string, text: string) => {
+  const viaPhone = async (url: string, text: string, signal?: AbortSignal) => {
     if (!trip || !remote() || !hooks.onSay) return false;
-    const r = await Promise.resolve(hooks.onSay(trip.id, url, text)).catch(() => false);
+    const r = await Promise.resolve(hooks.onSay(trip.id, url, text, signal)).catch(() => false);
     return r !== false;
   };
   const say = (k: string) => {

@@ -70,3 +70,14 @@ test('an authenticated stop cancels a preparation that is still decoding',async(
  const offering=receiver.receive(...packets[0]);await new Promise(r=>setTimeout(r,10));const stopping=receiver.receive(...packets[1]);await new Promise(r=>setTimeout(r,30));assert.equal(stops,1);
  finish(true);await Promise.all([offering,stopping]);assert.equal(replies,0);sender.stop();receiver.stop();
 });
+
+test('voice cancel events must be signed and cannot be tampered with', async () => {
+ const key=await webcrypto.subtle.importKey('raw',webcrypto.getRandomValues(new Uint8Array(32)),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+ const sent=[],received=[]; const opts={crypto:webcrypto,load:async()=>({key,slot:10,now:9010000}),now:()=>9010000,connected:()=>true};
+ const sender=createSecureChannel({...opts,send:(e,p)=>{sent.push([e,p]);return true;},receive:()=>{}});
+ const receiver=createSecureChannel({...opts,send:()=>true,receive:(event,body)=>received.push(body.n)});
+ await sender.prepare(); await receiver.prepare(); sender.send('voice-cancel',{t:'trip',n:9010000,at:9010000}); await sender.drain();
+ const forged=structuredClone(sent[0][1]); forged.body.n++; await receiver.receive('voice-cancel',forged); assert.deepEqual(received,[]);
+ await receiver.receive(...sent[0]); assert.deepEqual(received,[9010000]);
+ sender.stop(); receiver.stop();
+});

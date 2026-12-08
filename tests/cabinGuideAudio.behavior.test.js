@@ -8,7 +8,7 @@ function load() {
   const code = fs.readFileSync('lib/cabinGuideAudio.ts', 'utf8');
   const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const calls = { play: [], stops: 0 };
-  const sandbox = { exports: {}, setTimeout, clearTimeout, require(name) {
+  const sandbox = { exports: {}, setTimeout, clearTimeout, AbortController, require(name) {
     if (name !== '@/lib/cabinAudio') throw Error(name);
     return { playSafe(el) { calls.play.push({ src: el.src, muted: el.muted }); }, stopVoice() { calls.stops++; } };
   } };
@@ -66,4 +66,13 @@ test('closing a guide before the phone reply prevents the visuals starting late'
   const pending = audio.say('/guide.mp3', 'Guide', () => { visualStarted++; });
   audio.stop(); answer(true); await pending;
   assert.equal(visualStarted, 0);
+});
+
+
+test('closing the guide aborts its pending phone voice request', async () => {
+  const { create } = load(); const el = {}; let signal, answer;
+  const audio = create({ el, ac: () => null, remote: () => true, send: (url, text, s) => { signal = s; return new Promise(resolve => { answer = resolve; }); } });
+  const pending = audio.say('/guide.mp3', 'Guide');
+  assert.equal(signal.aborted, false); audio.stop(); assert.equal(signal.aborted, true);
+  answer(false); await pending;
 });

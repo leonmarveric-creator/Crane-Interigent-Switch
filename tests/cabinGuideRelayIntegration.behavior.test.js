@@ -37,7 +37,7 @@ for (const name of ['createGuide', 'createToilet', 'createLock']) {
 
 test('phone relay is not marked successful without an acknowledgement hook', async () => {
   const text = fs.readFileSync('components/cabin/cabinEngine.ts', 'utf8');
-  const match = text.match(/const viaPhone = async \(url: string, text: string\) => \{[\s\S]*?\n  \};/);
+  const match = text.match(/const viaPhone = async \(url: string, text: string, signal\?: AbortSignal\) => \{[\s\S]*?\n  \};/);
   assert.ok(match);
   const js = ts.transpileModule(match[0], { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   const context = { trip: { id: 'trip' }, remote: () => true, hooks: {}, Promise };

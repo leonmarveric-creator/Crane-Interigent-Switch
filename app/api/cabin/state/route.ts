@@ -13,6 +13,26 @@ import { pendingInviteFor } from "@/lib/keepsake";
 export const dynamic = "force-dynamic";
 const J = (v: any, status = 200) => NextResponse.json(v, { status, headers: { "cache-control": "no-store" } });
 const isId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
+const isTripId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+
+// Optimistic locking prevents a concurrent voice or cancellation from being overwritten.
+async function appendVoice(trip: string, item: Record<string, unknown>) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data: t, error: readError } = await supabaseAdmin.from("cabin_trips").select("voice_q, status").eq("id", trip).maybeSingle();
+    if (readError) return { ok: false, error: /voice_q/.test(readError.message) ? "SETUP" : readError.message };
+    if (!t || t.status !== "active") return { ok: false, error: "NO_TRIP" };
+    const old = t.voice_q;
+    const now = Date.now();
+    const q = (Array.isArray(old) ? old : []).filter((x: any) => x && Number.isSafeInteger(x.n) && x.n > 0 && now - x.n < 30000 && x.n <= now + 5000);
+    const n = Math.max(now, ...q.map((x: any) => x.n + 1));
+    const update = supabaseAdmin.from("cabin_trips").update({ voice_q: [...q, { n, ...item }].slice(-8) }).eq("id", trip).eq("status", "active");
+    const guarded = old === null ? update.is("voice_q", null) : update.eq("voice_q", JSON.stringify(old));
+    const { data, error } = await guarded.select("voice_q").maybeSingle();
+    if (error) return { ok: false, error: error.message };
+    if (data) return { ok: true, n };
+  }
+  return { ok: false, error: "VOICE_CONFLICT" };
+}
 
 /**
  * 車内 iPad が 3 秒ごとに聞きに来る: 「今、送迎は始まっている？」
@@ -134,15 +154,12 @@ export async function POST(req: NextRequest) {
   if (b.op === "say" && isId(b.trip)) {
     const u = String(b.u || "");
     if (!/^\/(cabin|kaku)\/audio\/[\w\/.-]+\.mp3$/.test(u)) return J({ ok: false, error: "BAD_URL" }, 400);
-    const { data: t, error: e1 } = await supabaseAdmin.from("cabin_trips").select("voice_q, status").eq("id", b.trip).maybeSingle();
-    if (e1) return J({ ok: false, error: /voice_q/.test(e1.message) ? "SETUP" : e1.message });
-    if (!t || t.status !== "active") return J({ ok: false, error: "NO_TRIP" });
-    const now = Date.now(), q = (Array.isArray((t as any).voice_q) ? (t as any).voice_q : []).filter((x: any) => x && now - Number(x.n) < 30000);
-    const n = Math.max(now, ...q.map((x: any) => Number(x.n) + 1));
-    q.push({ n, u, s: String(b.s || "").slice(0, 300) });
-    const { error } = await supabaseAdmin.from("cabin_trips").update({ voice_q: q.slice(-8) }).eq("id", b.trip);
-    // n はスマホの返事 (voice_ack) と照らし合わせるために返す
-    return J(error ? { ok: false, error: error.message } : { ok: true, n });
+    return J(await appendVoice(b.trip, { u, s: String(b.s || "").slice(0, 300) }));
+  }
+  if (b.op === "cancel_voice" && isTripId(b.trip)) {
+    const target = b.target, now = Date.now();
+    if (!Number.isSafeInteger(target) || target <= 0 || target < now - 30000 || target > now + 5000) return J({ ok: false, error: "BAD_TARGET" }, 400);
+    return J(await appendVoice(b.trip, { s: "#voice-cancel", target }));
   }
   return J({ ok: false, error: "BAD_OP" }, 400);
 }

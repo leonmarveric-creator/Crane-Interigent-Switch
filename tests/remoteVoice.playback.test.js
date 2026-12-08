@@ -12,7 +12,7 @@ function setup(failStart, options = {}) {
     ? stripTypeScriptTypes(input, { mode: 'strip' })
     : require('typescript').transpileModule(input, { compilerOptions: { target: 'ES2020' } }).outputText;
   let receive;
-  const events = [], nodes = [], timers = [];
+  const events = [], nodes = [], timers = [], intervals = [];
   let nodeCount = 0, audioContext; const effects = [];
   function audioNode(kind) { const n = { kind, gain: { value: 1 }, threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connect(target) { n.output = target; } }; effects.push(n); return n; }
   class AudioContext {
@@ -25,22 +25,22 @@ function setup(failStart, options = {}) {
     decodeAudioData(a, done) { if (options.interruptDuringLoad) this.state = 'interrupted'; done({ duration: 1 }); }
     createBufferSource() {
       const first = nodeCount++ === 0;
-      const node = { connect(target) { node.output = target; }, start() { if (!first) { events.push('start'); if (failStart) throw Error('start failed'); } } };
+      const node = { connect(target) { node.output = target; }, start() { if (!first) { events.push('start'); if (failStart) throw Error('start failed'); } }, stop() { events.push('stop'); node.onended?.(); } };
       if (!first) nodes.push(node);
       return node;
     }
   }
-  const context = { AudioContext, window: { AudioContext }, document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+  const context = { createVoiceCancellation: require('../lib/voiceCancellation').createVoiceCancellation, AbortController, AudioContext, window: { AudioContext }, document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     createReadiness: () => async () => false, createSecureChannel: () => ({ prepare: async () => false, receive() {}, send() { return false; }, stop() {}, now: Date.now }), createDepartureReceiver: () => ({ receive() {}, stop() {} }),
     playbackSession() {}, rtOn: () => false, CABIN_CH: 'cabin', rtSend(channel, type) { if (type === 'a') events.push('ack'); },
     rtJoinMsg(channel, connected, cb) { receive = cb; },
-    fetch(url) { if (url.startsWith('/api/')) return Promise.resolve({ json: async () => ({ ok: true }) }); return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }); },
-    setInterval() { return 1; }, clearInterval() {}, setTimeout(fn, ms) { const timer = { fn, ms, cleared: false }; timers.push(timer); return timer; }, clearTimeout(timer) { if (timer) timer.cleared = true; }, Date, Promise, Set, Map };
+    fetch(url) { if (url.startsWith('/api/')) return Promise.resolve({ json: async () => ({ ok: true, now: Date.now(), items: options.pollItems ?? [] }) }); return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }); },
+    setInterval(fn) { intervals.push(fn); return intervals.length; }, clearInterval() {}, setTimeout(fn, ms) { const timer = { fn, ms, cleared: false }; timers.push(timer); return timer; }, clearTimeout(timer) { if (timer) timer.cleared = true; }, Date, Promise, Set, Map };
   vm.runInNewContext(code + '\nthis.startRemoteVoice = startRemoteVoice; this.unlockRemoteVoice = unlockRemoteVoice;', context);
   context.unlockRemoteVoice();
   context.startRemoteVoice('trip', { onPlay() { events.push('onPlay'); }, onStart() { if (options.throwOnStart) throw Error('callback failed'); }, onEnd() { events.push('ended'); }, onBlocked() { events.push('blocked'); if (options.throwOnBlocked) throw Error('callback failed'); } });
   let n = Date.now();
-  return { events, nodes, effects, audioContext, sendFx() { receive('v', { t: 'trip', u: '/fx.mp3', s: '#sfx', n: n++ }); }, send() { receive('v', { t: 'trip', u: '/voice.mp3', n: n++ }); }, fireTimers(ms) { for (const timer of timers.filter((t) => t.ms === ms && !t.cleared)) { timer.cleared = true; timer.fn(); } } };
+  return { events, nodes, effects, audioContext, sendLocal() { return context.window.__cabLocalVoice({t:'trip',u:'/voice.mp3'}); }, cancelLocal(n) { return context.window.__cabLocalCancel(n); }, async poll() { await intervals[1](); }, sendAt(n, s) { receive('v', { t:'trip', u:'/voice.mp3', n, s }); }, sendFx() { receive('v', { t: 'trip', u: '/fx.mp3', s: '#sfx', n: n++ }); }, send() { receive('v', { t: 'trip', u: '/voice.mp3', n: n++ }); }, fireTimers(ms) { for (const timer of timers.filter((t) => t.ms === ms && !t.cleared)) { timer.cleared = true; timer.fn(); } } };
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -95,4 +95,31 @@ test('sound effects are amplified through a peak-reducing bus without changing v
   assert.equal(s.nodes[1].output, s.audioContext.destination);
   s.sendFx(); await settle();
   assert.equal(s.effects.length, 2, 'the effects bus is reused');
+});
+
+
+test('local cancellation during playback stops only the selected voice', async () => {
+  const s = setup(false); const n = s.sendLocal(); await settle();
+  assert.equal(s.events.includes('start'), true); s.cancelLocal(n); await settle();
+  assert.equal(s.events.includes('stop'), true); assert.equal(s.events.includes('ended'), true);
+});
+
+test('local cancellation before audio is ready prevents late playback', async () => {
+  const s = setup(false); const n = s.sendLocal(); s.cancelLocal(n); await settle();
+  assert.equal(s.events.includes('start'), false); assert.equal(s.events.includes('ack'), false);
+});
+
+
+test('trusted cancellation is applied even when a newer realtime voice arrived first', async () => {
+  const target = Date.now(); const options = { pollItems: [{ n: target + 1, s: '#voice-cancel', target }] };
+  const s = setup(false, options); s.sendAt(target); await settle(); s.sendAt(target + 2); await settle();
+  await s.poll(); await settle();
+  assert.equal(s.events.includes('stop'), true);
+  assert.equal(s.events.filter(x => x === 'start').length, 2);
+});
+
+test('an unsigned realtime message cannot cancel an active voice', async () => {
+  const target = Date.now(); const s = setup(false); s.sendAt(target); await settle();
+  s.sendAt(target + 1, '#voice-cancel'); await settle();
+  assert.equal(s.events.includes('stop'), false);
 });
