@@ -289,12 +289,17 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         if (PHONE) createPhoneMusic({ lang: () => { try { return localStorage.getItem("drvLang") === "ja" ? "ja" : "zh"; } catch { return "zh"; } }, active: () => !!tripRef.current }).start();
       } catch { toast("地図の部品を読み込めませんでした（通信を確認してください）"); }
     })();
-    const onR = () => eng.current?.resize();
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleResize = (delay: number) => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => eng.current?.resize(), delay);
+    };
+    const onR = () => scheduleResize(150);
     window.addEventListener("resize", onR);
-    const onO = () => setTimeout(onR, 300); // iPad を回したとき (縦 ⇄ 横)
+    const onO = () => scheduleResize(300); // iPad を回したとき (縦 ⇄ 横)
     window.addEventListener("orientationchange", onO);
     void tileCount().then(setSaved);
-    return () => { departure.stop(); departureSecure?.stop(); delete bridge.__departAudioPrepare; delete bridge.__departAudioCue; live = false; window.removeEventListener("resize", onR); window.removeEventListener("orientationchange", onO); };
+    return () => { clearTimeout(resizeTimer); departure.stop(); departureSecure?.stop(); delete bridge.__departAudioPrepare; delete bridge.__departAudioCue; live = false; window.removeEventListener("resize", onR); window.removeEventListener("orientationchange", onO); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

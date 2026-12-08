@@ -478,13 +478,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   $("qrp").onclick = (e) => { e.stopPropagation(); if ((e.target as HTMLElement).id === "qrp") qrHide(); };
 
   /* ---------- 季節の舞うもの ---------- */
-  const pc = $("ptc") as HTMLCanvasElement, px = pc.getContext("2d")!; let ptOn = false;
+  const pc = $("ptc") as HTMLCanvasElement, px = pc.getContext("2d")!; let ptOn = false, ptGeneration = 0;
   function startPtc() {
+    const generation = ++ptGeneration;
     ptOn = true; const fx = trip?.dir === "out" ? "none" : room?.fx ?? "petal"; if (fx === "none") return;
     const w = (pc.width = pc.clientWidth), h = (pc.height = pc.clientHeight);
     const LT = !!(window as any).__CAB_LITE; let lastF = 0; // スマホ: 粒は半分・1 秒 30 コマ・演出の間は描かない
     const pts = Array.from({ length: (fx === "firefly" ? 45 : 70) / (LT ? 2 : 1) }, () => ({ x: Math.random() * w, y: Math.random() * h - (fx === "firefly" ? 0 : h), s: 0.6 + Math.random() * 0.9, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.06, ph: Math.random() * 6.28 }));
     const loop = () => {
+      if (generation !== ptGeneration) return;
       if (!ptOn) { px.clearRect(0, 0, w, h); return; }
       if (LT) { const nw = performance.now(); if ((window as any).__CAB_BG || nw - lastF < 32) { requestAnimationFrame(loop); return; } lastF = nw; }
       px.clearRect(0, 0, w, h); const t = performance.now() / 1000;
@@ -506,7 +508,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     };
     loop();
   }
-  const stopPtc = () => { ptOn = false; };
+  const stopPtc = () => { ptOn = false; ptGeneration++; px.clearRect(0, 0, pc.width, pc.height); };
 
   /* ---------- 高速モード SKY GATE BOOST ---------- */
   const cv = $("warp") as HTMLCanvasElement, cx2 = cv.getContext("2d")!;
@@ -1099,7 +1101,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (was !== port + "" + stage.dataset.fit) requestAnimationFrame(() => {
       MAP.invalidateSize();
       if (trip) { if (carLL) MAP.panTo(carLL, { animate: false }); else MAP.fitBounds(L.latLngBounds(R.pts.concat([room?.home ?? CRANE_NEST])).pad(0.18)); }
-      if (ptOn) { stopPtc(); setTimeout(startPtc, 50); }
+      if (ptOn) startPtc();
       npv.relayout();
     });
   }
@@ -1136,12 +1138,13 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     return true;
   }
   const hasRoomGuide = (r: CabinRoom | null) => !!roomGuideOf(r?.slug) || hasRoomLock(r?.slug);
-  /* ---------- 📱 スマホだけのときの走行画面 (大阪湾のホログラム + 歌詞 ⇄ ASTRAEA の字幕) ---------- */
+  /* ---------- スマホだけのときの地図と走行情報 ---------- */
   const DRV_KEY: Record<string, string> = { kix: "t1", kix2: "t2", rinku: "rinku", r833: "rinku", hineno: "hin" };
   const toXY = (p: LL): [number, number] => [(p[1] - CRANE_NEST[1]) * 111320 * Math.cos((CRANE_NEST[0] * Math.PI) / 180), -(p[0] - CRANE_NEST[0]) * 110950];
   const drive = createDrive({
     host: () => stage,
-    // スマホ: 演出 (特に BOOST は 4.6 MB) を閉じた直後に走行画面 (three.js) を作ると、メモリが片づく前に重なって落ちる (12/8 BOOST 直後に落ちた) → 8 秒おく
+    layout: () => MAP.invalidateSize(false),
+    // 演出の準備・終了中は走行情報を重ねず、落ち着いてから表示する。
     canShow: () => !!trip && stage.classList.contains("trip") && !arrived && !air.on() && !holo.on() && !holoOverlay() && (!(window as any).__CAB_LITE || (!departPending && !pickupPending && air.since() > 8000)),
     coverOk: () => !!trip && stage.classList.contains("trip") && !arrived && !holoOverlay(),
     route: () => { if (!trip) return null; const k = DRV_KEY[trip.placeKey] ?? "other"; return { key: k, dir: trip.dir, xy: k === "other" ? toXY(trip.dir === "in" ? origin : dest) : undefined }; },
