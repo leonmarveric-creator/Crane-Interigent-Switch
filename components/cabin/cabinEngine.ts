@@ -945,14 +945,16 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- お見送りの出発: まず忘れ物チェック (まだ家の前で引き返せるうちに)、話し終わったら出発のホログラム (約 35 秒) → 地図 ---------- */
   const PICK_S: Record<string, string> = { kix: "pick", kix2: "pick2", rinku: "pickr1", r833: "pickr2", hineno: "pickh" };
   const DEP_SCENE: Record<string, "dep_t1" | "dep_t2" | "dep_r" | "dep_h"> = { kix: "dep_t1", kix2: "dep_t2", rinku: "dep_r", r833: "dep_r", hineno: "dep_h" };
-  async function depart(id: string, s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h") {
+  let departPending: object | null = null;
+  async function depart(id: string, s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h", pending: object) {
+    try {
     await new Promise((r) => setTimeout(r, 1500));
-    if (trip?.id !== id) return;
+    if (trip?.id !== id || departPending !== pending) return;
     if (air.depMode() === "unit01") {
       // 1 号車の出発シーケンス: 忘れ物チェックは演出の中 (声を重ねない)。少しあとの「お部屋に忘れ物は？」も出さない
       ai.departDone();
       for (let i = 0; i < 40 && (voiceN > 0 || ai.busy()); i++) await new Promise((r) => setTimeout(r, 250));
-      if (trip?.id !== id || arrived || air.on() || airEarly) return;
+      if (trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
       holo.stop();
       air.depart({ s, flight: gInfo?.flight ?? null, km: R.total / 1000, min: baseMin || null, hum: aiHumor });
       return;
@@ -960,9 +962,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     await ai.forgot();
     for (let i = 0; i < 40 && (voiceN > 0 || ai.busy()); i++) await new Promise((r) => setTimeout(r, 250));
     await new Promise((r) => setTimeout(r, 700));
-    if (trip?.id !== id || arrived || air.on() || airEarly) return;
+    if (trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
     holo.stop(); // 3D の演出は 1 つずつ (重ねない = 落ちない)
     air.arrive({ s, name: gInfo?.name, pax: gInfo?.pax, room: room ? `${room.kanji} ${room.en}`.trim() : null, closeMs: 2500 });
+    } finally { if (departPending === pending) departPending = null; }
   }
   /* ---------- 送迎の開始・終了 ---------- */
   async function start(t: CabinTrip, r: CabinRoom | null) {
@@ -993,14 +996,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (t.dir === "out") trains.show(stationsFor(t.placeKey, t.placeName)); else trains.hide();
     { const ts = t.dir === "out" ? ({ rinku: "rinku", r833: "rinku", hineno: "hineno" } as Record<string, "rinku" | "hineno">)[t.placeKey] : undefined; if (ts) transit.show(ts); else transit.hide(); }
     ($("etaM").firstChild as Text).textContent = String(baseMin); setText("km", T.km.replace("{k}", (R.total / 1000).toFixed(1)));
-    stage.classList.add("trip"); startedAt = Date.now(); ai.reset(); npId = null; drive.start(); fxLogTrip(t.id); void fxLogSend(); // 演出ごとの記録 (前の送迎の分を送る)
-    setTimeout(() => MAP.invalidateSize(), 50);
-    // 出発の演出
     // 引き継ぎ (iPad ⇄ スマホ): もう済んだ案内・あいさつ・演出は繰り返さない
     done0 = t.done ?? {}; (done0.poi ?? []).forEach((k) => hit.add(k as PoiKey));
     const depS = t.dir === "out" && arriveNew() ? DEP_SCENE[t.placeKey] : undefined;
+    departPending = depS && !done0.go ? {} : null; // 出発演出が始まる前はスマホの走行用 3D を作らない
+    stage.classList.add("trip"); startedAt = Date.now(); ai.reset(); npId = null; drive.start(); fxLogTrip(t.id); void fxLogSend(); // 演出ごとの記録 (前の送迎の分を送る)
+    setTimeout(() => MAP.invalidateSize(), 50);
+    // 出発の演出
     if (done0.go) $("sweep").classList.add("on");
-    else if (depS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); void depart(t.id, depS); } // お見送り: 忘れ物チェック → 出発のホログラム (出発のセリフはその中で)
+    else if (depS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); void depart(t.id, depS, departPending!); } // お見送り: 忘れ物チェック → 出発のホログラム (出発のセリフはその中で)
     else if (t.dir === "in" && air.pickMode() === "unit01" && PICK_S[t.placeKey]) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); ai.departDone(); const id = t.id; T_(1500, () => { if (trip?.id !== id || arrived || air.on()) return; holo.stop(); air.pickup({ m: "home", s: PICK_S[t.placeKey], room: room ? `${room.kanji} ${room.en}`.trim() : null, ac: t.ac, min: baseMin, hum: aiHumor }); }); } // お迎え: 1 号車の「乗車して Crane Nest へ」(乗車のあいさつはその中で)
     else { linkS(); void say(goKey); $("sweep").classList.add("on"); markDone({ go: true }); }
     slDone = !!done0.sl; slNext = null; slPending = false; wcDone = !!done0.wc; wcWant = null; wcOn = false;
@@ -1022,7 +1026,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function rcarOff() { rcar?.stop(); rcar = null; $("rcar").classList.remove("on"); }
 
   function stop() {
-    rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
+    departPending = null; rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
     air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
     qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); transit.hide(); stopVoice(voice);
@@ -1127,7 +1131,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const drive = createDrive({
     host: () => stage,
     // スマホ: 演出 (特に BOOST は 4.6 MB) を閉じた直後に走行画面 (three.js) を作ると、メモリが片づく前に重なって落ちる (12/8 BOOST 直後に落ちた) → 8 秒おく
-    canShow: () => !!trip && stage.classList.contains("trip") && !arrived && !air.on() && !holo.on() && !holoOverlay() && (!(window as any).__CAB_LITE || air.since() > 8000),
+    canShow: () => !!trip && stage.classList.contains("trip") && !arrived && !air.on() && !holo.on() && !holoOverlay() && (!(window as any).__CAB_LITE || (!departPending && air.since() > 8000)),
     coverOk: () => !!trip && stage.classList.contains("trip") && !arrived && !holoOverlay(),
     route: () => { if (!trip) return null; const k = DRV_KEY[trip.placeKey] ?? "other"; return { key: k, dir: trip.dir, xy: k === "other" ? toXY(trip.dir === "in" ? origin : dest) : undefined }; },
     data: () => {

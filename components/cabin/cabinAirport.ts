@@ -146,6 +146,7 @@ export function createAirport(c: AirportCtx) {
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const q = new URLSearchParams({ s: o.s, l: o.lang ?? c.lang(), hum: o.hum ? "1" : "0" });
     if (o.flight) q.set("fl", o.flight); if (o.km) q.set("km", o.km.toFixed(1)); if (o.min) q.set("min", String(Math.round(o.min)));
+    if (fxSafe("dep_unit01")) q.set("safe", "1");
     if (o.m === "pick") { q.set("m", "pick"); if (o.gn) q.set("gn", o.gn); if (o.eta) q.set("eta", o.eta); if (o.pt) q.set("pt", o.pt); }
     const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); } // スマホ: 光の点 1/3・画質 0.7 倍・24 コマ
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1500); };

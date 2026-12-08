@@ -1397,7 +1397,7 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDel
  $("tc").textContent="T+"+((performance.now()-tStart)/1000).toFixed(1).padStart(5,"0");
  if(comp)comp.render();else R.render(scene,cam);fpsN++}
 /* 1 秒あたりのコマ数。22 未満が 2 秒続いたら、光のにじみを切って画質を下げる (自動で軽く) */
-let fpsN=0,low=0,lite=false;setInterval(()=>{if(run>0&&!lite){low=fpsN<22?low+1:0;if(low>=2){lite=true;comp=null;R.setPixelRatio(1);size()}}$("fps").textContent=fpsN+" fps"+(lite?" · 軽量":"");fpsN=0},1000);
+let fpsN=0,low=0,lite=false;setInterval(()=>{if(run>0&&!lite){low=fpsN<22?low+1:0;if(low>=2){lite=true;if(comp){comp.renderTarget1.dispose();comp.renderTarget2.dispose();comp.passes.forEach(p=>p.dispose?.());comp=null}R.setPixelRatio(Math.min(PR,1));size()}}$("fps").textContent=fpsN+" fps"+(lite?" · 軽量":"");fpsN=0},1000);
 frame();
 cv.addEventListener("pointerdown",e=>{drag=true;cv.setPointerCapture(e.pointerId);cv._x=e.clientX;cv._y=e.clientY});
 cv.addEventListener("pointermove",e=>{if(!drag)return;yaw+=(e.clientX-cv._x)*.008;pitch=Math.max(.04,Math.min(1.1,pitch+(e.clientY-cv._y)*.006));cv._x=e.clientX;cv._y=e.clientY});
