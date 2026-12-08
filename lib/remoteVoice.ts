@@ -83,30 +83,47 @@ export function startRemoteVoice(tripId: string, h: {
   };
   async function resume(): Promise<boolean> {
     if (!AC) return false;
-    if (AC.state !== "running") await AC.resume().catch(() => {});
+    if (AC.state !== "running") {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([AC.resume(), new Promise<void>((ok) => { timer = setTimeout(ok, 1200); })]);
+      } catch { /* iOS が再開を拒否した */ }
+      finally { if (timer) clearTimeout(timer); }
+    }
     return AC.state === "running";
   }
+  const blocked = (it: { n: number; l?: boolean }) => {
+    if (it.l) W.__cabLocalNak = it.n;
+    else try { h.onBlocked?.(); } catch { /* 通知の失敗でキューを止めない */ }
+  };
   async function pump() {
-    if (busy || !q.length || !AC) return; busy = true; const it = q.shift()!;
+    if (busy || !q.length || !AC) return; busy = true; const it = q.shift()!; let didStart = false;
     try {
       if (!fresh(it.n)) { /* 遅れて届いた声は iPad が鳴らしている */ }
       else if (hidden() && h.bg?.ready()) {
         // 裏に回っている (ほかのアプリ・画面オフ): 普通の audio 要素で鳴らす。鳴らせなければ iPad が代わりに話す
         const ok = await h.bg.play(it.u, () => started(it.n, it.u, it.l));
-        if (!ok && it.l) W.__cabLocalNak = it.n; else if (!ok && ack < it.n) h.onBlocked?.();
+        if (!ok && (it.l || ack < it.n)) blocked(it);
       }
-      else if (!(await resume())) { if (it.l) W.__cabLocalNak = it.n; else h.onBlocked?.(); } // 鳴らしたことにしない → iPad (スマホだけなら車内画面) が代わりに鳴らす
+      else if (!(await resume())) { blocked(it); } // 鳴らしたことにしない → iPad (スマホだけなら車内画面) が代わりに鳴らす
       else {
         const buf = await load(it.u);
         if (buf && live && fresh(it.n)) {
-          started(it.n, it.u, it.l); // 鳴らし始めた (iPad はこれを見て自分の声を消す)
-          playing++; h.onStart?.();
-          await new Promise<void>((ok) => { const s = AC!.createBufferSource(); s.buffer = buf; s.connect(h.clear?.(it.u) ? clearChain(AC!) : AC!.destination); s.onended = () => ok(); s.start(); setTimeout(ok, buf.duration * 1000 + 500); });
-          playing--; if (!playing) h.onEnd?.();
+          // 読み込み中に iOS が音を中断することがある。再開できなければ返事せず代役に任せる。
+          if (!(await resume())) { blocked(it); }
+          else if (live && fresh(it.n)) {
+            const s = AC!.createBufferSource(); s.buffer = buf; s.connect(h.clear?.(it.u) ? clearChain(AC!) : AC!.destination);
+            const ended = new Promise<void>((ok) => { s.onended = () => ok(); setTimeout(ok, buf.duration * 1000 + 500); });
+            s.start(); didStart = true;
+            started(it.n, it.u, it.l); // 再生開始に成功してから返事する (失敗時に iPad が声を消さない)
+            playing++; try { h.onStart?.(); } catch { /* 通知失敗でも声が終わるまで待つ */ }
+            await ended;
+            playing--; if (!playing) try { h.onEnd?.(); } catch { /* 次の声へ */ }
+          }
         }
       }
-    } catch { /* 次へ */ }
-    busy = false; void pump();
+    } catch { if (!didStart) blocked(it); }
+    finally { busy = false; void pump(); }
   }
   async function playFx(u: string) {
     try {

@@ -335,7 +335,8 @@ test("music: 次に流す (queue) plays after the current song; voice ducking st
   assert.match(m, /listeners\.current\.ended = \(\) => \{\s+const n = nextIndex\(\); setQueue\(n\.q\);/, "queued song first when the song ends");
   assert.match(m, /next\(\) \{ const n = nextIndex\(\);/, "⏭ also plays the queued song first");
   assert.match(m, /enqueue\(i: number\)/); assert.match(m, /queueUp\(id: string\)/); assert.match(m, /dequeue\(id: string\)/);
-  assert.match(m, /backToMain\(vol\.current \* 0\.2\)/, "a voice brings the music back to the duckable player");
+  assert.match(m, /if \(on && onPlain\.current && graph\.current && document\.visibilityState === "visible"\) \{ backToMain\(\); return; \}/, "a voice brings the music back to the duckable player");
+  assert.match(m, /toMain\(\(\) => duckWanted\.current \? vol\.current \* 0\.2 : vol\.current\)/, "the latest voice state determines the restored volume");
   assert.match(m, /流れているまま画面に戻ったとき: 切り替えない/, "no switch (no gap) when returning to the screen");
   assert.match(m, /もう一方 \(画面が消えたとき用\) にも同じ曲を読み込んでおく/, "the background player is pre-loaded");
 });

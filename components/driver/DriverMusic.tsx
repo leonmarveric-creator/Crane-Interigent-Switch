@@ -14,6 +14,7 @@ import { sfx, vib } from "@/lib/driverSfx";
 import { driverAddTrack, driverDeleteTrack, driverReorderTracks, driverTrackUploadUrl, driverUpdateTrack, driverCoverUploadUrl, driverSetCover } from "@/app/driver/actions";
 import { compressCover, mp3Cover } from "@/lib/driverCover";
 import { playbackSession } from "@/lib/iosAudio";
+import { createMusicSwitch } from "@/lib/driverMusicSwitch";
 
 export type MLang = "ja" | "en" | "zh" | "ko";
 export const MLANGS: Record<MLang, string> = { ja: "日本語", en: "English", zh: "中文", ko: "한국어" };
@@ -93,6 +94,8 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const plainEl = () => (plain.current ??= make(false));
   /** 今鳴らしている audio 要素 */
   const el = (): HTMLAudioElement => (onPlain.current ? plainEl() : main());
+  const musicSwitch = useRef<ReturnType<typeof createMusicSwitch> | null>(null);
+  if (!musicSwitch.current) musicSwitch.current = createMusicSwitch({ main, plain: plainEl, graph: () => graph.current, onPlain, level, setPosition: setPos });
   /** 音量を変える: Web Audio に通していればゲイン (iPhone でも効く)、そうでなければ volume */
   const setLevel = (v: number) => {
     level.current = Math.max(0, Math.min(1, v));
@@ -112,12 +115,10 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
           // ナビの音声案内・通知・Siri などで iPhone が Web Audio を一瞬止めたとき (interrupted): 曲は裏で進むのに音だけ消える。
           // → すぐ普通の再生 (Web Audio を通さない) に切り替えて、同じ位置から鳴らし続ける。音量の調整は次の曲の変わり目で元に戻る
           ctx.addEventListener("statechange", () => {
-            if (ctx.state === "running" || onPlain.current || !phoneOnly()) return; // スマホだけのときだけ (iPad と一緒のときは前と同じ)
-            const m = main(), pe = plainEl(); if (m.paused) return;
-            const at = m.currentTime; if (pe.src !== m.src) pe.src = m.src; pe.volume = Math.min(1, level.current);
-            const go = () => { try { pe.currentTime = at; } catch { /* */ } pe.play().then(() => { onPlain.current = true; m.pause(); }).catch(() => { /* */ }); };
-            if (pe.readyState >= 1) go(); else pe.addEventListener("loadedmetadata", go, { once: true });
+            if (ctx.state === "running" || onPlain.current) return;
             setTimeout(() => { if (ctx.state !== "running") void ctx.resume().catch(() => {}); }, 800);
+            if (switching.current || vSwap.current || prep.current) return;
+            musicSwitch.current?.toPlain();
           });
         }
       }
@@ -133,19 +134,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     }
   };
   /** 普通の再生 (画面が消えていた間) から、音量を下げられる再生 (Web Audio) へ戻す。曲の変わり目か、声が入る瞬間にだけ行う */
-  const backToMain = (lv: number) => {
-    const m = main(), p = plainEl(), g = graph.current;
-    if (!g || !onPlain.current) return;
-    const at = p.currentTime, wasPlaying = !p.paused;
-    const go = () => {
-      try { m.currentTime = at + 0.03; } catch { /* ignore */ }
-      g.gain.gain.value = lv; level.current = lv;
-      if (!wasPlaying) { onPlain.current = false; p.pause(); return; }
-      if (g.ctx.state !== "running") void g.ctx.resume();
-      m.play().then(() => { onPlain.current = false; p.pause(); }).catch(() => { /* そのまま普通の再生で */ });
-    };
-    if (m.src !== p.src) { m.src = p.src; m.addEventListener("loadedmetadata", go, { once: true }); } else go();
-  };
+  const backToMain = () => { musicSwitch.current?.toMain(() => duckWanted.current ? vol.current * 0.2 : vol.current); };
   /** 再生の前: Web Audio が止まっていたら動かす */
   const route = () => { if (graph.current && graph.current.ctx.state !== "running") void graph.current.ctx.resume(); };
   // 画面が消えたら普通の再生へ、ついたら Web Audio の再生へ (続きの位置から)
@@ -154,12 +143,8 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       if (document.visibilityState === "visible") vFail.current = false;
       const m = main(), p = plainEl();
       if (!graph.current) return;
-      if (document.visibilityState === "hidden" && !onPlain.current && !m.paused) {
-        const at = m.currentTime;
-        if (p.src !== m.src) p.src = m.src;
-        p.volume = level.current;
-        const go = () => { try { p.currentTime = at; } catch { /* ignore */ } p.play().then(() => { onPlain.current = true; m.pause(); }).catch(() => { /* そのまま */ }); };
-        if (p.readyState >= 1) go(); else p.addEventListener("loadedmetadata", go, { once: true });
+      if (document.visibilityState === "hidden" && !onPlain.current && !m.paused && !switching.current && !vSwap.current && !prep.current) {
+        musicSwitch.current?.toPlain();
       } else if (document.visibilityState === "visible" && onPlain.current && p.paused) {
         // 普通の再生が止まっている (止めてから戻った) ときだけ、すぐ戻す。流れている間は切り替えない
         try { m.currentTime = p.currentTime; } catch { /* ignore */ }
@@ -215,22 +200,19 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
 
   // 見張り: 「再生中」なのに位置が 0:00 などで止まったまま (iPhone が Web Audio を眠らせたまま起こさない) とき。
   //   音の切り替わり (statechange) が来ないと上の保険が動かないので、1 秒ごとに位置を見て、
-  //   Web Audio が動いていないのに位置が 3 秒進まなければ、普通の再生 (Web Audio を通さない) に切り替えて同じ位置から鳴らす
+  //   Web Audio が 3 秒動かなければ、位置が進んでいても無音の場合があるため普通の再生に切り替える
   useEffect(() => {
-    let last = -1, n = 0;
+    let n = 0;
     const iv = setInterval(() => {
       const g = graph.current;
-      if (!phoneOnly() || !g || onPlain.current || switching.current || vSwap.current || prep.current) { n = 0; last = -1; return; }
+      if (!g || onPlain.current || switching.current || vSwap.current || prep.current) { n = 0; return; }
       const m = main();
-      if (m.paused || m.readyState < 3) { n = 0; last = -1; return; }
-      const at = m.currentTime || 0;
-      n = at === last && g.ctx.state !== "running" ? n + 1 : 0; last = at;
+      if (m.paused || m.readyState < 3) { n = 0; return; }
+      n = g.ctx.state !== "running" ? n + 1 : 0;
       if (n === 1) { try { void g.ctx.resume().catch(() => {}); } catch { /* ignore */ } }
       if (n < 3) return;
-      n = 0; last = -1;
-      const pe = plainEl(); if (pe.src !== m.src) pe.src = m.src; pe.volume = Math.min(1, level.current);
-      const go = () => { try { pe.currentTime = at; } catch { /* ignore */ } pe.play().then(() => { onPlain.current = true; m.pause(); setPos(pe.currentTime || at); }).catch(() => { /* ignore */ }); };
-      if (pe.readyState >= 1) go(); else pe.addEventListener("loadedmetadata", go, { once: true });
+      n = 0;
+      musicSwitch.current?.toPlain();
     }, 1000);
     return () => clearInterval(iv);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -362,7 +344,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     prime,
     duck(on: boolean) {
       duckWanted.current = on; if (!playing || switching.current) return;
-      if (on && onPlain.current && graph.current && document.visibilityState === "visible") { backToMain(vol.current * 0.2); return; }
+      if (on && onPlain.current && graph.current && document.visibilityState === "visible") { backToMain(); return; }
       fadeTo(on ? vol.current * 0.2 : vol.current, on ? 300 : 900);
     },
     /** 画面が消えている・ほかのアプリを使っている間でも、このスマホで声を鳴らせるか
