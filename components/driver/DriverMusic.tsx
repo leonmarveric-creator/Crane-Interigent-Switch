@@ -171,7 +171,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     delete a.dataset.pr; a.muted = false; a.src = src; setPos(0);
     // もう一方 (画面が消えたとき用) にも同じ曲を読み込んでおく → 切り替えが一瞬で済む
     if (graph.current) { const o = onPlain.current ? main() : plainEl(); if (o !== a) { o.src = src; o.preload = "auto"; try { o.load(); } catch { /* ignore */ } } }
-    if (play) { route(); setLevel(0.05); a.play().then(() => fadeTo(vol.current, 2000)).catch(() => {}); }
+    if (play) { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 2000)).catch(() => {}); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -250,7 +250,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       metaKey.current = k; // 送信に失敗した場合は、同じ歌詞を次の見張りで再試行する
       // iPhone は曲の情報 (歌詞の行) を入れ替えるたびに、車の画面の時間を 0:00 に戻してしまう →
       // 入れ替えたその場で「今の位置」を送り直す (0:00 と本当の位置を行ったり来たりするチカチカを防ぐ)
-      if (phoneOnly() && !vSwap.current) {
+      if (!vSwap.current) {
         const a = el(), d = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
         navigator.mediaSession.playbackState = a.paused ? "paused" : "playing";
         if (d > 0) navigator.mediaSession.setPositionState({ duration: d, position: Math.min(a.currentTime || 0, d), playbackRate: 1 });
@@ -259,11 +259,11 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   };
   useEffect(() => {
     if (!track) return;
-    if (phoneOnly()) { const a = el(); if (!vSwap.current && !boost.current && !prep.current && a.src) { const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(lyrOnCar && i >= 0 ? lrc[i]?.s || "" : ""); return; } }
+    { const a = el(); if (!vSwap.current && !boost.current && !prep.current && a.src) { const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(lyrOnCar && i >= 0 ? lrc[i]?.s || "" : ""); return; } }
     pushMeta(lyrOnCar && li >= 0 ? lrc[li]?.s || "" : "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, li, lyrOnCar, lrc]);
-  // 歌詞の見張り (スマホだけのとき): React を通さずに、今鳴っている位置 → 歌詞の行 → 車の「再生中」
+  // 歌詞の見張り: iPad 併用でも、実際の再生位置から車の「再生中」を更新する
   //   記録 (演出の記録に "lyr" として残る): 曲が流れている間のこの画面の fps と、見張りが 2.5 秒以上止められたか (end: stall)
   useEffect(() => {
     let last = 0, gap = 0, rec = false;
@@ -273,7 +273,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       const a0 = el(), live = phoneOnly() && !a0.paused && !!a0.src;
       if (live && !rec) { rec = true; gap = 0; fxLogStart("lyr", () => null); } else if (!live) recOff();
       if (rec && g > gap) gap = g;
-      if (!phoneOnly() || vSwap.current || boost.current || prep.current) return;
+      if (vSwap.current || boost.current || prep.current) return;
       const { lrc, lyrOnCar } = carRef.current; if (!lyrOnCar || !lrc.length) return;
       const a = el(); if (a.paused || !a.src) return;
       const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(i >= 0 ? lrc[i]?.s || "" : "");
@@ -297,7 +297,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   }, []);
   useEffect(() => {
     // 位置は「今鳴っている audio の本当の位置」を送る (覚えている pos は少し古いことがあり、行ったり来たりの元になる)
-    try { if ("mediaSession" in navigator && dur > 0 && !vSwap.current) { const p = phoneOnly() ? el().currentTime : pos; navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(p, dur), playbackRate: 1 }); } } catch { /* ignore */ }
+    try { if ("mediaSession" in navigator && dur > 0 && !vSwap.current) { const p = el().currentTime; navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(p, dur), playbackRate: 1 }); } } catch { /* ignore */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, dur]);
   // 今の曲と位置を 3 秒ごとに覚えておく (iPhone が画面ごと読み直しても、同じ曲の続きから再開できるように)
@@ -308,7 +308,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   }, [pos, playing, track]);
   const api = {
     tracks, setTracks, cur, list, track, playing, pos, dur, lrc, li, lyrOnCar, saved,
-    play() { sfx.prime(); prime(); const a = el(); if (!track) { toast(t("この言語の曲はまだありません。設定から追加できます。")); return; } if (!a.src) void load(track, true); else { route(); setLevel(0.05); a.play().then(() => fadeTo(vol.current, 1500)).catch(() => {}); } },
+    play() { sfx.prime(); prime(); const a = el(); if (!track) { toast(t("この言語の曲はまだありません。設定から追加できます。")); return; } if (!a.src) void load(track, true); else { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 1500)).catch(() => {}); } },
     pause() { el().pause(); },
     toggle() { playing ? api.pause() : api.play(); },
     next() { const n = nextIndex(); setQueue(n.q); if (boost.current) return api.pick(n.i); setCur((c) => ({ ...c, i: n.i })); },
@@ -329,7 +329,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       const L = tracks.filter((x) => x.purpose === tr.purpose && x.lang === tr.lang).sort((a, b) => a.sort - b.sort), i = Math.max(0, L.findIndex((x) => x.id === tr.id));
       lastId.current = tr.id; setCur({ p: tr.purpose as "in" | "out", l: tr.lang as MLang, i });
       const at = s.pos;
-      void (async () => { await load(tr, false); const a = el(); const go = () => { try { a.currentTime = Math.max(0, at - 1); } catch { /* */ } route(); setLevel(0.05); a.play().then(() => fadeTo(vol.current, 1500)).catch(() => {}); };
+      void (async () => { await load(tr, false); const a = el(); const go = () => { try { a.currentTime = Math.max(0, at - 1); } catch { /* */ } route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 1500)).catch(() => {}); };
         if (a.readyState >= 1) go(); else a.addEventListener("loadedmetadata", go, { once: true }); })();
       return true;
     },

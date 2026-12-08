@@ -7,9 +7,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { TOILET_T, TOILET_VOICE, toiletAudio, type ToiletKey } from "@/lib/cabinToilet";
 import type { GLang } from "@/lib/cabinGeo";
-import { playSafe, unlockAudio, stopVoice } from "@/lib/cabinAudio";
+import { unlockAudio } from "@/lib/cabinAudio";
+import { createGuideAudio, type GuideAudioRelay } from "@/lib/cabinGuideAudio";
 
-export interface ToiletCtx {
+export interface ToiletCtx extends GuideAudioRelay {
   stage: HTMLElement;
   lang: () => GLang;
   ac: () => AudioContext | null;
@@ -55,17 +56,26 @@ export function createToilet(c: ToiletCtx): Toilet {
   const el = new Audio();
   let run = 0, onNow = false, closeT: ReturnType<typeof setTimeout> | null = null;
 
-  const tone = (f: number, t: number, d: number, v: number) => {
+  const localTone = (f: number, t: number, d: number, v: number) => {
     const ctx = c.ac(); if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = f; g.gain.setValueAtTime(v, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + d);
     o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + d + 0.05);
   };
+  const audio = createGuideAudio({ ...c, el, localTone });
+  const tone = audio.tone;
   const wait = (ms: number, r: number) => new Promise<boolean>((ok) => setTimeout(() => ok(r === run), ms));
-  function say(k: ToiletKey) {
+  function say(k: ToiletKey, onStart?: () => void) {
     const L = c.lang(), s = TOILET_VOICE[k];
-    $("tlSub").innerHTML = [...s[L]].map((ch, i) => `<span style="animation-delay:${i * 22}ms">${esc(ch)}</span>`).join("");
-    $("tlEn").textContent = L === "en" ? "" : s.en;
-    return new Promise<void>((ok) => { el.src = toiletAudio(k); el.onended = () => ok(); el.onerror = () => ok(); playSafe(el, () => c.ac(), () => ok()); setTimeout(ok, 22000); });
+    return audio.say(toiletAudio(k), s.en, () => {
+      $("tlSub").innerHTML = [...s[L]].map((ch, i) => `<span style="animation-delay:${i * 22}ms">${esc(ch)}</span>`).join("");
+      $("tlEn").textContent = L === "en" ? "" : s.en;
+      onStart?.();
+    });
+  }
+  async function step(k: ToiletKey, animate: (r: number) => Promise<void>, r: number, ms: number) {
+    let motion: Promise<unknown> = Promise.resolve();
+    await say(k, () => { motion = Promise.all([animate(r), wait(ms, r)]); });
+    if (r === run) await motion;
   }
   function show(n: number) {
     host.querySelectorAll<HTMLElement>(".gdS").forEach((e) => e.classList.toggle("on", Number(e.dataset.s) === n));
@@ -102,7 +112,7 @@ export function createToilet(c: ToiletCtx): Toilet {
     show(1); await say("intro"); if (r !== run) return;
     const steps: [number, ToiletKey, (r: number) => Promise<void>][] = [[1, "t1", a1], [2, "t2", a2], [3, "t3", a3]];
     for (const [n, k, a] of steps) {
-      show(n); await Promise.all([say(k), a(r), wait(6500, r)]); if (r !== run) return;
+      show(n); await step(k, a, r, 6500); if (r !== run) return;
       if (!(await wait(700, r))) return;
     }
     // 最後のひと言のあと、到着画面に戻る (写真は撮らなくてよい)
@@ -110,7 +120,7 @@ export function createToilet(c: ToiletCtx): Toilet {
     closeT = setTimeout(stop, 2500);
   }
   function stop() {
-    run++; onNow = false; stopVoice(el); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
+    run++; onNow = false; audio.stop(); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
   }
   $("tlX").onclick = (e: Event) => { e.stopPropagation(); stop(); };
   host.onclick = (e) => e.stopPropagation();

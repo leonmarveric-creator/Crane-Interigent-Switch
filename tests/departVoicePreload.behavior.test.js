@@ -4,6 +4,11 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('public/cabin/air/depart.html', 'utf8');
+test('local departure effects use a louder, peak-limited audio bus', () => {
+  const bus = html.slice(html.indexOf('const comp2=AC.createDynamicsCompressor()'), html.indexOf('const hp=AC.createBiquadFilter()'));
+  assert.match(bus, /mg\.gain\.value=1\.8/);
+  assert.match(bus, /mg\.connect\(limiter\);limiter\.connect\(AC\.destination\)/);
+});
 function getVoiceKeys() {
   const match = html.match(/function departureVoiceKeys\([^\n]+\n(?:[^\n]+\n)*?}/);
   assert.ok(match, 'departureVoiceKeys must select only clips needed for this departure');
@@ -80,7 +85,7 @@ function createStartupHarness() {
     document: { querySelectorAll: () => buttons },
     AC: { state: 'running', resume: async () => {} },
     audio() {}, loadVO: () => loading, run: 0, audioStopped: false, talk: 0,
-    VS: [], window: {},
+    VS: [], window: { __departRemote: { prepare: async () => false, stop() {} } },
     play: () => { plays++; context.run++; }, scanUp() {},
   });
   vm.runInContext(html.slice(start, end), context);

@@ -13,6 +13,11 @@
  */
 import { rtJoinMsg, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
+import { createDepartureReceiver } from "@/lib/departRelay";
+import { createDepartureAudioPlayer } from "@/lib/departureAudio";
+import { createSecureChannel } from "@/lib/departSecure";
+import { loadDepartureKey } from "@/lib/departKey";
+import { createReadiness } from "@/lib/departReadiness";
 export interface RemoteVoice { stop(): void; busy(): boolean; /** iPad の声を受け取れている (最近の問い合わせが成功) */ ok(): boolean; /** iPad と直接つながっている (回線がつながり、iPad の印が最近届いた) */ direct(): boolean }
 /** 効果音の印 (声の順番待ちに入れず、すぐ重ねて鳴らす・音楽も下げない) */
 export const SFX_MARK = "#sfx";
@@ -20,6 +25,17 @@ export const SFX_MARK = "#sfx";
 const STALE_MS = 4300;
 let AC: AudioContext | null = null;
 const cache = new Map<string, Promise<AudioBuffer | null>>();
+const fxBuses = new WeakMap<AudioContext, GainNode>();
+/** 効果音だけを大きくし、同時に鳴った音のピークを抑える。声・音楽はこの経路を通さない。 */
+function fxBus(ac: AudioContext): GainNode {
+  const existing = fxBuses.get(ac); if (existing) return existing;
+  const gain = ac.createGain(); gain.gain.value = 1.8;
+  const compressor = ac.createDynamicsCompressor();
+  compressor.threshold.value = -4; compressor.knee.value = 0; compressor.ratio.value = 20;
+  compressor.attack.value = .001; compressor.release.value = .08;
+  gain.connect(compressor); compressor.connect(ac.destination); fxBuses.set(ac, gain);
+  return gain;
+}
 export function unlockRemoteVoice() {
   playbackSession();
   try {
@@ -129,9 +145,27 @@ export function startRemoteVoice(tripId: string, h: {
     try {
       if (!AC || !live || !(await resume())) return;
       const buf = await load(u); if (!buf || !live) return;
-      const s = AC.createBufferSource(); s.buffer = buf; s.connect(AC.destination); s.start();
+      const s = AC.createBufferSource(); s.buffer = buf; s.connect(fxBus(AC)); s.start();
     } catch { /* 鳴らせなくても続ける */ }
   }
+  // Departure cues are authenticated and played on the same unlocked phone audio context.
+  let departurePlayer: ReturnType<typeof createDepartureAudioPlayer> | null = null;
+  const secure = createSecureChannel({ crypto: globalThis.crypto, load: (slot?: number) => loadDepartureKey(tripId, slot), now: Date.now, connected: rtOn,
+    send: (event: string, payload: unknown) => rtSend(CABIN_CH, event, payload),
+    receive: (event: string, payload: unknown) => departure.receive(event, payload),
+  });
+  const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(),
+    send: (event, payload) => secure.send(event, payload),
+    player: {
+      prepare: async (scene) => { if (!AC || !voiceReady() || hidden()) return false; departurePlayer ||= createDepartureAudioPlayer({ audioContext: AC, onVoiceStart: h.onStart, onVoiceEnd: h.onEnd }); return departurePlayer.prepare(scene); },
+      voice: (name) => departurePlayer?.voice(name) ?? false,
+      fx: (name, args) => departurePlayer?.fx(name, args) ?? false,
+      ticks: (duration, interval) => departurePlayer?.ticks(duration, interval) ?? false,
+      stop: () => { departurePlayer?.stop(); departurePlayer = null; },
+    },
+  });
+  const departureReady = createReadiness(() => secure.prepare(), Date.now);
+  void departureReady();
   // 画面が戻ったら音も戻す (指で押したあとなら、iPhone は resume を許す)
   const onVis = () => { if (document.visibilityState === "visible") void resume(); };
   document.addEventListener("visibilitychange", onVis);
@@ -147,7 +181,9 @@ export function startRemoteVoice(tripId: string, h: {
     void pump();
   }
   rtJoinMsg(CABIN_CH, () => {}, (ev, p) => {
-    if (!live || !p || p.t !== tripId) return;
+    if (!live || !p) return;
+    if (ev === "dep") { void departureReady().then((ready: boolean) => { if (live && ready) void secure.receive(ev, p); }); return; }
+    if (p.t !== tripId) return;
     if (ev === "hb") { heardAt = Date.now(); return; }
     if (ev === "v" && p.u && Number(p.n) > 0) { heardAt = Date.now(); take([{ u: p.u, s: p.s, n: Number(p.n) }]); }
   });
@@ -171,7 +207,7 @@ export function startRemoteVoice(tripId: string, h: {
     take(r.items ?? []);
   }, 1000);
   return {
-    stop() { live = false; clearInterval(iv); clearInterval(pr); q.length = 0; document.removeEventListener("visibilitychange", onVis); if (W.__cabLocalVoice) W.__cabLocalVoice = null; },
+    stop() { live = false; departure.stop(); secure.stop(); clearInterval(iv); clearInterval(pr); q.length = 0; document.removeEventListener("visibilitychange", onVis); if (W.__cabLocalVoice) W.__cabLocalVoice = null; },
     busy: () => busy || q.length > 0,
     ok: () => Date.now() - okAt < 6000 || (direct() && Date.now() - okAt < 12000),
     direct,

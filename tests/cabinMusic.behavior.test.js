@@ -358,7 +358,7 @@ test("ASTRAEA voices: original files by default, made clearer on the phone only 
   for (const u of ["/cabin/audio/en-boost-on.mp3", "/cabin/audio/ai/bridge-0.mp3", "/cabin/audio/dh/boostIn.mp3", "/cabin/audio/ai/topspeed-1.mp3"]) assert.ok(BOOST_VOICE.test(u), u);
   for (const u of ["/cabin/audio/en-arrive.mp3", "/cabin/audio/ai/bye-0.mp3", "/cabin/audio/dh/home.mp3"]) assert.ok(!BOOST_VOICE.test(u), u);
   assert.match(rv, /s\.connect\(h\.clear\?\.\(it\.u\) \? clearChain\(AC!\) : AC!\.destination\)/, "clearer only when chosen");
-  assert.match(c, /clear: \(u\) => voiceClear\(u, voiceModeNow\)/);
+  assert.match(c, /clear: \(u\) => mRef\.current\.inBoost\(\) \|\| voiceClear\(u, voiceModeNow\)/);
   assert.match(sw, /\\\/cabin\\\/audio\\\/\.\+\\\.mp3\$/, "phone keeps the voices");
   assert.match(sw, /type !== "precache"/);
   // 一覧が今のファイルと合っている (声を足したら node scripts/cabin-audio-list.mjs)

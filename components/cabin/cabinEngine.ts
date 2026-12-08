@@ -176,8 +176,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const remote = () => !!trip && !trip.id.startsWith("demo") && (Date.now() - phoneSeen < 12000 || !!hooks.local?.()) && (hooks.phoneOk?.() ?? true);
   /** スマホへ声を送り、スマホが鳴らし始めたら true (返事が無ければ false → iPad が鳴らす) */
   const viaPhone = async (url: string, text: string) => {
-    if (!trip || !remote()) return false;
-    const r = await Promise.resolve(hooks.onSay?.(trip.id, url, text)).catch(() => false);
+    if (!trip || !remote() || !hooks.onSay) return false;
+    const r = await Promise.resolve(hooks.onSay(trip.id, url, text)).catch(() => false);
     return r !== false;
   };
   const say = (k: string) => {
@@ -871,7 +871,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
 
   /* ---------- 入り方ガイド (押したときだけ) ---------- */
   const guide = createGuide({
-    root, stage, lang: () => lang, code: () => room?.keypad ?? null, keyUrl: () => qrLinks().key, ac,
+    root, stage, lang: () => lang, code: () => room?.keypad ?? null, keyUrl: () => qrLinks().key, ac, remote, send: viaPhone,
     // お部屋の開け方 (今は夏のお部屋だけ。他の部屋は開け方が分かったら足す)
     roomUrl: () => qrLinks().room,
     room: () => ({ guide: roomGuideOf(room?.slug), code: room?.roomCode ?? null, name: room ? `${room.kanji} · ${room.en}` : "" }),
@@ -879,12 +879,12 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   });
 
   /* ---------- トイレの使い方 (到着画面のボタンで。写真は撮らなくてよい) ---------- */
-  const toilet = createToilet({ stage, lang: () => lang, ac, duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
+  const toilet = createToilet({ stage, lang: () => lang, ac, remote, send: viaPhone, duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
   /* ---------- お見送り: 電車の案内 (右下の枠) ---------- */
   const trains = createTrains({ box: $("recBox"), title: $("h-rec"), lang: () => lang });
   const transit = createTransitBtn({ lang: () => lang }); // お見送りで駅へ: 左下の「🚆 電車の案内」ボタン (到着の演出の上にも出る)
   /* ---------- お部屋の鍵の使い方 (春・秋・冬: 内側のつまみ。到着画面のボタンで) ---------- */
-  const lock = createLock({ stage, lang: () => lang, ac, room: () => ({ code: room?.roomCode ?? null, name: room ? `${room.kanji} · ${room.en}` : "" }), duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
+  const lock = createLock({ stage, lang: () => lang, ac, remote, send: viaPhone, room: () => ({ code: room?.roomCode ?? null, name: room ? `${room.kanji} · ${room.en}` : "" }), duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
 
   /* ---------- チェックイン QR (全員共通の画像。お父さんのスマホで登録) ---------- */
   let checkinUrl: string | null = null, ckT: ReturnType<typeof setTimeout> | null = null;

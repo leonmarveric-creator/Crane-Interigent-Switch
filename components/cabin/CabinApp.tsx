@@ -27,6 +27,9 @@ import type { CabinRoom, CabinTrip } from "@/lib/cabinData";
 import type { CabinTrack, NowPlaying } from "@/lib/cabinMusic";
 import { acModeFor, type LL, type GLang } from "@/lib/cabinGeo";
 import { SFX_MARK } from "@/lib/remoteVoice";
+import { createDepartureSender, type DepartureCue } from "@/lib/departRelay";
+import { createSecureChannel } from "@/lib/departSecure";
+import { loadDepartureKey } from "@/lib/departKey";
 import { rtJoinMsg, rtKick, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
 import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec } from "@/lib/cabinFxLog";
@@ -133,6 +136,40 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   /* ---------- 起動 ---------- */
   useEffect(() => {
     let live = true;
+    let departureSecure: ReturnType<typeof createSecureChannel> | null = null;
+    let departureScene: "depart" | "satlink2" = "depart";
+    const departure = createDepartureSender({ trip: () => live && !PHONE ? tripRef.current?.id ?? null : null,
+      now: () => departureSecure?.now() ?? Date.now(), session: () => crypto.randomUUID(),
+      send: (event, payload) => departureSecure?.send(event, payload) ?? false,
+    });
+    const departureFrame = (source: Window, scene: "depart" | "satlink2") => {
+      if (!live || PHONE || !source) return false;
+      return Array.from(document.querySelectorAll<HTMLIFrameElement>(".airov iframe")).some(frame => {
+        try { return frame.contentWindow === source && new URL(frame.src, location.href).origin === location.origin && new URL(frame.src, location.href).pathname === `/cabin/air/${scene}.html`; } catch { return false; }
+      });
+    };
+    const bridge = window as any;
+    bridge.__departAudioPrepare = async (source: Window, scene: "depart" | "satlink2" = "depart") => {
+      if ((scene !== "depart" && scene !== "satlink2") || !departureFrame(source, scene) || !tripRef.current || !rtOn() || !crypto?.subtle) return false;
+      departure.stop(); departureSecure?.stop(); departureScene = scene;
+      const id = tripRef.current.id;
+      const secure = createSecureChannel({ crypto, load: (slot?: number) => loadDepartureKey(id, slot), now: Date.now, connected: rtOn,
+        send: (event: string, payload: unknown) => rtSend(CABIN_CH, event, payload),
+        receive: (event: string, payload: unknown) => departure.receive(event, payload),
+      });
+      departureSecure = secure;
+      if (!(await secure.prepare()) || !departureFrame(source, scene) || tripRef.current?.id !== id || departureSecure !== secure) { secure.stop(); return false; }
+      const ready = await departure.prepare(scene);
+      if (!ready || !departureFrame(source, scene) || departureSecure !== secure) { if (departureSecure === secure) departure.stop(); await secure.drain(); secure.stop(); return false; }
+      return true;
+    };
+    bridge.__departAudioCue = (cue: DepartureCue, source: Window) => {
+      if (!departureFrame(source, departureScene)) return false;
+      const ok = departure.cue(cue);
+      if (cue.kind === "stop" || !ok) { const secure = departureSecure; departureSecure = null; if (secure) void secure.drain().finally(() => secure.stop()); }
+      return ok;
+    };
+    rtJoinMsg(CABIN_CH, () => {}, (event, payload) => { if (live && event === "dep-ready" && departureSecure) void departureSecure.receive(event, payload); });
     try {
       const d = localStorage.getItem("cabDev");
       if (PHONE) { setDev(PHONE_DEV); setTapped(true); } // スマホ: 登録なし (送迎はどの機器向けでも出す)。音の準備はお父さんの画面で済んでいる
@@ -219,7 +256,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     const onO = () => setTimeout(onR, 300); // iPad を回したとき (縦 ⇄ 横)
     window.addEventListener("orientationchange", onO);
     void tileCount().then(setSaved);
-    return () => { live = false; window.removeEventListener("resize", onR); window.removeEventListener("orientationchange", onO); };
+    return () => { departure.stop(); departureSecure?.stop(); delete bridge.__departAudioPrepare; delete bridge.__departAudioCue; live = false; window.removeEventListener("resize", onR); window.removeEventListener("orientationchange", onO); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
