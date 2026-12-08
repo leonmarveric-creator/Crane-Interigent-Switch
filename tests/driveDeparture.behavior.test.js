@@ -11,7 +11,7 @@ function harness() {
   const show = source.match(/canShow: \(\) => (.*),\n\s*coverOk:/)[1].replaceAll(' as any', '');
   const timers = [];
   const state = { window:{__CAB_LITE:true}, trip:{id:'trip-1'}, arrived:false, airEarly:false, voiceN:0,
-    departPending:{}, stage:{classList:{contains:()=>true}}, holo:{on:()=>false,stop(){}}, holoOverlay:()=>false,
+    departPending:{}, pickupPending:null, stage:{classList:{contains:()=>true}}, holo:{on:()=>false,stop(){}}, holoOverlay:()=>false,
     air:{ opened:false,on(){return this.opened},since:()=>9000,depMode:()=> 'unit01',depart(){this.opened=true} },
     ai:{busy:()=>false,departDone(){}}, gInfo:null,room:null,R:{total:1000},baseMin:5,aiHumor:false,
     setTimeout:f=>timers.push(f), Promise, Date };

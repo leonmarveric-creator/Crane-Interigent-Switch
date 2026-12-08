@@ -736,7 +736,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let holoDone = false, holoQr = false, holoCmdN = 0, holoAt = 0, holoHush = false, arrWait = false; const poiLater: PoiKey[] = [];
   let holoEndAt = 0; // 部屋紹介が終わった時刻 (スマホで次の 3D との間をあける)
   const gapOk = () => !(window as any).__CAB_LITE || (Date.now() - holoEndAt > 12000 && air.since() > 12000);
-  const holo = createHolo({ host: () => ((window as any).__CAB_LITE ? stage : $("map")), /* スマホ: 部屋紹介は全画面 */ say: (k) => void say(k), sfx: (k) => sfx(k), onEnd: () => {
+  const holo = createHolo({ host: () => ((window as any).__CAB_LITE ? stage : $("map")), /* スマホ: 部屋紹介は全画面 */ say: (k) => void say(k), sfx: (k) => sfx(k), beforeStart: () => { if ((window as any).__CAB_LITE) drive.suspend(); }, onEnd: () => {
     $("map").classList.remove("holo-on");
     holoEndAt = Date.now();
     // スマホ: 部屋紹介の 3D をメモリから片づけてから次の 3D (衛星リンク) へ。すぐ続けると iPhone 12 が落ちることがある (iPad は今まで通り 2.5 秒)
@@ -946,6 +946,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const PICK_S: Record<string, string> = { kix: "pick", kix2: "pick2", rinku: "pickr1", r833: "pickr2", hineno: "pickh" };
   const DEP_SCENE: Record<string, "dep_t1" | "dep_t2" | "dep_r" | "dep_h"> = { kix: "dep_t1", kix2: "dep_t2", rinku: "dep_r", r833: "dep_r", hineno: "dep_h" };
   let departPending: object | null = null;
+  let pickupPending: object | null = null;
+  let pickupTimer: ReturnType<typeof setTimeout> | undefined;
+  function startPickup(id: string, s: string, pending: object) {
+    try {
+      if (trip?.id !== id || pickupPending !== pending || arrived || air.on()) return;
+      holo.stop();
+      air.pickup({ m: "home", s, room: room ? `${room.kanji} ${room.en}`.trim() : null, ac: trip.ac, min: baseMin, hum: aiHumor });
+    } finally { if (pickupPending === pending) pickupPending = null; }
+  }
   async function depart(id: string, s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h", pending: object) {
     try {
     await new Promise((r) => setTimeout(r, 1500));
@@ -999,13 +1008,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     // 引き継ぎ (iPad ⇄ スマホ): もう済んだ案内・あいさつ・演出は繰り返さない
     done0 = t.done ?? {}; (done0.poi ?? []).forEach((k) => hit.add(k as PoiKey));
     const depS = t.dir === "out" && arriveNew() ? DEP_SCENE[t.placeKey] : undefined;
+    const pickS = t.dir === "in" && air.pickMode() === "unit01" ? PICK_S[t.placeKey] : undefined;
     departPending = depS && !done0.go ? {} : null; // 出発演出が始まる前はスマホの走行用 3D を作らない
+    pickupPending = pickS && !done0.go ? {} : null; // 乗車演出が開く前も走行用 3D を待たせる
     stage.classList.add("trip"); startedAt = Date.now(); ai.reset(); npId = null; drive.start(); fxLogTrip(t.id); void fxLogSend(); // 演出ごとの記録 (前の送迎の分を送る)
     setTimeout(() => MAP.invalidateSize(), 50);
     // 出発の演出
     if (done0.go) $("sweep").classList.add("on");
     else if (depS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); void depart(t.id, depS, departPending!); } // お見送り: 忘れ物チェック → 出発のホログラム (出発のセリフはその中で)
-    else if (t.dir === "in" && air.pickMode() === "unit01" && PICK_S[t.placeKey]) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); ai.departDone(); const id = t.id; T_(1500, () => { if (trip?.id !== id || arrived || air.on()) return; holo.stop(); air.pickup({ m: "home", s: PICK_S[t.placeKey], room: room ? `${room.kanji} ${room.en}`.trim() : null, ac: t.ac, min: baseMin, hum: aiHumor }); }); } // お迎え: 1 号車の「乗車して Crane Nest へ」(乗車のあいさつはその中で)
+    else if (pickS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); ai.departDone(); const id = t.id, pending = pickupPending!; pickupTimer = setTimeout(() => startPickup(id, pickS, pending), 1500); } // お迎え: 1 号車の乗車演出
     else { linkS(); void say(goKey); $("sweep").classList.add("on"); markDone({ go: true }); }
     slDone = !!done0.sl; slNext = null; slPending = false; wcDone = !!done0.wc; wcWant = null; wcOn = false;
     cqOff(); holoQr = t.dir === "in" && !done0.holo && !!holoRoomOf(r); if (t.dir === "in" && !holoQr) T_(20000, () => cqShow()); // 🛎 コンシェルジュの QR (乗車のあいさつのあと。部屋紹介があるときは、その終わったあと)
@@ -1026,7 +1037,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function rcarOff() { rcar?.stop(); rcar = null; $("rcar").classList.remove("on"); }
 
   function stop() {
-    departPending = null; rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
+    departPending = null; pickupPending = null; clearTimeout(pickupTimer); rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
     air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
     qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); transit.hide(); stopVoice(voice);
@@ -1131,7 +1142,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const drive = createDrive({
     host: () => stage,
     // スマホ: 演出 (特に BOOST は 4.6 MB) を閉じた直後に走行画面 (three.js) を作ると、メモリが片づく前に重なって落ちる (12/8 BOOST 直後に落ちた) → 8 秒おく
-    canShow: () => !!trip && stage.classList.contains("trip") && !arrived && !air.on() && !holo.on() && !holoOverlay() && (!(window as any).__CAB_LITE || (!departPending && air.since() > 8000)),
+    canShow: () => !!trip && stage.classList.contains("trip") && !arrived && !air.on() && !holo.on() && !holoOverlay() && (!(window as any).__CAB_LITE || (!departPending && !pickupPending && air.since() > 8000)),
     coverOk: () => !!trip && stage.classList.contains("trip") && !arrived && !holoOverlay(),
     route: () => { if (!trip) return null; const k = DRV_KEY[trip.placeKey] ?? "other"; return { key: k, dir: trip.dir, xy: k === "other" ? toXY(trip.dir === "in" ? origin : dest) : undefined }; },
     data: () => {

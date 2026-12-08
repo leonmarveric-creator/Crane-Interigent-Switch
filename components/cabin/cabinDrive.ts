@@ -73,5 +73,5 @@ export function createDrive(c: DriveCtx) {
   }
   function start() { if (iv) return; window.addEventListener("message", onMsg); iv = window.setInterval(tick, 1000); tick(); }
   function stop() { clearInterval(iv); iv = 0; window.removeEventListener("message", onMsg); hide(); setCover(false); }
-  return { start, stop, tick, on: () => !!fr };
+  return { start, stop, tick, suspend: hide, on: () => !!fr };
 }

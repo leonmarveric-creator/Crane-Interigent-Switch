@@ -58,7 +58,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   /** 「次に流す」の予約 (曲の id。今のプレイリストの中だけ) */
   const [queue, setQueue] = useState<string[]>([]);
   /** 曲の入れ替えが終わったら、今の声の状態に合わせた音量へ */
-  const settle = () => { switching.current = false; if (!el().paused) fadeTo(duckWanted.current ? vol.current * 0.5 : vol.current, 900); };
+  const settle = () => { switching.current = false; if (!el().paused) fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 900); };
   /** 手で曲を選んだときなど: 高速モードをやめる (次の橋でまた BOOST の曲が流れるように) */
   const dropBoost = () => { if (!boost.current) return; boost.current = null; switching.current = false; el().loop = false; if (boostSafety.current) clearTimeout(boostSafety.current); boostSafety.current = null; };
 
@@ -134,7 +134,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     }
   };
   /** 普通の再生 (画面が消えていた間) から、音量を下げられる再生 (Web Audio) へ戻す。曲の変わり目か、声が入る瞬間にだけ行う */
-  const backToMain = () => { musicSwitch.current?.toMain(() => duckWanted.current ? vol.current * 0.5 : vol.current); };
+  const backToMain = () => { musicSwitch.current?.toMain(() => duckWanted.current ? vol.current * 0.2 : vol.current); };
   /** 再生の前: Web Audio が止まっていたら動かす */
   const route = () => { if (graph.current && graph.current.ctx.state !== "running") void graph.current.ctx.resume(); };
   // 画面が消えたら普通の再生へ、ついたら Web Audio の再生へ (続きの位置から)
@@ -239,7 +239,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const carRef = useRef({ track, lrc, lyrOnCar }); carRef.current = { track, lrc, lyrOnCar };
   const pushMeta = (line: string) => {
     const { track } = carRef.current; if (!("mediaSession" in navigator) || !track) return;
-    const k = track.id + "|" + line; if (k === metaKey.current) return; metaKey.current = k;
+    const k = track.id + "|" + line; if (k === metaKey.current) return;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: line ? `♪ ${line}` : track.title,
@@ -247,6 +247,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
         album: "HIROSHI DRIVE",
         artwork: track.cover ? [{ src: track.cover, sizes: "800x800", type: track.cover.endsWith(".webp") ? "image/webp" : "image/jpeg" }] : [{ src: "/driver/icon.png", sizes: "512x512", type: "image/png" }],
       });
+      metaKey.current = k; // 送信に失敗した場合は、同じ歌詞を次の見張りで再試行する
       // iPhone は曲の情報 (歌詞の行) を入れ替えるたびに、車の画面の時間を 0:00 に戻してしまう →
       // 入れ替えたその場で「今の位置」を送り直す (0:00 と本当の位置を行ったり来たりするチカチカを防ぐ)
       if (phoneOnly() && !vSwap.current) {
@@ -296,7 +297,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   }, []);
   useEffect(() => {
     // 位置は「今鳴っている audio の本当の位置」を送る (覚えている pos は少し古いことがあり、行ったり来たりの元になる)
-    try { if ("mediaSession" in navigator && dur > 0 && !vSwap.current) { const p = phoneOnly() ? el().currentTime || pos : pos; navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(p, dur), playbackRate: 1 }); } } catch { /* ignore */ }
+    try { if ("mediaSession" in navigator && dur > 0 && !vSwap.current) { const p = phoneOnly() ? el().currentTime : pos; navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(p, dur), playbackRate: 1 }); } } catch { /* ignore */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, dur]);
   // 今の曲と位置を 3 秒ごとに覚えておく (iPhone が画面ごと読み直しても、同じ曲の続きから再開できるように)
@@ -339,13 +340,13 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       if (!has(p, l)) { const alt = has(p, "en") ? "en" : (tracks.find((x) => x.purpose === p)?.lang as MLang | undefined); if (alt) l = alt; }
       dropBoost(); setQueue([]); lastId.current = null; const L = tracks.filter((x) => x.purpose === p && x.lang === l);
       setCur({ p, l, i: 0 }); if (L.length) { const tr = L.sort((a, b) => a.sort - b.sort)[0]; lastId.current = tr.id; void load(tr, true); } },
-    /** アンドロイドの声の間は音楽を 50% に (声が終わったらゆっくり戻す) */
+    /** アンドロイドの声の間は音楽を 20% に (声が終わったらゆっくり戻す) */
     /** タップの中で呼ぶ (あとで自動で流すときのため) */
     prime,
     duck(on: boolean) {
       duckWanted.current = on; if (!playing || switching.current) return;
       if (on && onPlain.current && graph.current && document.visibilityState === "visible") { backToMain(); return; }
-      fadeTo(on ? vol.current * 0.5 : vol.current, on ? 300 : 900);
+      fadeTo(on ? vol.current * 0.2 : vol.current, on ? 300 : 900);
     },
     /** 画面が消えている・ほかのアプリを使っている間でも、このスマホで声を鳴らせるか
      *  (iPhone は裏に回ると Web Audio が止まる。普通の audio 要素なら鳴り続ける) */
@@ -407,7 +408,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       if (prepSafety.current) clearTimeout(prepSafety.current); prepSafety.current = null;
       if (boost.current) return;
       const a = el();
-      if (p.wasPlaying) { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.5 : vol.current, 1500)).catch(() => {}); } else setLevel(vol.current);
+      if (p.wasPlaying) { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 1500)).catch(() => {}); } else setLevel(vol.current);
       setTimeout(settle, 1600);
     },
     /** full = true: 小さい音から上げずに、最初から普通の音量で始める (点火の瞬間に合わせる) */
@@ -425,7 +426,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       if (playing) { fadeTo(0, outMs); setTimeout(() => { if (boost.current === me && !el().loop) a0.pause(); }, outMs + 20); }
       setTimeout(async () => {
         if (boost.current !== me) return; const a = el(); const src = await cachedUrl(tr.url);
-        a.loop = true; a.src = src; const go = () => { try { a.currentTime = tr.startSec || 0; } catch { /* ignore */ } route(); if (full) { setLevel(duckWanted.current ? vol.current * 0.5 : vol.current); a.play().catch(() => {}); } else { setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.5 : vol.current, 1500)).catch(() => {}); } setTimeout(settle, full ? 100 : 1600); };
+        a.loop = true; a.src = src; const go = () => { try { a.currentTime = tr.startSec || 0; } catch { /* ignore */ } route(); if (full) { setLevel(duckWanted.current ? vol.current * 0.2 : vol.current); a.play().catch(() => {}); } else { setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 1500)).catch(() => {}); } setTimeout(settle, full ? 100 : 1600); };
         if (a.readyState >= 1) go(); else a.addEventListener("loadedmetadata", go, { once: true });
       }, Math.max(outMs + 30, delayMs));
       // 念のため: 橋の終わりが分からなくても 8 分で元の曲へ戻す
@@ -445,7 +446,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
         const a = el(); a.pause(); a.loop = false; boost.current = null;
         if (!b.url) { setLevel(vol.current); switching.current = false; return; }
         a.src = await cachedUrl(b.url);
-        const go = () => { try { a.currentTime = b.pos; } catch { /* ignore */ } if (b.wasPlaying) { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.5 : vol.current, 1500)).catch(() => {}); } else setLevel(vol.current); setTimeout(settle, 1600); };
+        const go = () => { try { a.currentTime = b.pos; } catch { /* ignore */ } if (b.wasPlaying) { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 1500)).catch(() => {}); } else setLevel(vol.current); setTimeout(settle, 1600); };
         if (a.readyState >= 1) go(); else a.addEventListener("loadedmetadata", go, { once: true });
       }, 2100);
     },
