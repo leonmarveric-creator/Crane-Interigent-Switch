@@ -154,7 +154,7 @@ test("Summer room guide: room keypad, turning steps, opposite-knob warning, smar
   for (const l of ["ja", "zh", "en", "ko"]) for (const k of ["t4", "t5", "t6", "t7", "d7", "t8", "d8", "k1", "k2", "rec", "p21", "p22", "p23", "p51", "p52", "p53", "c2", "c5", "tr", "tl"]) assert.ok(K.GUIDE_T[l][k], l + k);
   const g = read("components", "cabin", "cabinGuide.ts");
   assert.match(g, /id="gdPr2"/); assert.match(g, /id="gdPr5"/); assert.match(g, /pr\("gdPr5", 3\)/, "turning steps light in order");
-  assert.match(g, /\[7, "r4", a7\]/, "opposite-knob warning scene"); assert.match(g, /show\(8\); await Promise\.all\(\[say\("smart"\)/, "smart-key QR scene");
+  assert.match(g, /\[7, "r4", a7\]/, "opposite-knob warning scene"); assert.match(g, /show\(8\); await step\("smart"/, "smart-key QR scene");
   assert.match(g, /card\(n0 \+ 1, cls, ""[^\n]*T\.c5/, "summary carries the room turning steps"); assert.match(g, /gcRec/);
   const css = read("app", "cabin", "cabin.css");
   for (const c of [".gdPr", ".gdSmart", ".gdQs", ".gcRec"]) assert.ok(css.includes(c), c);
@@ -185,10 +185,12 @@ test("arrival screen: separate guides (entrance / room / restroom), restroom has
   assert.match(g, /export type GuideScope = "all" \| "ent" \| "room"/);
 });
 
-test("voices always play on iPad: every player is unlocked on the first tap and retried once; room photo is labelled as a photo", () => {
+test("guide players unlock on the first tap and room photo is labelled as a photo", () => {
   const eng = read("components", "cabin", "cabinEngine.ts");
   assert.match(eng, /ai\.preload\(\); ai\.unlock\(\); guide\.unlock\(\); toilet\.unlock\(\);/);
-  for (const f of ["cabinAi.ts", "cabinGuide.ts", "cabinToilet.ts", "cabinEngine.ts"]) assert.match(read("components", "cabin", f), /playSafe\(/, f);
+  for (const f of ["cabinAi.ts", "cabinEngine.ts"]) assert.match(read("components", "cabin", f), /playSafe\(/, f);
+  for (const f of ["cabinGuide.ts", "cabinToilet.ts"]) assert.match(read("components", "cabin", f), /createGuideAudio\(/, f);
+  assert.match(read("lib", "cabinGuideAudio.ts"), /playSafe\(/);
   assert.ok(!read("components", "cabin", "cabinMarkup.ts").includes("● LIVE"), "no LIVE label on the room photo");
   assert.match(eng, /ja: "📷 イメージ写真"/);
 });
@@ -336,7 +338,7 @@ test("music: 次に流す (queue) plays after the current song; voice ducking st
   assert.match(m, /next\(\) \{ const n = nextIndex\(\);/, "⏭ also plays the queued song first");
   assert.match(m, /enqueue\(i: number\)/); assert.match(m, /queueUp\(id: string\)/); assert.match(m, /dequeue\(id: string\)/);
   assert.match(m, /if \(on && onPlain\.current && graph\.current && document\.visibilityState === "visible"\) \{ backToMain\(\); return; \}/, "a voice brings the music back to the duckable player");
-  assert.match(m, /toMain\(\(\) => duckWanted\.current \? vol\.current \* 0\.5 : vol\.current\)/, "the latest voice state determines the restored volume");
+  assert.match(m, /toMain\(\(\) => duckWanted\.current \? vol\.current \* 0\.2 : vol\.current\)/, "the latest voice state determines the restored volume");
   assert.match(m, /流れているまま画面に戻ったとき: 切り替えない/, "no switch (no gap) when returning to the screen");
   assert.match(m, /もう一方 \(画面が消えたとき用\) にも同じ曲を読み込んでおく/, "the background player is pre-loaded");
 });
@@ -358,7 +360,7 @@ test("ASTRAEA voices: original files by default, made clearer on the phone only 
   for (const u of ["/cabin/audio/en-boost-on.mp3", "/cabin/audio/ai/bridge-0.mp3", "/cabin/audio/dh/boostIn.mp3", "/cabin/audio/ai/topspeed-1.mp3"]) assert.ok(BOOST_VOICE.test(u), u);
   for (const u of ["/cabin/audio/en-arrive.mp3", "/cabin/audio/ai/bye-0.mp3", "/cabin/audio/dh/home.mp3"]) assert.ok(!BOOST_VOICE.test(u), u);
   assert.match(rv, /s\.connect\(h\.clear\?\.\(it\.u\) \? clearChain\(AC!\) : AC!\.destination\)/, "clearer only when chosen");
-  assert.match(c, /clear: \(u\) => voiceClear\(u, voiceModeNow\)/);
+  assert.match(c, /clear: \(u\) => mRef\.current\.inBoost\(\) \|\| voiceClear\(u, voiceModeNow\)/);
   assert.match(sw, /\\\/cabin\\\/audio\\\/\.\+\\\.mp3\$/, "phone keeps the voices");
   assert.match(sw, /type !== "precache"/);
   // 一覧が今のファイルと合っている (声を足したら node scripts/cabin-audio-list.mjs)

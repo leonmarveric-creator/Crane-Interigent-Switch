@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
   if (error) return J({ ok: false, error: /voice_q/.test(error.message) ? "SETUP" : error.message });
   if (!data || (data as any).status !== "active") return J({ ok: true, active: false, items: [] });
   const now = Date.now();
-  const items = (Array.isArray((data as any).voice_q) ? (data as any).voice_q : []).filter((x: any) => x && Number(x.n) > after && now - Number(x.n) < 20000);
+  // Realtime can advance the voice cursor before polling sees an older cancellation.
+  const items = (Array.isArray((data as any).voice_q) ? (data as any).voice_q : []).filter((x: any) => x && (x.s === "#voice-cancel" || Number(x.n) > after) && now - Number(x.n) < 20000);
   return J({ ok: true, active: true, items, now });
 }

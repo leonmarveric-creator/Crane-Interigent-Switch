@@ -9,7 +9,7 @@ import { HOLO_PAGE, HOLO_LEN_MS, isHoloSfx, isHoloVoice, holoQs, type HoloRoom }
 
 export interface Holo { on(): boolean; start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }): boolean; stop(): void; eta(min: number): void }
 
-export function createHolo(c: { host: () => HTMLElement | null; say: (k: string) => void; sfx: (k: string) => void; onEnd?: () => void }): Holo {
+export function createHolo(c: { host: () => HTMLElement | null; say: (k: string) => void; sfx: (k: string) => void; beforeStart?: () => void; onEnd?: () => void }): Holo {
   let fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], opts: { room: HoloRoom; lang: string; ac: string; eta: number | null } | null = null;
   const send = (m: Record<string, unknown>) => { try { fr?.contentWindow?.postMessage({ holo: 1, ...m }, location.origin); } catch { /* */ } };
   function onMsg(e: MessageEvent) {
@@ -37,6 +37,7 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
   }
   function start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }) {
     const host = c.host(); if (!host || fr) return false;
+    c.beforeStart?.();
     fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo"); fxLogStart("holo", () => (fr?.contentWindow as Window | null) ?? null, { safe: fxSafe("holo") });
     fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ).replace("q=lite&xs=1", "q=ul&xs=1") /* スマホ: 粒は少なめ (メモリを減らす)・画素 0.8 倍 */ + (fxSafe("holo") ? "&safe=1" : "") : (fxSafe("holo") ? "?safe=1" : "")); fr.title = "Crane Nest hologram";
     fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;

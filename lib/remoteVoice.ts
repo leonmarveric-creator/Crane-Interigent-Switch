@@ -13,6 +13,12 @@
  */
 import { rtJoinMsg, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
+import { createDepartureReceiver } from "@/lib/departRelay";
+import { createDepartureAudioPlayer } from "@/lib/departureAudio";
+import { createSecureChannel } from "@/lib/departSecure";
+import { loadDepartureKey } from "@/lib/departKey";
+import { createReadiness } from "@/lib/departReadiness";
+import { createVoiceCancellation } from "@/lib/voiceCancellation";
 export interface RemoteVoice { stop(): void; busy(): boolean; /** iPad の声を受け取れている (最近の問い合わせが成功) */ ok(): boolean; /** iPad と直接つながっている (回線がつながり、iPad の印が最近届いた) */ direct(): boolean }
 /** 効果音の印 (声の順番待ちに入れず、すぐ重ねて鳴らす・音楽も下げない) */
 export const SFX_MARK = "#sfx";
@@ -20,6 +26,17 @@ export const SFX_MARK = "#sfx";
 const STALE_MS = 4300;
 let AC: AudioContext | null = null;
 const cache = new Map<string, Promise<AudioBuffer | null>>();
+const fxBuses = new WeakMap<AudioContext, GainNode>();
+/** 効果音だけを大きくし、同時に鳴った音のピークを抑える。声・音楽はこの経路を通さない。 */
+function fxBus(ac: AudioContext): GainNode {
+  const existing = fxBuses.get(ac); if (existing) return existing;
+  const gain = ac.createGain(); gain.gain.value = 1.8;
+  const compressor = ac.createDynamicsCompressor();
+  compressor.threshold.value = -4; compressor.knee.value = 0; compressor.ratio.value = 20;
+  compressor.attack.value = .001; compressor.release.value = .08;
+  gain.connect(compressor); compressor.connect(ac.destination); fxBuses.set(ac, gain);
+  return gain;
+}
 export function unlockRemoteVoice() {
   playbackSession();
   try {
@@ -57,7 +74,7 @@ function load(u: string): Promise<AudioBuffer | null> {
 }
 export function startRemoteVoice(tripId: string, h: {
   /** 画面が消えている・ほかのアプリを使っている間の鳴らし方 (Web Audio は iPhone が裏で止めるので、普通の audio 要素で鳴らす。DriverMusic の voiceOver) */
-  bg?: { ready(): boolean; play(u: string, started: () => void): Promise<boolean> };
+  bg?: { ready(): boolean; play(u: string, started: () => void, signal?: AbortSignal): Promise<boolean> };
   /** この声を聞き取りやすくするか (lib/cabinVoice) */ clear?: (u: string) => boolean; onStart?: () => void; onEnd?: () => void; onSetup?: () => void; /** 声を鳴らす直前 (どの声か) */ onPlay?: (u: string) => void; /** iPhone が音を止めていて鳴らせなかった (指で画面に触れると戻る) */ onBlocked?: () => void } = {}): RemoteVoice {
   let okAt = 0, heardAt = 0, pollAt = 0;
   /* iPad と直接 (Supabase Realtime): 声・返事・「鳴らせます」の印を回線でやり取りし、サーバーへは 5 秒に 1 回の確認だけにする。
@@ -66,6 +83,8 @@ export function startRemoteVoice(tripId: string, h: {
   let live = true, last = 0, playing = 0, busy = false, setupSaid = false; const lastU = new Set<string>();
   let ack = 0, ackSent = 0, skew = 0; // ack: 鳴らし始めた声の番号 / skew: サーバーの時計 − このスマホの時計
   const q: { u: string; n: number; l?: boolean }[] = [];
+  let activeN = 0, activeStop: (() => void) | null = null;
+  const canceled = createVoiceCancellation(() => Date.now() + skew, (n: number) => { if (activeN === n) activeStop?.(); });
   /* スマホだけのとき: 車内画面 (同じ iPhone の中の /cabin?phone=1) から声を直接受け取る。サーバーを往復しない */
   let localAt = 0; const W = window as any;
   const localOn = () => Date.now() - localAt < 15000;
@@ -97,22 +116,25 @@ export function startRemoteVoice(tripId: string, h: {
     else try { h.onBlocked?.(); } catch { /* 通知の失敗でキューを止めない */ }
   };
   async function pump() {
-    if (busy || !q.length || !AC) return; busy = true; const it = q.shift()!; let didStart = false;
+    if (busy || !q.length || !AC) return; busy = true; const it = q.shift()!; let didStart = false; activeN = it.n;
     try {
-      if (!fresh(it.n)) { /* 遅れて届いた声は iPad が鳴らしている */ }
+      if (!fresh(it.n) || canceled.has(it.n)) { /* 古い声や取り消された声は鳴らさない */ }
       else if (hidden() && h.bg?.ready()) {
         // 裏に回っている (ほかのアプリ・画面オフ): 普通の audio 要素で鳴らす。鳴らせなければ iPad が代わりに話す
-        const ok = await h.bg.play(it.u, () => started(it.n, it.u, it.l));
-        if (!ok && (it.l || ack < it.n)) blocked(it);
+        const controller = new AbortController(); activeStop = () => controller.abort();
+        if (canceled.has(it.n)) controller.abort();
+        const ok = await h.bg.play(it.u, () => { if (!canceled.has(it.n)) started(it.n, it.u, it.l); }, controller.signal);
+        if (!ok && !canceled.has(it.n) && (it.l || ack < it.n)) blocked(it);
       }
-      else if (!(await resume())) { blocked(it); } // 鳴らしたことにしない → iPad (スマホだけなら車内画面) が代わりに鳴らす
+      else if (!(await resume())) { if (!canceled.has(it.n)) blocked(it); } // 鳴らしたことにしない → iPad (スマホだけなら車内画面) が代わりに鳴らす
       else {
         const buf = await load(it.u);
-        if (buf && live && fresh(it.n)) {
+        if (buf && live && fresh(it.n) && !canceled.has(it.n)) {
           // 読み込み中に iOS が音を中断することがある。再開できなければ返事せず代役に任せる。
-          if (!(await resume())) { blocked(it); }
-          else if (live && fresh(it.n)) {
+          if (!(await resume())) { if (!canceled.has(it.n)) blocked(it); }
+          else if (live && fresh(it.n) && !canceled.has(it.n)) {
             const s = AC!.createBufferSource(); s.buffer = buf; s.connect(h.clear?.(it.u) ? clearChain(AC!) : AC!.destination);
+            activeStop = () => { try { s.stop(); } catch { /* already stopped */ } };
             const ended = new Promise<void>((ok) => { s.onended = () => ok(); setTimeout(ok, buf.duration * 1000 + 500); });
             s.start(); didStart = true;
             started(it.n, it.u, it.l); // 再生開始に成功してから返事する (失敗時に iPad が声を消さない)
@@ -122,22 +144,46 @@ export function startRemoteVoice(tripId: string, h: {
           }
         }
       }
-    } catch { if (!didStart) blocked(it); }
-    finally { busy = false; void pump(); }
+    } catch { if (!didStart && !canceled.has(it.n)) blocked(it); }
+    finally { activeStop = null; activeN = 0; busy = false; void pump(); }
   }
   async function playFx(u: string) {
     try {
       if (!AC || !live || !(await resume())) return;
       const buf = await load(u); if (!buf || !live) return;
-      const s = AC.createBufferSource(); s.buffer = buf; s.connect(AC.destination); s.start();
+      const s = AC.createBufferSource(); s.buffer = buf; s.connect(fxBus(AC)); s.start();
     } catch { /* 鳴らせなくても続ける */ }
   }
+  // Departure cues are authenticated and played on the same unlocked phone audio context.
+  let departurePlayer: ReturnType<typeof createDepartureAudioPlayer> | null = null;
+  const secure = createSecureChannel({ crypto: globalThis.crypto, load: (slot?: number) => loadDepartureKey(tripId, slot), now: Date.now, connected: rtOn,
+    send: (event: string, payload: unknown) => rtSend(CABIN_CH, event, payload),
+    receive: (event: string, payload: any) => {
+      if (event === "voice-cancel") {
+        const at = Number(payload?.at), now = secure.now();
+        if (payload?.t === tripId && Number.isFinite(at) && at <= now + 5000 && now - at <= 5000) canceled.cancel(Number(payload.n));
+      } else departure.receive(event, payload);
+    },
+  });
+  const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(),
+    send: (event, payload) => secure.send(event, payload),
+    player: {
+      prepare: async (scene) => { if (!AC || !voiceReady() || hidden()) return false; departurePlayer ||= createDepartureAudioPlayer({ audioContext: AC, onVoiceStart: h.onStart, onVoiceEnd: h.onEnd }); return departurePlayer.prepare(scene); },
+      voice: (name) => departurePlayer?.voice(name) ?? false,
+      fx: (name, args) => departurePlayer?.fx(name, args) ?? false,
+      ticks: (duration, interval) => departurePlayer?.ticks(duration, interval) ?? false,
+      stop: () => { departurePlayer?.stop(); departurePlayer = null; },
+    },
+  });
+  const departureReady = createReadiness(() => secure.prepare(), Date.now);
+  void departureReady();
   // 画面が戻ったら音も戻す (指で押したあとなら、iPhone は resume を許す)
   const onVis = () => { if (document.visibilityState === "visible") void resume(); };
   document.addEventListener("visibilitychange", onVis);
-  function take(items: any[], l?: boolean) {
+  function take(items: any[], l?: boolean, trusted = false) {
     // 同じ番号 (同時に送った効果音と声) でも、中身が違えば両方鳴らす
-    for (const it of items.filter((x: any) => Number(x.n) > last || (Number(x.n) === last && !lastU.has(String(x.u))))) {
+    for (const it of items.filter((x: any) => x.s === "#voice-cancel" ? trusted : Number(x.n) > last || (Number(x.n) === last && !lastU.has(String(x.u))))) {
+      if (it.s === "#voice-cancel") { canceled.cancel(Number(it.target)); continue; }
       if (Number(it.n) > last) lastU.clear();
       last = Math.max(last, Number(it.n)); lastU.add(String(it.u));
       if (it.s === SFX_MARK) try { h.onPlay?.(String(it.u)); } catch { /* */ } // 何が鳴るかを知らせる (BOOST の準備の合図・起動の効果音)
@@ -147,7 +193,10 @@ export function startRemoteVoice(tripId: string, h: {
     void pump();
   }
   rtJoinMsg(CABIN_CH, () => {}, (ev, p) => {
-    if (!live || !p || p.t !== tripId) return;
+    if (!live || !p) return;
+    if (ev === "voice-cancel") { void departureReady().then((ready: boolean) => { if (live && ready) void secure.receive(ev, p); }); return; }
+    if (ev === "dep") { void departureReady().then((ready: boolean) => { if (live && ready) void secure.receive(ev, p); }); return; }
+    if (p.t !== tripId) return;
     if (ev === "hb") { heardAt = Date.now(); return; }
     if (ev === "v" && p.u && Number(p.n) > 0) { heardAt = Date.now(); take([{ u: p.u, s: p.s, n: Number(p.n) }]); }
   });
@@ -156,6 +205,8 @@ export function startRemoteVoice(tripId: string, h: {
     localAt = Date.now(); const n = Math.max(last + 1, Math.round(Date.now() + skew)); // 番号はサーバーの時計に合わせる (古い声の判定に使う)
     take([{ u: p.u, s: p.s, n }], true); return n;
   };
+  const localCancel = (n: number) => { if (live) canceled.cancel(n); };
+  W.__cabLocalCancel = localCancel;
   const pr = setInterval(() => { if (live && !localOn()) rtSend(CABIN_CH, "pr", { t: tripId, ready: ready() }); }, 2000);
   const iv = setInterval(async () => {
     if (!live) return;
@@ -168,10 +219,10 @@ export function startRemoteVoice(tripId: string, h: {
     if (!r?.ok) { if (r?.error === "SETUP" && !setupSaid) { setupSaid = true; h.onSetup?.(); } return; }
     if (typeof r.now === "number") skew = Number(r.now) - Date.now();
     if (!last) last = Number(r.now) - 3000; // 最初は 3 秒前より新しいものだけ (時計はサーバーのもの)
-    take(r.items ?? []);
+    take(r.items ?? [], false, true);
   }, 1000);
   return {
-    stop() { live = false; clearInterval(iv); clearInterval(pr); q.length = 0; document.removeEventListener("visibilitychange", onVis); if (W.__cabLocalVoice) W.__cabLocalVoice = null; },
+    stop() { live = false; departure.stop(); secure.stop(); clearInterval(iv); clearInterval(pr); q.length = 0; canceled.clear(); activeStop?.(); document.removeEventListener("visibilitychange", onVis); if (W.__cabLocalVoice) W.__cabLocalVoice = null; if (W.__cabLocalCancel === localCancel) W.__cabLocalCancel = null; },
     busy: () => busy || q.length > 0,
     ok: () => Date.now() - okAt < 6000 || (direct() && Date.now() - okAt < 12000),
     direct,

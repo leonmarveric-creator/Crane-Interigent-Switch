@@ -4,7 +4,7 @@
 (function(){var s=(window.__Q||location.search||"")+"",m=s.match(/[?&]q=(std|lite|ul)/),q=m?m[1]:(/[?&](lite|lt)=?1?/.test(s)?"lite":"std");window.__HQ=q;
  var X=/[?&]xs=1/.test(s);if(q!=="std"){var pr=X?0.7:q==="ul"?0.6:1;try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return pr},configurable:true})}catch(e){}
   var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t)){o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"})}return gc.call(this,t,o)}}
- if(q==="ul"||X){var raf=window.requestAnimationFrame.bind(window),P=X?1000/24:1000/30;window.requestAnimationFrame=function(cb){return raf(function f(t){if(Math.floor(t/P)===Math.floor((t-1000/60)/P))return raf(f);cb(t)})}}
+ if(q==="ul"||X){var raf=window.requestAnimationFrame.bind(window),P=X?1000/24:1000/30,last=new WeakMap();window.requestAnimationFrame=function(cb){return raf(function f(t){var frame=Math.floor(t/P);if(last.get(cb)===frame)return raf(f);last.set(cb,frame);cb(t)})}}
  var n=0,t0=0;(function c(t){window.requestAnimationFrame(c);n++;if(t-t0>1000){window.__fps=n;n=0;t0=t}})(0)})();
 </script>
 <script>/* 落ちないための見張り: xs=1 は大きな画像を半分の大きさで読む / safe=1 (前に落ちた演出) はさらに軽く / 3D が止まったら親に知らせてすぐ閉じる */
@@ -164,5 +164,5 @@ body{background:var(--void);color:var(--ink);font-family:var(--jp)}
 <div id="glitch"></div>
 <div id="sub"><canvas id="vring" width="116" height="116"></canvas><div><small>ASTRAEA</small><span id="subJa"></span><span id="subEn"></span></div></div>
 
-<script src="/cabin/holo/holo.js?v=674f4f0643"></script>
+<script src="/cabin/holo/holo.js?v=6441c55eca"></script>
 </body></html>

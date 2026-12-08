@@ -179,9 +179,9 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     // 車内 iPad の声 (ASTRAEA・道案内) をこのスマホで鳴らす (Bluetooth で車のスピーカーへ)。話している間は音楽を小さく
     const rv = startRemoteVoice(trip.id, {
       // ほかのアプリを使っている・画面が消えている間も、音楽と同じ audio 要素で ASTRAEA の声を鳴らす (iPhone は裏で Web Audio を止めるため)
-      bg: { ready: () => mRef.current.bgVoiceReady(), play: (u, started) => mRef.current.voiceOver(u, started) },
+      bg: { ready: () => mRef.current.bgVoiceReady(), play: (u, started, signal) => mRef.current.voiceOver(u, started, signal) },
       // 聞き取りやすくする声 (設定: BOOST のときだけ / いつも / 使わない)
-      clear: (u) => voiceClear(u, voiceModeNow),
+      clear: (u) => mRef.current.inBoost() || voiceClear(u, voiceModeNow),
       // ブースト開始のセリフと一緒に BOOST の曲を始め、完了のセリフと一緒にフェードアウト (元の曲へ)
       onPlay: (u) => {
         // 準備の合図 → 曲をゆっくり止める。効果音 (起動) → 5.2 秒後の点火の瞬間に、BOOST の曲を普通の音量で始める (回送の BOOST は準備が無いので今までどおり)

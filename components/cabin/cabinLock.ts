@@ -8,9 +8,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { LOCK_IMG, LOCK_T, LOCK_VOICE, lockAudio, type LockKey } from "@/lib/cabinLock";
 import type { GLang } from "@/lib/cabinGeo";
-import { playSafe, unlockAudio, stopVoice } from "@/lib/cabinAudio";
+import { unlockAudio } from "@/lib/cabinAudio";
+import { createGuideAudio, type GuideAudioRelay } from "@/lib/cabinGuideAudio";
 
-export interface LockCtx {
+export interface LockCtx extends GuideAudioRelay {
   stage: HTMLElement;
   lang: () => GLang;
   ac: () => AudioContext | null;
@@ -63,18 +64,27 @@ export function createLock(c: LockCtx): LockGuide {
   const el = new Audio();
   let run = 0, onNow = false, closeT: ReturnType<typeof setTimeout> | null = null;
 
-  const tone = (f: number, t: number, d: number, v: number) => {
+  const localTone = (f: number, t: number, d: number, v: number) => {
     const ctx = c.ac(); if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = f; g.gain.setValueAtTime(v, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + d);
     o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + d + 0.05);
   };
+  const audio = createGuideAudio({ ...c, el, localTone });
+  const tone = audio.tone;
   const click = () => { tone(2200, 0, 0.03, 0.06); tone(900, 0.03, 0.06, 0.05); };
   const wait = (ms: number, r: number) => new Promise<boolean>((ok) => setTimeout(() => ok(r === run), ms));
-  function say(k: LockKey) {
+  function say(k: LockKey, onStart?: () => void) {
     const L = c.lang(), s = LOCK_VOICE[k];
-    $("lkSub").innerHTML = [...s[L]].map((ch, i) => `<span style="animation-delay:${i * 22}ms">${esc(ch)}</span>`).join("");
-    $("lkEn").textContent = L === "en" ? "" : s.en;
-    return new Promise<void>((ok) => { el.src = lockAudio(k); el.onended = () => ok(); el.onerror = () => ok(); playSafe(el, () => c.ac(), () => ok()); setTimeout(ok, 22000); });
+    return audio.say(lockAudio(k), s.en, () => {
+      $("lkSub").innerHTML = [...s[L]].map((ch, i) => `<span style="animation-delay:${i * 22}ms">${esc(ch)}</span>`).join("");
+      $("lkEn").textContent = L === "en" ? "" : s.en;
+      onStart?.();
+    });
+  }
+  async function step(k: LockKey, animate: (r: number) => Promise<void>, r: number, ms: number) {
+    let motion: Promise<unknown> = Promise.resolve();
+    await say(k, () => { motion = Promise.all([animate(r), wait(ms, r)]); });
+    if (r === run) await motion;
   }
   function show(n: number) {
     host.querySelectorAll<HTMLElement>(".gdS").forEach((e) => e.classList.toggle("on", Number(e.dataset.s) === n));
@@ -123,19 +133,19 @@ export function createLock(c: LockCtx): LockGuide {
     c.duck(40); texts(); c.ac();
     host.classList.add("on"); c.stage.classList.add("gd-on"); if (closeT) clearTimeout(closeT);
     show(0); await say("intro"); if (r !== run) return;
-    show(0); await Promise.all([say("k0"), typeIn(r), wait(7000, r)]); if (r !== run) return;
+    show(0); await step("k0", typeIn, r, 7000); if (r !== run) return;
     if (!(await wait(700, r))) return;
     frame("l", 1);
-    show(1); await Promise.all([say("k1"), anim("l", r), wait(6500, r)]); if (r !== run) return;
+    show(1); await step("k1", (id) => anim("l", id), r, 6500); if (r !== run) return;
     if (!(await wait(700, r))) return;
-    show(2); await Promise.all([say("k2"), anim("u", r), wait(6000, r)]); if (r !== run) return;
+    show(2); await step("k2", (id) => anim("u", id), r, 6000); if (r !== run) return;
     if (!(await wait(700, r))) return;
     show(3); tone(880, 0, 0.1, 0.05); tone(1320, 0.1, 0.2, 0.04); await say("sum"); if (r !== run) return;
     // まとめはしばらく出しておく (読む・見る時間)。✕ でいつでも閉じられる
     closeT = setTimeout(stop, 14000);
   }
   function stop() {
-    run++; onNow = false; stopVoice(el); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
+    run++; onNow = false; audio.stop(); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
   }
   $("lkX").onclick = (e: Event) => { e.stopPropagation(); stop(); };
   host.onclick = (e) => e.stopPropagation();

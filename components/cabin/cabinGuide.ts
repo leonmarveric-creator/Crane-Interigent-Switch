@@ -6,11 +6,12 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import QRCode from "qrcode";
-import { playSafe, unlockAudio, stopVoice } from "@/lib/cabinAudio";
+import { unlockAudio } from "@/lib/cabinAudio";
+import { createGuideAudio, type GuideAudioRelay } from "@/lib/cabinGuideAudio";
 import { GUIDE_T, GUIDE_VOICE, guideAudio, type GuideKey, type RoomGuide } from "@/lib/cabinAiTalk";
 import type { GLang } from "@/lib/cabinGeo";
 
-export interface GuideCtx {
+export interface GuideCtx extends GuideAudioRelay {
   root: HTMLElement; stage: HTMLElement;
   lang: () => GLang;
   code: () => string | null;        // エントランスの暗証番号 (無ければ null)
@@ -81,17 +82,26 @@ export function createGuide(c: GuideCtx): Guide {
   let run = 0, onNow = false, closeT: ReturnType<typeof setTimeout> | null = null;
   const code = () => (c.code() || "").replace(/\D/g, "");
 
-  const tone = (f: number, t: number, d: number, v: number) => {
+  const localTone = (f: number, t: number, d: number, v: number) => {
     const ctx = c.ac(); if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = f; g.gain.setValueAtTime(v, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + d);
     o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + d + 0.05);
   };
+  const audio = createGuideAudio({ ...c, el, localTone });
+  const tone = audio.tone;
   const wait = (ms: number, r: number) => new Promise<boolean>((ok) => setTimeout(() => ok(r === run), ms));
-  function say(k: GuideKey) {
+  function say(k: GuideKey, onStart?: () => void) {
     const L = c.lang(), s = GUIDE_VOICE[k] as Record<GLang, string>;
-    $("gdSub").innerHTML = [...s[L]].map((ch, i) => `<span style="animation-delay:${i * 22}ms">${esc(ch)}</span>`).join("");
-    $("gdEn").textContent = L === "en" ? "" : s.en;
-    return new Promise<void>((ok) => { el.src = guideAudio(k); el.onended = () => ok(); el.onerror = () => ok(); playSafe(el, () => c.ac(), () => ok()); setTimeout(ok, 22000); });
+    return audio.say(guideAudio(k), s.en, () => {
+      $("gdSub").innerHTML = [...s[L]].map((ch, i) => `<span style="animation-delay:${i * 22}ms">${esc(ch)}</span>`).join("");
+      $("gdEn").textContent = L === "en" ? "" : s.en;
+      onStart?.();
+    });
+  }
+  async function step(k: GuideKey, animate: (r: number) => Promise<void>, r: number, ms: number) {
+    let motion: Promise<unknown> = Promise.resolve();
+    await say(k, () => { motion = Promise.all([animate(r), wait(ms, r)]); });
+    if (r === run) await motion;
   }
   function show(n: number) {
     host.querySelectorAll<HTMLElement>(".gdS").forEach((e) => e.classList.toggle("on", Number(e.dataset.s) === n));
@@ -201,16 +211,16 @@ export function createGuide(c: GuideCtx): Guide {
     for (const [n, k, a] of steps) {
       if (n === 1 && !code()) continue; // 暗証番号が登録されていなければ ① は飛ばす
       if (n === 4) { show(4); await say("room"); if (r !== run) return; }
-      show(n); await Promise.all([say(k), a(r), wait(7500, r)]); if (r !== run) return;
+      show(n); await step(k, a, r, 7500); if (r !== run) return;
       if (!(await wait(800, r))) return;
     }
-    if ((ent && c.keyUrl()) || (hasRoom && c.roomUrl()) || (ent && c.roomUrl())) { show(8); await Promise.all([say("smart"), wait(9000, r)]); if (r !== run) return; if (!(await wait(600, r))) return; }
+    if ((ent && c.keyUrl()) || (hasRoom && c.roomUrl()) || (ent && c.roomUrl())) { show(8); await step("smart", async () => {}, r, 9000); if (r !== run) return; if (!(await wait(600, r))) return; }
     show(9); const f = $("gdFlash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); tone(2000, 0, 0.05, 0.05);
     await say("photo");
     closeT = setTimeout(stop, 120000); // 写真の画面は 2 分で閉じる
   }
   function stop() {
-    run++; onNow = false; stopVoice(el); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
+    run++; onNow = false; audio.stop(); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
   }
   $("gdX").onclick = (e: Event) => { e.stopPropagation(); stop(); };
   host.onclick = (e) => e.stopPropagation();
