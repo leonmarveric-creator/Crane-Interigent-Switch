@@ -16,7 +16,7 @@ export function createTransitBtn(c: { lang: () => GLang }): TransitBtn {
 .trnOv{position:fixed;inset:0;z-index:2147483647;background:#000}.trnOv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .trnOv .x{position:absolute;right:calc(env(safe-area-inset-right,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:44px;height:44px;border-radius:50%;border:1px solid rgba(159,233,255,.5);background:rgba(6,12,20,.85);color:#e9f6ff;font-size:18px}`;
     document.head.appendChild(s); };
-  function close() { if (!ov) return; window.removeEventListener("message", onMsg); ov.remove(); ov = null; }
+  function close() { if (!ov) return; window.removeEventListener("message", onMsg); try { const f = ov.querySelector("iframe"); Reflect.get(f?.contentWindow ?? {}, "__transitDispose")?.(); } catch { /* iframe may not have finished loading */ } ov.remove(); ov = null; }
   function onMsg(e: MessageEvent) { if (e.origin === location.origin && e.data?.transit === "close") close(); }
   function open() {
     if (!st || ov) return;

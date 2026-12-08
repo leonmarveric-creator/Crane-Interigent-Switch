@@ -1097,8 +1097,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     stage.style.width = W + "px"; stage.style.height = H + "px";
     const s = Math.min(window.innerWidth / W, window.innerHeight / H);
     stage.style.transform = `translate(-50%,-50%) scale(${s})`;
-    MAP.invalidateSize();
-    if (was !== port + "" + stage.dataset.fit) requestAnimationFrame(() => {
+    const layoutChanged = was !== port + "" + stage.dataset.fit;
+    // スマホで向きが変わったときは、次のフレームで確定した寸法に一度だけ合わせる。
+    if (!(window as any).__CAB_LITE || !layoutChanged) MAP.invalidateSize();
+    if (layoutChanged) requestAnimationFrame(() => {
       MAP.invalidateSize();
       if (trip) { if (carLL) MAP.panTo(carLL, { animate: false }); else MAP.fitBounds(L.latLngBounds(R.pts.concat([room?.home ?? CRANE_NEST])).pad(0.18)); }
       if (ptOn) startPtc();

@@ -1141,7 +1141,7 @@ const mmss=l=>{const s=Math.max(0,Math.round(l*60));return String(Math.floor(s/6
 
 /* ================= 立体の電車 ================= */
 const cv=$("gl"),app=$("app");const SMALL=Math.min(innerWidth,innerHeight)<600,LITE=/[?&](q=(lite|ul)|xs=1|safe=1)/.test(location.search);
-const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(SMALL?2:2,devicePixelRatio||1));R.setClearColor(0,0);
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(LITE&&SMALL?1:2,devicePixelRatio||1));R.setClearColor(0,0);
 const S=new THREE.Scene(),CAM=new THREE.PerspectiveCamera(30,1,.5,500);
 let comp=null,bloom=null;if(!LITE)try{comp=new THREE.EffectComposer(R);comp.addPass(new THREE.RenderPass(S,CAM));bloom=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),SMALL?.75:.9,.45,.02);comp.addPass(bloom)}catch(e){comp=null}
 const ADD=THREE.AdditiveBlending;
@@ -1159,7 +1159,11 @@ let PORT=false,t0=performance.now(),drag=null,yawU=0;
 function size(){const w=app.clientWidth,h=app.clientHeight;PORT=w<h;R.setSize(w,h,false);CAM.aspect=w/h;
   if(PORT)CAM.setViewOffset(w,h,0,h*.2,w,h);else CAM.setViewOffset(w,h,-w*.04,h*.06,w,h);CAM.updateProjectionMatrix();
   if(comp){comp.setSize(w,h);bloom.resolution.set(w/2,h/2)}$("ann").setAttribute("viewBox",`0 0 ${w} ${h}`)}
-addEventListener("resize",size);
+/* transit resize lifecycle */
+let transitResizeTimer=0;
+function cancelTransitResize(){clearTimeout(transitResizeTimer);transitResizeTimer=0}
+addEventListener("resize",()=>{cancelTransitResize();transitResizeTimer=setTimeout(()=>{transitResizeTimer=0;size()},150)});
+/* end transit resize lifecycle */
 cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:yawU};cv.setPointerCapture(e.pointerId)});cv.addEventListener("pointermove",e=>{if(drag)yawU=drag.y-(e.clientX-drag.x)*.006});const up=()=>drag=null;cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
 /* 引き出し線の札 (3D の点から) */
 const LAB=[{id:"dest",p:[11.2,3.45,0],dx:-.18,dy:-.09,cls:"o"},{id:"pan",p:[-1.6,5.6,0],dx:-.12,dy:-.08},{id:"cab",p:[10.2,2.6,1.2],dx:.06,dy:-.12},{id:"bog",p:[-7.6,.4,.9],dx:-.08,dy:.1},{id:"light",p:[11.7,1.55,.9],dx:.07,dy:.08,cls:"o"}];
@@ -1172,8 +1176,8 @@ function placeLabs(on){const w=app.clientWidth,h=app.clientHeight;let svg="";for
   const ok=on&&!(PORT&&a.id==="cab")&&bx>8&&bx<w-8&&by>(PORT?150:90)&&by<h*(PORT?.38:.8);e.classList.toggle("on",ok);if(!ok)continue;const left=a.dx<0;e.classList.toggle("r",left);e.style.left=bx+"px";e.style.top=by+"px";
   const c=a.cls==="o"?"#ffa53a":"#9fe9ff";svg+=`<polyline points="${x},${y} ${bx},${by} ${bx+(left?-60:60)},${by}" fill="none" stroke="${c}" stroke-opacity=".7" stroke-width="1"/><circle cx="${x}" cy="${y}" r="2.6" fill="${c}"/>`}
   lnEl.innerHTML=svg}
-let lastF=0;
-function frame(now){requestAnimationFrame(frame);if(document.hidden||now-lastF<(SMALL?40:28))return;lastF=now;const t=(now-t0)/1000;
+let lastF=0,transitRaf=0,transitTick=0,transitHud=0,transitDisposed=false;
+function frame(now){if(transitDisposed)return;transitRaf=requestAnimationFrame(frame);if(document.hidden||now-lastF<(SMALL?40:28))return;lastF=now;const t=(now-t0)/1000;
   // 組み上がり (最初の 2.5 秒・線を描いていく)
   const u=Math.min(1,t/2.4);for(const k in parts){const m=parts[k];m.geometry.setDrawRange(0,Math.floor(m.userData.n*Math.min(1,u*(k==="ring"?.9:1.2))/2)*2)}
   trk.geometry.setDrawRange(0,Math.floor(trk.userData.n*Math.min(1,t/1.6)/2)*2);
@@ -1225,6 +1229,17 @@ if(Q.get("demo")==="1"){document.body.classList.add("demo");const d=document.cre
 {const bk=Q.get("back"),cl=Q.get("close")==="1",B=$("back");const BT={ja:"‹ 戻る",zh:"‹ 返回",en:"‹ BACK",ko:"‹ 돌아가기"};
  if((bk&&/^\/[^/]/.test(bk))||cl){B.hidden=false;document.body.classList.add("hasback");B.textContent=BT[LG]||BT.en;
   B.onclick=e=>{e.preventDefault();if(cl){try{parent.postMessage({transit:"close"},location.origin)}catch(_){}}else location.href=bk}}}
-size();tick();setInterval(tick,1000);requestAnimationFrame(frame);setTimeout(()=>$("hud").classList.add("in"),900);
+/* transit resource lifecycle */
+function disposeTransit(){
+  if(transitDisposed)return;transitDisposed=true;
+  cancelTransitResize();cancelAnimationFrame(transitRaf);clearInterval(transitTick);clearTimeout(transitHud);
+  const safe=fn=>{try{fn()}catch(_){/* continue releasing the other resources */}};
+  safe(()=>S.traverse(o=>{if(o.geometry)safe(()=>o.geometry.dispose());if(o.material){const a=Array.isArray(o.material)?o.material:[o.material];for(const m of a)safe(()=>m.dispose())}}));
+  if(comp){safe(()=>comp.renderTarget1.dispose());safe(()=>comp.renderTarget2.dispose())}if(bloom)safe(()=>bloom.dispose());safe(()=>R.dispose());safe(()=>R.forceContextLoss());
+}
+window.__transitDispose=disposeTransit;
+addEventListener("pagehide",e=>{if(!e.persisted)disposeTransit()});
+/* end transit resource lifecycle */
+size();tick();transitTick=setInterval(tick,1000);transitRaf=requestAnimationFrame(frame);transitHud=setTimeout(()=>$("hud").classList.add("in"),900);
 })();
 </script></body></html>
