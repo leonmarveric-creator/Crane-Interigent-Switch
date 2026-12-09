@@ -43,7 +43,7 @@ test('stopping during decode prevents further audio loading and buffer retention
   const context = vm.createContext({
     PICK: false, HUM: false, DS: 'kix1', DST: { kix1: { v: 'k1', f: 'f1' } },
     VO: Object.fromEntries(['d1', 'd2', 'cl', 'k1', 'f1'].map(k => [k, { u: k }])),
-    VB: {}, audioStopped: false,
+    VB: {}, audioStopped: false, voiceLoadGeneration: 0, AbortController, Date, setTimeout, clearTimeout,
     fetch: async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }),
     AC: { decodeAudioData: () => { decodes++; return new Promise(resolve => { finishDecode = resolve; }); } },
   });
@@ -82,9 +82,10 @@ function createStartupHarness() {
   const loading = new Promise(resolve => { finishLoading = resolve; });
   let plays = 0;
   const context = vm.createContext({
-    document: { querySelectorAll: () => buttons },
+    document: { querySelectorAll: () => buttons, createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} } },
     AC: { state: 'running', resume: async () => {} },
-    audio() {}, loadVO: () => loading, run: 0, audioStopped: false, talk: 0,
+    audio() {}, loadVO: () => loading.then(() => { context.VB.d1 = {}; }), run: 0, audioStopped: false, talk: 0,
+    departureVoiceKeys: () => ['d1'], PICK: false, HUM: false, DST: { x: {} }, DS: 'x', VB: {}, setTimeout, clearTimeout,
     VS: [], window: { __departRemote: { prepare: async () => false, stop() {} } },
     play: () => { plays++; context.run++; }, scanUp() {},
   });
