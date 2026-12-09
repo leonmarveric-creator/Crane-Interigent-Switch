@@ -175,9 +175,9 @@ export function createAirport(c: AirportCtx) {
   /** 1 号車の到着 (軽い版)。public/cabin/air/arrive2.html (約 30 秒) */
   function arrive2(o: { s: "t1" | "t2" | "r1" | "r2" | "hin"; flight?: string | null; hum?: boolean }) {
     if (off()) { skip(); return; }
-    const fr = frame(); if (!el || !fr) return; fx(true); guard("arr2_" + o.s);
+    const fr = frame(); if (!el || !fr) return; fx(true); const gk = "arr2_" + o.s; guard(gk);
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
-    const q = new URLSearchParams({ s: o.s, l: c.lang(), hum: o.hum === false ? "0" : "1" }); if (o.flight) q.set("fl", o.flight); hqSet(q);
+    const q = new URLSearchParams({ s: o.s, l: c.lang(), hum: o.hum === false ? "0" : "1" }); if (o.flight) q.set("fl", o.flight); hqSet(q); if (fxSafe(gk)) q.set("safe", "1");
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1500); };
     fr.onload = null; fr.src = `/cabin/air/arrive2.html?${q}`; el.classList.add("on");
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);

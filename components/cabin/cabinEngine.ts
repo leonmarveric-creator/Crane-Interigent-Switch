@@ -402,8 +402,26 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- 到着 ---------- */
   type OutScene = "t1" | "t2" | "r1" | "r2" | "hin";
   const outScene = (): OutScene | undefined => trip?.dir === "out" ? ({ kix: "t1", kix2: "t2", rinku: "r1", r833: "r2", hineno: "hin" } as Record<string, OutScene>)[trip.placeKey] : undefined;
-  let airEarly = false;
+  let airEarly = false, arrivalPending: { id: string; at: number } | null = null;
   const airGo = (s: OutScene) => air.arrMode() === "unit01" ? air.arrive2({ s, flight: gInfo?.flight ?? null, hum: aiHumor }) : air.arrive({ s, name: gInfo?.name, flight: gInfo?.flight, pax: gInfo?.pax, room: room ? `${room.kanji} ${room.en}`.trim() : null });
+  /** スマホでは直前の 3D が解放されてから次の到着演出を始める。送迎が変わったら待機を破棄する。 */
+  function queueArrivalScene(s: OutScene) {
+    if (!trip || airEarly) return;
+    const id = trip.id;
+    const pending = { id, at: Date.now() }; arrivalPending = pending; airEarly = true;
+    const start = () => {
+      if (arrivalPending !== pending) return;
+      if (disposed || !trip || trip.id !== id || Date.now() - pending.at > 70000) { arrivalPending = null; return; }
+      const w = window as any;
+      if (w.__CAB_LITE && (holo.on() || air.on() || w.__CAB_RFX || Date.now() - holoEndAt < 12000 || air.since() < 12000 || Date.now() - (Number(w.__CAB_RFXEND) || 0) < 10000)) {
+        T_(500, start); return;
+      }
+      arrivalPending = null;
+      if (!w.__CAB_LITE) holo.stop();
+      byeS(); airGo(s); markDone({ air: true });
+    };
+    start();
+  }
   /** お見送り: 到着のホログラムは走りながら始めて、着いたときにちょうど終わるように (残りの時間から逆算) */
   function airEarlyTick(rem: number) {
     if (!trip || airEarly || arrived || offroute || trip.dir !== "out" || trip.id.startsWith("demo") || !arriveNew() || air.on()) return;
@@ -412,7 +430,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     // 残りの道のり: 到着地点を登録していれば、そこまで (直線 × 1.3 ≒ 道なり) ─ そこから 80 m で到着。無ければ道の終わりから 200 m で到着
     const ap = PP[trip.placeKey], left = ap && carLL ? Math.max(0, dist(carLL, ap) * 1.3 - 80) : Math.max(0, rem - 200);
     if (holoRemainS(left, vAvg) > (air.arrMode() === "unit01" ? 34 : AIR_LEAD_S)) return; // 1 号車の到着は約 30 秒 (着いたときにちょうど終わるように)
-    airEarly = true; holo.stop(); byeS(); airGo(s); markDone({ air: true });
+    queueArrivalScene(s);
   }
   function arrive() {
     if (!trip) return;
@@ -426,13 +444,13 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     // お見送りで りんくう / 関空 に着いたら: 到着のホログラム演出 (お別れの言葉・最後のひとこと・詳しいナビと QR はその中で)
     const scene = outScene();
     if (trip.dir === "in") { $("ltI").className = ""; setText("ltE", T.ltOn); $("room").classList.add("lit"); roomTexts(); arriveS(); void say("en-arrive"); }
-    else if (scene && !trip.id.startsWith("demo") && arriveNew()) { if (!airEarly) { byeS(); airGo(scene); markDone({ air: true }); } } // 走りながら先に始めていれば、そのまま続ける
+    else if (scene && !trip.id.startsWith("demo") && arriveNew()) { if (!airEarly) queueArrivalScene(scene); } // 走りながら先に始めていれば、そのまま続ける
     else { byeS(); void say(byeKey); }
     $("sweep").classList.remove("on");
     T_(600, () => { $("arrive").classList.add("on"); startPtc(); });
     ai.event("arrive");
     // 2 分たったら送迎を終わりにして、待機画面へ (ガイドを見ている間は待つ)
-    const endIfIdle = () => { if (guide.on() || toilet.on() || lock.on() || air.on()) T_(30000, endIfIdle); else hooks.onEnd(id); };
+    const endIfIdle = () => { if (guide.on() || toilet.on() || lock.on() || air.on() || arrivalPending) T_(30000, endIfIdle); else hooks.onEnd(id); };
     T_(trip.dir === "out" ? 45000 : 120000, endIfIdle); // お見送りは早めに「帰り道 (回送)」へ
   }
   $("arrive").onclick = () => { $("arrive").classList.remove("on"); stopPtc(); qrHide(); };
@@ -1062,7 +1080,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     baseLayer.stop();
     departPending = null; pickupPending = null; clearTimeout(pickupTimer); rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); if (!disposed) setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
-    air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
+    air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrivalPending = null; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
     qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); transit.hide(); stopVoice(voice);
   }
 
