@@ -47,7 +47,7 @@ const SUB: Record<GLang, { head: string; sector: string; vel: string; sun: [stri
 /** ゲストの国の時間 (言語から分かるときだけ)。中文は中国・台湾・香港 = UTC+8、한국어は日本と同じ */
 const HOME: Partial<Record<GLang, [string, number]>> = { zh: ["CST", 8], ko: ["KST", 9] };
 
-export interface Telemetry { mount(): void; reset(): void; feed(ll: LL, kmh: number | null, bridge: boolean): void }
+export interface Telemetry { mount(): void; reset(): void; dispose(): void; feed(ll: LL, kmh: number | null, bridge: boolean): void }
 
 export function createTelemetry(c: { el: () => HTMLElement | null; head: () => HTMLElement | null; lang: () => GLang; on: () => boolean }): Telemetry {
   let last: LL | null = null, head: number | null = null, km = 0, sp: number[] = [], max = 0, sum = 0, cnt = 0, pos: LL = CRANE_NEST, onBridge = false;
@@ -95,8 +95,9 @@ export function createTelemetry(c: { el: () => HTMLElement | null; head: () => H
     put("tm", `${day ? "SUNSET" : "SUNRISE"} ${hm(day ? nextSet : nextRise, 9)} · JST ${hm(now, 9)}${H ? (H[1] === 9 ? ` = ${H[0]}` : ` · ${H[0]} ${hm(now, H[1])}`) : ` · UTC ${hm(now, 0)}`}`);
     const sun = el.querySelector<HTMLElement>(".sun"); if (sun) sun.textContent = day ? "☀" : "☾";
   }
-  setInterval(() => { if (!(window as any).__CAB_BG) draw(); }, 1000);
+  const timer = setInterval(() => { if (!(window as any).__CAB_BG) draw(); }, 1000);
   return {
+    dispose() { clearInterval(timer); },
     mount,
     reset() { last = null; head = null; km = 0; sp = []; max = 0; sum = 0; cnt = 0; onBridge = false; },
     feed(ll, kmh, bridge) {

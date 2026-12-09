@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
+const ts = require("typescript");
 const root = path.join(__dirname, "..");
 const R = (p) => fs.readFileSync(path.join(root, p), "utf8");
 
@@ -36,7 +38,25 @@ test("admin LIVE card: on top of the Today tab, polls only while visible, hologr
   assert.ok(!/new AudioContext|webkitAudioContext/.test(R("public/holo/building.js")));
 });
 test("deadhead BOOST: the iPad's effect-sound AudioContext is started on touch, and falls back to an audio element", () => {
-  assert.match(R("components/cabin/cabinDeadhead.ts"), /unlock: \(\) => \{ unlockAudio\(el, dhAudio\("boot"\)\); const a = c\.ac\(\);/);
+  const source = R("components/cabin/cabinDeadhead.ts");
+  const tree = ts.createSourceFile("cabinDeadhead.ts", source, ts.ScriptTarget.Latest, true);
+  const factory = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "createDeadhead");
+  const returned = factory.body.statements.find(node => ts.isReturnStatement(node));
+  const unlock = returned.expression.properties.find(node => node.name?.getText(tree) === "unlock").initializer;
+  const calls = [], context = {
+    disposed: false, el: {}, dhAudio: key => `audio/${key}`,
+    unlockAudio: (_el, url) => calls.push(url),
+    c: { ac: () => ({
+      resume: () => { calls.push("resume"); return Promise.resolve(); },
+      createBuffer: (channels, length, rate) => { calls.push([channels, length, rate]); return {}; },
+      createBufferSource: () => ({ connect() { calls.push("connect"); }, start(at) { calls.push(["start", at]); } }),
+    }) },
+  };
+  vm.runInNewContext(`this.unlock = ${unlock.getText(tree)};`, context);
+  context.unlock();
+  assert.deepEqual(calls, ["audio/boot", "resume", [1, 1, 22050], "connect", ["start", 0]]);
+  context.disposed = true; context.unlock();
+  assert.equal(calls.length, 5, "a removed controller cannot restart its audio context");
   assert.match(R("components/cabin/CabinApp.tsx"), /document\.addEventListener\("pointerdown", wake, true\)/);
   assert.match(R("lib/cabinAudio.ts"), /if \(ac\.state === "running"\) play\(\); else \{ const a = new Audio\(url\); a\.play\(\)/);
 });

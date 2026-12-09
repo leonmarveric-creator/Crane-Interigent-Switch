@@ -6,7 +6,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import QRCode from "qrcode";
-import { unlockAudio } from "@/lib/cabinAudio";
+import { unlockAudio, releaseVoice } from "@/lib/cabinAudio";
 import { createGuideAudio, type GuideAudioRelay } from "@/lib/cabinGuideAudio";
 import { GUIDE_T, GUIDE_VOICE, guideAudio, type GuideKey, type RoomGuide } from "@/lib/cabinAiTalk";
 import type { GLang } from "@/lib/cabinGeo";
@@ -24,7 +24,7 @@ export interface GuideCtx extends GuideAudioRelay {
 }
 /** all = エントランス + お部屋 (到着前・ASTRAEA) / ent = エントランスだけ / room = お部屋だけ (到着画面のボタン) */
 export type GuideScope = "all" | "ent" | "room";
-export interface Guide { start(scope?: GuideScope): void; stop(): void; on(): boolean; hasRoom(): boolean; unlock(): void }
+export interface Guide { start(scope?: GuideScope): void; stop(): void; dispose(): void; on(): boolean; hasRoom(): boolean; unlock(): void }
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "🔒", "0", "🔓"];
 const esc = (s: string) => s.replace(/[<&>"]/g, "");
@@ -79,6 +79,7 @@ export function createGuide(c: GuideCtx): Guide {
   c.stage.appendChild(host);
   const $ = (id: string) => host.querySelector("#" + id) as any;
   const el = new Audio();
+  let disposed = false;
   let run = 0, onNow = false, closeT: ReturnType<typeof setTimeout> | null = null;
   const code = () => (c.code() || "").replace(/\D/g, "");
 
@@ -201,6 +202,7 @@ export function createGuide(c: GuideCtx): Guide {
     $("gdCmpX").setAttribute("opacity", "1");
   }
   async function start(scope: GuideScope = "all") {
+    if (disposed) return;
     if (onNow) return; onNow = true; const r = ++run;
     c.duck(45); await texts(scope); c.ac();
     host.classList.add("on"); c.stage.classList.add("gd-on"); if (closeT) clearTimeout(closeT);
@@ -222,7 +224,8 @@ export function createGuide(c: GuideCtx): Guide {
   function stop() {
     run++; onNow = false; audio.stop(); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
   }
+  function dispose() { if (disposed) return; disposed = true; stop(); releaseVoice(el); }
   $("gdX").onclick = (e: Event) => { e.stopPropagation(); stop(); };
   host.onclick = (e) => e.stopPropagation();
-  return { start: (sc?: GuideScope) => void start(sc), stop, on: () => onNow, hasRoom: () => c.room().guide === "natsu", unlock: () => unlockAudio(el, guideAudio("intro")) };
+  return { start: (sc?: GuideScope) => void start(sc), stop, dispose, on: () => onNow, hasRoom: () => c.room().guide === "natsu", unlock: () => { if (!disposed) unlockAudio(el, guideAudio("intro")); } };
 }

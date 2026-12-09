@@ -7,7 +7,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { TOILET_T, TOILET_VOICE, toiletAudio, type ToiletKey } from "@/lib/cabinToilet";
 import type { GLang } from "@/lib/cabinGeo";
-import { unlockAudio } from "@/lib/cabinAudio";
+import { unlockAudio, releaseVoice } from "@/lib/cabinAudio";
 import { createGuideAudio, type GuideAudioRelay } from "@/lib/cabinGuideAudio";
 
 export interface ToiletCtx extends GuideAudioRelay {
@@ -16,7 +16,7 @@ export interface ToiletCtx extends GuideAudioRelay {
   ac: () => AudioContext | null;
   duck: (sec: number) => void; // お父さんのスマホの音楽を下げる
 }
-export interface Toilet { start(): void; stop(): void; on(): boolean; unlock(): void }
+export interface Toilet { start(): void; stop(): void; dispose(): void; on(): boolean; unlock(): void }
 
 const esc = (s: string) => s.replace(/[<&>"]/g, "");
 /** 実際のトイレの写真 (差し替えるときはこのファイルを置き換える) */
@@ -54,6 +54,7 @@ export function createToilet(c: ToiletCtx): Toilet {
   c.stage.appendChild(host);
   const $ = (id: string) => host.querySelector("#" + id) as any;
   const el = new Audio();
+  let disposed = false;
   let run = 0, onNow = false, closeT: ReturnType<typeof setTimeout> | null = null;
 
   const localTone = (f: number, t: number, d: number, v: number) => {
@@ -106,6 +107,7 @@ export function createToilet(c: ToiletCtx): Toilet {
     for (let k = 1; k <= 3; k++) { lit(k); tone(700 + k * 120, 0, 0.08, 0.04); if (!(await wait(2600, r))) return; }
   }
   async function start() {
+    if (disposed) return;
     if (onNow) return; onNow = true; const r = ++run;
     c.duck(40); texts(); c.ac();
     host.classList.add("on"); c.stage.classList.add("gd-on"); if (closeT) clearTimeout(closeT);
@@ -122,7 +124,8 @@ export function createToilet(c: ToiletCtx): Toilet {
   function stop() {
     run++; onNow = false; audio.stop(); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
   }
+  function dispose() { if (disposed) return; disposed = true; stop(); releaseVoice(el); }
   $("tlX").onclick = (e: Event) => { e.stopPropagation(); stop(); };
   host.onclick = (e) => e.stopPropagation();
-  return { start: () => void start(), stop, on: () => onNow, unlock: () => unlockAudio(el, toiletAudio("intro")) };
+  return { start: () => void start(), stop, dispose, on: () => onNow, unlock: () => { if (!disposed) unlockAudio(el, toiletAudio("intro")); } };
 }
