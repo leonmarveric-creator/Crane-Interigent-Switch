@@ -1007,8 +1007,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     pois = poisFor(R, t.dir).map((k) => ({ k, d: project(R, POIS[k]).d }));
     $("room").classList.remove("lit", "rscanning", "tagged"); $("arrive").classList.remove("on"); $("cap").classList.remove("show");
     if (t.dir === "out") $("room").classList.add("lit");
-    baseLayer.start();
-    texts(); draw(); meter(0);
+    // スマホは先に全画面サイズと経路を確定し、それからタイルを読む。
+    // 初期中心のタイルを読んだ直後に経路へ移動して二重に読み込むのを避ける。
+    if ((window as any).__CAB_LITE) { stage.classList.add("phone-map"); MAP.invalidateSize(false); }
+    texts(); draw(); baseLayer.start(); meter(0);
     // お見送りで駅へ: 右下の枠を「電車の案内」に (時刻表を登録した駅だけ)
     if (t.dir === "out") trains.show(stationsFor(t.placeKey, t.placeName)); else trains.hide();
     { const ts = t.dir === "out" ? ({ rinku: "rinku", r833: "rinku", hineno: "hineno" } as Record<string, "rinku" | "hineno">)[t.placeKey] : undefined; if (ts) transit.show(ts); else transit.hide(); }
