@@ -1040,9 +1040,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let rcar: any = null;
   function rcarOn() {
     const W = window as any;
-    if (rcar || !trip) return;
+    if (rcar || !trip || stage.classList.contains("phone-map")) return;
     $("rcar").classList.add("on");
-    const go = () => { if (!rcar && trip && W.JVCAR) rcar = W.JVCAR.mount($("rcarC"), { w: 440, h: 300, sc: 80, lite: () => true, speed: () => kmhNow }); };
+    const go = () => { if (!rcar && trip && !stage.classList.contains("phone-map") && W.JVCAR) rcar = W.JVCAR.mount($("rcarC"), { w: 440, h: 300, sc: 80, lite: () => true, speed: () => kmhNow }); };
     if (W.JVCAR) go(); else if (!document.getElementById("jvcarJs")) { const sc = document.createElement("script"); sc.id = "jvcarJs"; sc.src = "/kops/jvcar.js?v=1"; sc.onload = go; document.head.appendChild(sc); } else setTimeout(go, 800);
   }
   function rcarOff() { rcar?.stop(); rcar = null; $("rcar").classList.remove("on"); }

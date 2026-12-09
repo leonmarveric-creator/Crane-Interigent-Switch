@@ -545,7 +545,7 @@ function SeekBar({ m, className }: { m: Music; className?: string }) {
 }
 
 /** 全画面 (アルバムカバー + 歌詞)。iPhone は音楽中に横にすると自動で開き、縦に戻すと閉じる。iPad はボタンで */
-export function useMusicFull(m: Music) {
+export function useMusicFull(m: Music, cabinVisible: boolean) {
   const [manual, setManual] = useState(false);
   const [phoneLand, setPhoneLand] = useState(false);
   const [closed, setClosed] = useState(false); // 横のまま ✕ で閉じたら、縦に戻すまで出さない
@@ -555,7 +555,7 @@ export function useMusicFull(m: Music) {
     q.addEventListener?.("change", f);
     return () => q.removeEventListener?.("change", f);
   }, []);
-  const open = manual || (phoneLand && m.playing && !closed);
+  const open = !cabinVisible && (manual || (phoneLand && m.playing && !closed));
   // 開いている間は画面を消さない
   useEffect(() => {
     if (!open || !("wakeLock" in navigator)) return;

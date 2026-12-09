@@ -121,7 +121,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   const cab = useCabin(data.cabin.trip, music, toast, t, data.cabin.voiceMode);
   const cabS = useCabinSheet();
   const [musicOpen, setMusicOpen] = useState(false);
-  const full = useMusicFull(music);
+  const full = useMusicFull(music, cab.phoneEng && !cab.phoneHide);
   // 音楽のプレイリストは「次の送迎」に合わせる (お迎え → お迎え用 / お見送り → お見送り用)。流していないときだけ切り替える
   const autoP: "in" | "out" = (() => {
     if (cab.trip) return cab.trip.dir === "out" ? "out" : "in";
