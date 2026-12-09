@@ -133,12 +133,13 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       return img;
     },
   });
-  const MAP = L.map($("lmap"), { zoomControl: false, attributionControl: false, zoomSnap: 0.25, inertia: false, ...((window as any).__CAB_LITE ? { fadeAnimation: false, markerZoomAnimation: false } : {}) }); // スマホ: 地図の絵がふわっと出る動きは省く (見た目はほぼ同じ)
+  // スマホのサイズ変更は CabinApp の debounce 済み resize で扱う。
+  const MAP = L.map($("lmap"), { zoomControl: false, attributionControl: false, zoomSnap: 0.25, inertia: false, ...((window as any).__CAB_LITE ? { fadeAnimation: false, markerZoomAnimation: false, trackResize: false } : {}) });
   let mode: "photo" | "dark" = "photo";
   try { if (localStorage.getItem("cabMap") === "dark") mode = "dark"; } catch { /* ignore */ }
   const baseLayer = createCabinMapLayer({
     phone: !!(window as any).__CAB_LITE, mode,
-    add: (m) => new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 2 : 4, tint: m }).addTo(MAP),
+    add: (m) => new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 1 : 4, tint: m }).addTo(MAP),
     remove: (layer) => MAP.removeLayer(layer),
   });
   const setMode = (m: "photo" | "dark") => {
