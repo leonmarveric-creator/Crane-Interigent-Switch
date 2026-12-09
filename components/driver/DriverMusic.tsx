@@ -3,7 +3,7 @@
 /**
  * 車内の音楽 (お迎え用／お見送り用 × 言語) と歌詞。
  *   ・曲は Supabase Storage。「この端末に保存」でスマホ本体 (Cache Storage) に入れ、次からはそこから再生 (ギガを使わない)
- *   ・歌詞 (LRC) はプレイヤーに 3 行で表示。設定でオンにすると車の「再生中」画面の曲名欄にも出す
+ *   ・歌詞 (LRC) はプレイヤーに 3 行で表示。車の「再生中」画面にも初期表示し、プレイヤーの設定で切り替える
  *   ・歌詞を付ける: LRC ファイル / 曲を流して作る / タイミング調整 (1 行ずつ・全体・録り直し)
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +36,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
   const [dur, setDur] = useState(0);
-  const [lyrOnCar, setLyrOnCar] = useState(false);
+  const [lyrOnCar, setLyrOnCar] = useState(true);
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const audio = useRef<HTMLAudioElement | null>(null);   // 画面がついているとき (Web Audio で音量を下げられる)
   const plain = useRef<HTMLAudioElement | null>(null);   // 画面が消えているとき (iPhone は Web Audio が止まるため)
@@ -64,7 +64,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const dropBoost = () => { if (!boost.current) return; boost.current = null; switching.current = false; el().loop = false; if (boostSafety.current) clearTimeout(boostSafety.current); boostSafety.current = null; };
 
   useEffect(() => { setTracks(initial); }, [initial]);
-  useEffect(() => { try { setLyrOnCar(localStorage.getItem("drvLyrCar") === "1"); } catch { /* ignore */ } }, []);
+  useEffect(() => { try { setLyrOnCar(localStorage.getItem("drvLyrCar") !== "0"); } catch { /* 保存が使えないときも初期の ON を保つ */ } }, []);
   // 保存済みの曲
   const refreshSaved = useCallback(async () => {
     try { if (!("caches" in window)) return; const c = await caches.open(CACHE); const keys = await c.keys(); setSaved(new Set(keys.map((k) => k.url))); } catch { /* ignore */ }
@@ -245,10 +245,15 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const carRef = useRef({ track, lrc, lyrOnCar }); carRef.current = { track, lrc, lyrOnCar };
   const pushMeta = (line: string) => {
     const { track } = carRef.current; if (!("mediaSession" in navigator) || !track || track.id !== loadedTrackId.current) return;
-    const k = track.id + "|" + line; if (k === metaKey.current) return;
+    const k = track.id + "|" + line, title = line ? `♪ ${line}` : track.title;
+    if (k === metaKey.current) {
+      // 他の音声に曲名を書き換えられたときだけ復旧する。同じ歌詞を毎回送り直さない。
+      try { const shown = navigator.mediaSession.metadata?.title; if (typeof shown !== "string" || shown === title) return; }
+      catch { return; }
+    }
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: line ? `♪ ${line}` : track.title,
+        title,
         artist: line ? `${track.title} ─ ${track.artist || "Crane Nest"}` : track.artist || "Crane Nest",
         album: "HIROSHI DRIVE",
         artwork: track.cover ? [{ src: track.cover, sizes: "800x800", type: track.cover.endsWith(".webp") ? "image/webp" : "image/jpeg" }] : [{ src: "/driver/icon.png", sizes: "512x512", type: "image/png" }],
@@ -619,6 +624,9 @@ export function MusicPlayer({ m, t, onOpen, onArrive, onFull }: { m: Music; t: T
         <button className="mbtn" onClick={onArrive} title="arrive">🏁</button>
         <button className="mbtn fs" onClick={() => { sfx.blip(); onFull(); }}>⛶ {t("全画面")}</button>
       </div>
+      <button type="button" className={`car-lyrics-toggle ${m.lyrOnCar ? "on" : ""}`} aria-pressed={m.lyrOnCar} aria-label={`CarPlay · ${t("車の「再生中」画面に歌詞を出す")}`} onClick={() => { sfx.blip(); m.setLyrOnCar(!m.lyrOnCar); }}>
+        <span>CarPlay · {t("歌詞")}</span><b>{m.lyrOnCar ? "ON" : "OFF"}</b>
+      </button>
       <div className="mpl-row">
         <CoverArt track={m.track} p={m.cur.p} className="mart" />
         <div className="nm"><b>{m.track?.title ?? t("曲がありません")}</b><small>{m.track ? `${m.track.artist || "Crane Nest"}・${m.cur.i + 1} / ${m.list.length}` : t("設定から曲を追加してください")}</small>{m.queue.length > 0 && m.nextTrack() ? <small className="mnext">⏭ {t("次")}: {m.nextTrack()!.title}</small> : null}</div>
@@ -675,7 +683,7 @@ export function MusicSheet({ m, t, open, onClose, autoLang, autoWho, onAdmin }: 
           {(Object.keys(MLANGS) as MLang[]).map((l) => <button key={l} className={m.cur.l === l ? "on" : ""} onClick={() => { sfx.tick(); m.setPlaylist(m.cur.p, l, m.playing); }}>{MLANGS[l]}<em>{count(m.cur.p, l)}</em>{autoLang[m.cur.p] === l && <i>{t("自動")}</i>}</button>)}
         </div>
         <p className="mauto">{t("次のゲスト")}: {autoWho[m.cur.p] || "—"} → {MLANGS[autoLang[m.cur.p]]}</p>
-        <div className="auto"><button className={`sw ${m.lyrOnCar ? "on" : ""}`} onClick={() => { sfx.blip(); m.setLyrOnCar(!m.lyrOnCar); }} />{t("車の「再生中」画面に歌詞を出す")}</div>
+        <div className="auto"><button id="driver-car-lyrics" type="button" role="switch" aria-checked={m.lyrOnCar} aria-label={`CarPlay · ${t("車の「再生中」画面に歌詞を出す")}`} className={`sw ${m.lyrOnCar ? "on" : ""}`} onClick={() => { sfx.blip(); m.setLyrOnCar(!m.lyrOnCar); }} /><label htmlFor="driver-car-lyrics">CarPlay · {t("車の「再生中」画面に歌詞を出す")}</label></div>
         <QueueBox m={m} t={t} />
         <div className="mlist">
           {m.list.length ? m.list.map((tr, i) => {
