@@ -480,7 +480,16 @@ try{Object.assign(st,JSON.parse(localStorage.getItem("cn-guide")||"{}"))}catch(e
 let _saved=null;try{_saved=localStorage.getItem("cn-guide")}catch(e){}
 if(!_saved){const nl=(navigator.languages||[navigator.language||"ja"]).map(x=>x.toLowerCase());for(const x of nl){if(x.startsWith("ja")){st.l="ja";break}if(x.startsWith("ko")){st.l="ko";break}if(x.startsWith("zh")){st.l=/hant|tw|hk|mo/.test(x)?"zh-hant":"zh-hans";break}if(x.startsWith("en")){st.l="en";break}}}
 if(window.KIOSK||/[?&#]ipad/.test(location.href))document.documentElement.classList.add("kiosk");
-const hh=location.hash.slice(1);if(LANGS.includes(hh))st.l=hh;
+function guestGuideState(current,hash){
+ const next={...current},langs=["ja","en","zh-hans","zh-hant","ko"];
+ if(langs.includes(hash)){next.l=hash;return next}
+ const q=new URLSearchParams(hash);if(q.get("guest")!=="1"&& !/(^|&)guest(&|$)/.test(hash))return next;
+ const l=q.get("l"),m=q.get("m"),d=q.get("d"),n=q.get("n");
+ if(langs.includes(l))next.l=l;if(m==="train"||m==="car")next.m=m;if(d==="t1"||d==="t2")next.d=d;
+ if(n&&/^[1-8]$/.test(n))next.n=Number(n);return next;
+}
+/* END GUEST GUIDE STATE */
+const hh=location.hash.slice(1);st=guestGuideState(st,hh);
 /* 車内 iPad から開くとき (#cab&l=zh-hans&m=train&r=1&d=t1): ゲストの言語・降りる場所で決めて、ASTRAEA の声つきで自動再生 */
 const CAB=/(^|&)cab(&|$)/.test(hh);if(CAB){const q=new URLSearchParams(hh);for(const k of ["l","m","d","r"]){const v=q.get(k);if(v)st[k]=v}window.__cabFrom=Number(q.get("s")||0);document.documentElement.classList.add("kiosk","cab")}
 const save=()=>{try{localStorage.setItem("cn-guide",JSON.stringify(st))}catch(e){}};
