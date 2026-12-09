@@ -1511,8 +1511,8 @@ function departureVoiceKeys(pickup,humor,destination){
  keys.push(destination.v,pickup?(humor?"hfp":"fp"):humor?(destination.f==="f1"?"hf1":"hf2"):destination.f);
  return keys;
 }
-let audioStopped=false;
-async function loadVO(){for(const k of departureVoiceKeys(PICK,HUM,DST[DS])){if(audioStopped)return;try{const b=VO[k].u?await (await fetch(VO[k].u)).arrayBuffer():Uint8Array.from(atob(VO[k].b),c=>c.charCodeAt(0)).buffer;if(audioStopped)return;const decoded=await AC.decodeAudioData(b);if(audioStopped)return;VB[k]=decoded;if(VO[k].u)VO[k].d=decoded.duration}catch(e){}}}
+let audioStopped=false,voiceLoadGeneration=0;
+async function loadVO(){const generation=++voiceLoadGeneration,deadline=Date.now()+5500;for(const k of departureVoiceKeys(PICK,HUM,DST[DS])){if(audioStopped||generation!==voiceLoadGeneration)return false;if(VB[k])continue;const remaining=deadline-Date.now();if(remaining<=0)return false;const ctl=new AbortController();let timer;try{const task=(async()=>{const b=VO[k].u?await (await fetch(VO[k].u,{signal:ctl.signal})).arrayBuffer():Uint8Array.from(atob(VO[k].b),c=>c.charCodeAt(0)).buffer;return AC.decodeAudioData(b)})();const decoded=await Promise.race([task,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),remaining)})]);if(!decoded){ctl.abort();return false}if(audioStopped||generation!==voiceLoadGeneration)return false;VB[k]=decoded;if(VO[k].u)VO[k].d=decoded.duration}catch(e){ctl.abort();return false}finally{clearTimeout(timer)}}return true}
 let talkEnd=0;const untilQuiet=async()=>{while(performance.now()<talkEnd)await wait(100)};
 function say(k){const v=VO[k];talkEnd=performance.now()+v.d*1000;$("subT").innerHTML=LG==="en"?v.en:((v[LG]||v.ja)+"<small>"+v.en+"</small>");$("sub").classList.add("on");talk=1;
  if(!window.__departRemote.cue({kind:"voice",name:k})&&AC&&VB[k]){const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=1.15;s.buffer=VB[k];s.connect(g);g.connect(AC.destination);s.start();VS.push(s)}
@@ -1573,8 +1573,32 @@ async function play(){const my=++run,d=DST[DS],sc=$("scr");wSpd=0;tStart=perform
 setInterval(()=>{const r=$("rTr");if(r)r.setAttribute("transform",`rotate(${(performance.now()/20)%360})`);const s=$("rS");if(s)s.setAttribute("r",5+2.5*Math.sin(performance.now()/180))},50);
 /* departure voice startup */
 let playRequest=0;
-const readyVoice=Promise.all([(async()=>{audio();if(AC){try{await AC.resume()}catch(e){}await loadVO()}})(),window.__departRemote.prepare()]);
-function startWhenReady(){const request=++playRequest;void readyVoice.then(()=>{if(!audioStopped&&request===playRequest)play()})}
+let voicePreparation=null, audioRetry=null;
+function audioPrompt(){
+ if(!audioRetry){audioRetry=document.createElement("button");audioRetry.type="button";audioRetry.style.cssText="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);max-width:85%;padding:18px 24px;border:2px solid #6fe3ff;border-radius:14px;background:#071a2b;color:white;font-size:18px;line-height:1.5;box-shadow:0 0 24px #2f8fff88";audioRetry.onclick=()=>startWhenReady();document.body.appendChild(audioRetry)}
+ audioRetry.textContent=(typeof LG!=="undefined"&&LG==="ja")?"音を有効にして出発演出を開始":"點按啟用聲音並開始出發演出";
+}
+function audioPromptClose(){if(audioRetry){audioRetry.remove();audioRetry=null}}
+function bounded(p,ms){let timer;return Promise.race([Promise.resolve(p).catch(()=>false),new Promise(r=>{timer=setTimeout(()=>r(null),ms)})]).then(v=>{clearTimeout(timer);return v})}
+function localVoiceReady(){
+ try{
+  audio();if(!AC)return Promise.resolve(false);
+  // 音声解錠の待機とデコードを並行にする。iOS で resume が待機中でも準備は進む。
+  if(!voicePreparation){voicePreparation=Promise.resolve().then(()=>loadVO()).then(()=>departureVoiceKeys(PICK,HUM,DST[DS]).every(k=>!!VB[k])).catch(()=>false);voicePreparation.then(ok=>{if(!ok)voicePreparation=null})}
+  const resume=Promise.resolve(AC.resume()).then(()=>AC.state==="running",()=>false);
+  return Promise.all([resume,voicePreparation]).then(([running,voices])=>running&&voices,()=>false);
+ }catch(e){return Promise.resolve(false)}
+}
+function startWhenReady(){
+ const request=++playRequest;audioPromptClose();window.__departRemote.stop();
+ // resume はクリックの呼び出し中に始める (Safari の音声解錠)。
+ const local=bounded(localVoiceReady(),7000), remote=bounded(window.__departRemote.prepare(),7000);
+ void Promise.all([local,remote]).then(([here,there])=>{
+  if(audioStopped||request!==playRequest)return;
+  if(there===null)window.__departRemote.stop(); // 遅れて成功した接続が音を奪わないよう無効化
+  if(here===true||there===true)play();else audioPrompt();
+ },()=>{if(!audioStopped&&request===playRequest){window.__departRemote.stop();audioPrompt()}});
+}
 document.querySelectorAll(".k").forEach(b=>b.onclick=()=>{audio();if(AC&&AC.state!=="running")AC.resume();const k=b.dataset.k;
  if(k==="run")return startWhenReady();
  if(k==="scan"){run++;scanUp(run);return}
@@ -1582,6 +1606,6 @@ document.querySelectorAll(".k").forEach(b=>b.onclick=()=>{audio();if(AC&&AC.stat
  if(k==="xray"){xray=xray?0:1;key("xray",xray);intT=xray||explode?1:0;cageT=xray?1:.35;SFX.swell(0,.8);SFX.data();uncallAll();if(xray)INSPECT.slice(0,5).forEach((k2,i)=>setTimeout(()=>{callout(k2,INT[k2].name,INT[k2].sub);SFX.lock()},400+i*220));return}
  if(k==="orbit"){orbit=orbit?0:1;key("orbit",orbit);SFX.tick();return}
  if(k==="lights"){lights=lights?0:1;ltT=clock.elapsedTime;key("lights",lights);SFX.data();return}});
-window.__slStop=()=>{audioStopped=true;window.__departRemote.stop();playRequest++;run++;talk=0;try{VS.forEach(x=>{try{x.stop()}catch(e){}})}catch(e){}};
+window.__slStop=()=>{audioStopped=true;window.__departRemote.stop();audioPromptClose();playRequest++;run++;talk=0;try{VS.forEach(x=>{try{x.stop()}catch(e){}})}catch(e){}};
 startWhenReady();
 </script></body></html>
