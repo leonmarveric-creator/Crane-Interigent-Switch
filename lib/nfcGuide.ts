@@ -20,6 +20,7 @@ import { WAKE_T, type WakeState } from "@/lib/wakeAutoLogic";
 import type { GuideCheckout } from "@/lib/nfcGate";
 import { lightState, type LightPref } from "@/lib/arrivalLight";
 import { toCountryCode } from "@/lib/countryCode";
+import { airportGuideFromDrop, airportGuideFromStartedTrip, findAirportReservation, findCurrentReservation, isOwnDepartureDrop, type GuestAirportGuide } from "@/lib/guestAirportGuide";
 
 export interface NfcData {
   room: { kanji: string; en: string } | null; /** 部屋のイラスト (無ければ漢字を出す) */ icon: string | null; slug: string | null; knob: boolean; natsu: boolean; roomKey: string | null; entKey: string | null; trip: string; ck: string;
@@ -38,6 +39,7 @@ export interface NfcData {
   G: { LOCK_T: typeof LOCK_T; TOILET_T: typeof TOILET_T };
   /** 出発の日: 送迎の行き先が駅 (りんくうタウン・日根野) なら「次の電車」の案内 (public/cabin/transit) */
   train: { st: "rinku" | "hineno"; href: string } | null;
+  airportGuide: GuestAirportGuide | null;
   /** ホーム画面のアイコン (春・夏・秋・冬の部屋はその季節、ほかは今の季節) と名前 */
   home: { icon: string; title: string };
 }
@@ -52,8 +54,8 @@ export function seasonNow(ms = Date.now()): Season {
 export const homeIconFor = (kanji: string | null | undefined, ms = Date.now()) =>
   `/nfc/home/${(kanji && ROOM_SEASON[kanji]) || seasonNow(ms)}`;
 
-export async function nfcData(key: string, codes: { ent: string | null; room: string | null } | null = null, co: GuideCheckout | null = null, rid: string | null = null): Promise<NfcData> {
-  const out: NfcData = { room: null, icon: null, slug: null, knob: false, natsu: false, roomKey: null, entKey: null, trip: "none", ck: CHECKIN_DEFAULT_URL, codes, co: null, train: null, wake: null, light: null, arrive: null, wc: null, G: { LOCK_T, TOILET_T }, home: { icon: homeIconFor(null), title: "Crane Nest" } };
+export async function nfcData(key: string, codes: { ent: string | null; room: string | null } | null = null, co: GuideCheckout | null = null, rid: string | null = null, airportRid: string | null = rid): Promise<NfcData> {
+  const out: NfcData = { room: null, icon: null, slug: null, knob: false, natsu: false, roomKey: null, entKey: null, trip: "none", ck: CHECKIN_DEFAULT_URL, codes, co: null, train: null, airportGuide: null, wake: null, light: null, arrive: null, wc: null, G: { LOCK_T, TOILET_T }, home: { icon: homeIconFor(null), title: "Crane Nest" } };
   const k = decodeURIComponent(key || "").trim().toLowerCase();
   try {
     const [{ data }, entQ] = await Promise.all([
@@ -91,11 +93,20 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
     const { res, tokens } = await loadReservations(now - 2 * 86400e3, now + 2 * 86400e3);
     const mine = res.filter((r) => r.roomId === hit.raw.id);
     // 今いる予約 → その予約のチェックインページ
-    const cur = mine.find((r) => Date.parse(r.checkIn) - 12 * 3600e3 <= now && Date.parse(r.checkOut) >= now) ?? null;
+    const cur = findCurrentReservation(mine, airportRid, now);
     if (cur && tokens[cur.id]) out.ck = checkinLinkFor(tokens[cur.id]);
+    const dropCache = new Map<string, Awaited<ReturnType<typeof loadCraneNestDrops>>>();
+    const getDrops = async (r: (typeof mine)[number]) => {
+      let drops = dropCache.get(r.id);
+      if (!drops) {
+        drops = await loadCraneNestDrops([{ id: r.id, roomKanji: hit.c.kanji, checkOut: r.checkOut, token: tokens[r.id] ?? null }]).catch(() => ({}));
+        dropCache.set(r.id, drops);
+      }
+      return drops;
+    };
     // 本人確認済みのゲスト (rid) で、パスポート登録が済んでいる → WELCOME 地球儀 (車内 iPad が無い送迎・車内で登録できなかったときも、自分のスマホで見られる)
     if (rid && cur && cur.id === rid && !co?.done) {
-      const dr = await loadCraneNestDrops([{ id: cur.id, roomKanji: hit.c.kanji, checkOut: cur.checkOut, token: tokens[cur.id] ?? null }]).catch(() => ({} as Record<string, any>));
+      const dr = await getDrops(cur);
       const d = (dr as any)[cur.id];
       if (d?.names?.length) {
         // 車内でもう流れたか (送迎の記録 cabin_trips.done.wc)。流れていなければ、コンシェルジュを開いたときにここで流す
@@ -105,10 +116,12 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
       }
     }
     // 出発の日 (今日・明日チェックアウト) → 送迎予約の行き先で空港の案内
-    const leave = mine.find((r) => jstDay(r.checkOut) === today || jstDay(r.checkOut) === tomorrow);
+    const leave = airportRid ? findAirportReservation(mine, airportRid, String(hit.raw.id), now) : mine.find((r) => jstDay(r.checkOut) === today || jstDay(r.checkOut) === tomorrow);
     if (leave) {
-      const drops = await loadCraneNestDrops([{ id: leave.id, roomKanji: hit.c.kanji, checkOut: leave.checkOut, token: tokens[leave.id] ?? null }]).catch(() => ({} as Record<string, any>));
-      const d = (drops as any)[leave.id];
+      const drops = await getDrops(leave);
+      const rawDrop = (drops as any)[leave.id];
+      const d = airportRid && !isOwnDepartureDrop(rawDrop, leave.checkOut) ? null : rawDrop;
+      if (airportRid && leave.id === airportRid) out.airportGuide = airportGuideFromDrop(d, leave.checkOut);
       const dest = String(d?.dest || ""), t = String(d?.terminal || "") === "2" ? "t2" : "t1";
       if (d && /りんくう|臨空|rinku/i.test(dest) && d.intent !== "nankai") out.trip = `rinku-${t}`;
       // 駅で降りるゲスト → 電車の案内 (りんくうタウン = 関空方面・日根野 = 大阪方面を最初に出す)
@@ -117,6 +130,16 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
       if (d && /日根野|hineno/i.test(dest)) out.train = { st: "hineno", href: tq("hineno", { dir: "ct" }) };
       else if (d && /りんくう|臨空|rinku/i.test(dest)) out.train = { st: "rinku", href: tq("rinku", d.intent === "nankai" ? { dir: "ct", op: "nk" } : { dir: "ap" }) };
       else if (d && /空港|kix|kansai/i.test(dest)) out.trip = `air-${t}`;
+    }
+    // A recently started outgoing ride to KIX is an additional trigger. It does not prove boarding.
+    if (airportRid && !out.airportGuide) {
+      const since = new Date(now - 4 * 3600e3).toISOString();
+      const { data: trips } = await supabaseAdmin.from("cabin_trips")
+        .select("reservation_id,direction,status,place_key,started_at,ended_at")
+        .eq("reservation_id", airportRid).eq("direction", "out").in("status", ["active", "ended"])
+        .in("place_key", ["kix", "kix2"]).gt("started_at", since).lte("started_at", new Date(now).toISOString())
+        .order("started_at", { ascending: false }).limit(1).then((r) => r, () => ({ data: null }));
+      out.airportGuide = airportGuideFromStartedTrip(trips?.[0], airportRid, now);
     }
   } catch { /* 読めなくてもページは出す */ }
   return out;
