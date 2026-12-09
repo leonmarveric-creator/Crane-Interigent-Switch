@@ -6,12 +6,13 @@
  *   話す前にお父さんのスマホの音楽を下げる (music_cmd "duck")。ゲストが光の玉を押すと、おまけのひと言。
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { createCabinLifetime } from "@/lib/cabinLifetime";
 import { AI_CHAT_MS, AI_FACT_MS, AI_GAP_MS, AI_LINES, AI_PRIORITY, AI_SPEED, aiAudio, aiPick, aiAllowed, sunsetMin, zoromeIdx, type AiId, type AiLine } from "@/lib/cabinAiLines";
 import { CAPTAIN, GUEST_Q, REPEAT, UNKNOWN, captainAudio, guestAudio, talkAudioUrls, weatherAnswer } from "@/lib/cabinAiTalk";
 
 const GUIDE_Q: Record<GLang, string> = { ja: "入り方を教えて", zh: "怎么进门？", en: "How do I get in?", ko: "들어가는 방법" };
 import type { GLang, LL } from "@/lib/cabinGeo";
-import { playSafe, unlockAudio, stopVoice } from "@/lib/cabinAudio";
+import { playSafe, unlockAudio, stopVoice, releaseVoice } from "@/lib/cabinAudio";
 
 export interface AiState {
   tripId: string | null; dir: "in" | "out"; placeKey: string; lang: GLang;
@@ -48,7 +49,7 @@ export interface AiCtx {
   holo: () => void;                // 地図の枠にホログラム (お父さんのスマホのボタン)
   airport: (c: string) => void;    // ✈ 空港案内 (比較 / 降りたあとの道順) を iPad に重ねる
 }
-export interface Ai { /** 1 号車の出発シーケンスが忘れ物チェックを話すので、出発のひと言と「お部屋に忘れ物は？」を済んだことにする */ departDone(): void; tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
+export interface Ai { dispose(): void; /** 1 号車の出発シーケンスが忘れ物チェックを話すので、出発のひと言と「お部屋に忘れ物は？」を済んだことにする */ departDone(): void; tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
 
 const rainy = (c: number) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
 const JST = (ms: number) => new Date(ms + 9 * 3600e3);
@@ -56,6 +57,9 @@ const JST = (ms: number) => new Date(ms + 9 * 3600e3);
 const isLate = (ms: number) => { const h = JST(ms).getUTCHours(); return h >= 22 || h < 2; };
 
 export function createAi(c: AiCtx): Ai {
+  const life = createCabinLifetime();
+  const preloadAbort = new AbortController();
+  let voiceSession = 0, finishVoice: (() => void) | null = null;
   const $ = (id: string) => c.root.querySelector("#" + id) as HTMLElement;
   const el = new Audio(); let src: MediaElementAudioSourceNode | null = null, an: AnalyserNode | null = null;
   const blobs: Record<string, string> = {};
@@ -63,12 +67,13 @@ export function createAi(c: AiCtx): Ai {
   let speaking = false, lastAt = 0, lastAny = 0, last: Partial<Record<AiId, number>> = {}, done = new Set<string>();
   let stopT = 0, stopSaid = false, shopSaid = false, offT = 0, lastBt: number | null = null;
   let spdLv = 0, spdN = 0, spdAt = 0, chatUsed = new Set<number>(), chatAt = 0, boostEndAt = 0;
+  const isCurrent = (session: number) => life.active && session === voiceSession;
 
-  function reset() { stopVoice(el); lastCmd = null; cmdWait = 0; closeMenu(); done = new Set(); lastAt = 0; lastAny = 0; stopT = 0; stopSaid = false; shopSaid = false; offT = 0; lastBt = null; spdLv = 0; spdN = 0; spdAt = 0; chatUsed = new Set(); chatAt = 0; boostEndAt = 0; }
+  function reset() { voiceSession++; subTok++; life.clearTimers(); finishVoice?.(); speaking = false; c.stage.classList.remove("ai-talk"); stopVoice(el); lastCmd = null; cmdWait = 0; closeMenu(); done = new Set(); lastAt = 0; lastAny = 0; stopT = 0; stopSaid = false; shopSaid = false; offT = 0; lastBt = null; spdLv = 0; spdN = 0; spdAt = 0; chatUsed = new Set(); chatAt = 0; boostEndAt = 0; }
 
   /* ---------- 話す ---------- */
   async function say(id: AiId, opt: { force?: boolean; duck?: boolean; i?: number } = {}) {
-    if (speaking) return false;
+    if (!life.active || speaking) return false;
     const s = c.state(); const now = Date.now();
     const prio = AI_PRIORITY.includes(id), spd = AI_SPEED.includes(id);
     if (!opt.force) {
@@ -84,12 +89,14 @@ export function createAi(c: AiCtx): Ai {
   }
   /** 1 つのセリフを話す (声 + 字幕)。st = パネルの右上の小さな文字 / credit = 映画の元ネタ (字幕が消えるまで出しておく) */
   async function speak(url: string, line: Record<GLang, string>, opt: { duck?: boolean; st?: string; credit?: string } = {}) {
-    if (speaking) return false;
+    if (!life.active || speaking) return false;
+    const session = voiceSession;
     speaking = true; lastAny = Date.now();
     // お父さんのスマホの音楽を先に下げる (届くまで 3 秒ほど)
     // スマホが鳴らす (音楽もスマホで小さくする)。返事が無ければ iPad が鳴らす
     const rm = c.remote() ? await c.send(url, line.en) : false;
-    if (!rm && !c.remote() && opt.duck !== false) { c.duck(12); await new Promise((r) => setTimeout(r, 2600)); }
+    if (!rm && !c.remote() && opt.duck !== false) { c.duck(12); await life.wait(2600); }
+    if (!isCurrent(session)) return false;
     const lang = c.state().lang;
     $("aiSub").innerHTML = [...line[lang]].map((ch, k) => `<span style="animation-delay:${k * 26}ms">${ch.replace(/[<&>]/g, "")}</span>`).join("");
     $("aiEn").textContent = lang === "en" ? "" : line.en;
@@ -101,19 +108,29 @@ export function createAi(c: AiCtx): Ai {
     } catch { /* 分析なしで鳴らす */ }
     try { (el as any).muted = !!(rm && (window as any).__FA); } catch { /* */ } // スマホだけのとき: 声はスマホ側 (送迎画面) が鳴らすので、ここでは音を出さない (口の動きだけ)
     await new Promise<void>((ok) => {
-      const end = () => { el.onended = el.onerror = null; ok(); };
-      el.onended = end; el.onerror = end; el.muted = rm && !an; el.src = blobs[url] || url; playSafe(el, () => c.ac(), end); setTimeout(end, 20000);
+      let ended = false, timer: ReturnType<typeof setTimeout> | null = null;
+      const end = () => {
+        if (ended) return;
+        ended = true; life.cancel(timer);
+        if (finishVoice === end) { el.onended = el.onerror = null; finishVoice = null; }
+        ok();
+      };
+      finishVoice = end;
+      el.onended = end; el.onerror = end; el.muted = rm && !an; el.src = blobs[url] || url;
+      timer = life.later(end, 20000); playSafe(el, () => c.ac(), end);
     });
+    if (!isCurrent(session)) return false;
     // 字幕は話し終わってもしばらく残す (読むのがゆっくりな人のために・長い文ほど長く)
     const my = ++subTok, hold = Math.min(9000, 3500 + [...line[lang]].length * (lang === "en" ? 25 : 60));
     if (!opt.credit) $("aiSt").textContent = "ONLINE";
-    setTimeout(() => { if (subTok === my) { c.stage.classList.remove("ai-talk"); $("aiSt").textContent = "ONLINE"; } }, hold);
+    life.later(() => { if (subTok === my) { c.stage.classList.remove("ai-talk"); $("aiSt").textContent = "ONLINE"; } }, hold);
     speaking = false; return true;
   }
   const once = (key: string, id: AiId, opt?: { force?: boolean; duck?: boolean; i?: number }) => { if (done.has(key)) return; void say(id, opt).then((ok) => { if (ok) done.add(key); }); };
 
   /* ---------- 毎秒: 今の状況を見て、話すことがあれば ---------- */
   function tick() {
+    if (!life.active) return;
     const s = c.state(); if (!s.tripId || speaking) return;
     const now = Date.now(), el2 = (now - s.started) / 1000, rem = Math.max(0, s.total - s.d), u = s.total ? s.d / s.total : 0;
     const t = JST(now), hh = t.getUTCHours(), mm = t.getUTCMinutes(), minNow = hh * 60 + mm + t.getUTCSeconds() / 60;
@@ -220,7 +237,7 @@ export function createAi(c: AiCtx): Ai {
 
   function event(e: "arrive" | "song" | "boostEnd") {
     const s = c.state(); if (!s.tripId) return;
-    if (e === "arrive") setTimeout(() => void (s.dir === "in" ? arrival() : farewell()), 7000);
+    if (e === "arrive") life.later(() => void (s.dir === "in" ? arrival() : farewell()), 7000);
     if (e === "song" && Date.now() - s.started > 60000) void say("song");
     if (e === "boostEnd") boostEndAt = Date.now();
   }
@@ -231,19 +248,26 @@ export function createAi(c: AiCtx): Ai {
    *  雨・朝 7 時前・夜 9 時以降の空港 は、半分くらいの確率でそちらのひと言にする */
   /** お迎えの到着: 照明のひと言。夜 10 時〜朝 5 時は「忍者のように静かに」(ユーモアモードのとき) */
   async function arrival() {
+    const session = voiceSession;
     const f = { force: !c.quiet() }, hh = JST(Date.now()).getUTCHours();
     const s = c.state(), late = isLate(s.started);
-    const ok = ((hh >= 22 || hh < 5) && (await say("lightsLate", f))) || (await say("lights", f));
+    let ok = (hh >= 22 || hh < 5) && (await say("lightsLate", f));
+    if (!isCurrent(session)) return;
+    if (!ok) ok = await say("lights", f);
     // 深夜の到着: 照明のひと言のあとに、静かなおやすみのひと言 (和室ならときどきお布団の話)
-    if (late) { if (ok) await new Promise((r) => setTimeout(r, 1200)); await say(s.wa && Math.random() < 0.3 ? "lateArrWa" : "lateArr", f); }
+    if (!isCurrent(session)) return;
+    if (late) { if (ok) await life.wait(1200); if (!isCurrent(session)) return; await say(s.wa && Math.random() < 0.3 ? "lateArrWa" : "lateArr", f); }
   }
   async function farewell() {
+    const session = voiceSession;
     const s = c.state(), f = { force: !c.quiet() }, hh = JST(Date.now()).getUTCHours(), air = s.placeKey.startsWith("kix");
     const dest: AiId | null = air ? (Math.random() < 0.5 ? "byeLag" : "byeAir") : s.placeKey === "r833" ? "byeShop" : s.placeKey === "rinku" || s.placeKey === "hineno" ? "byeTrain" : null;
-    if (air && (await say("outSeat", f))) await new Promise((r) => setTimeout(r, 1200)); // 座席・足元の忘れ物
+    if (air && (await say("outSeat", f))) await life.wait(1200); // 座席・足元の忘れ物
+    if (!isCurrent(session)) return;
     const extra: AiId[] = [...(s.weather && rainy(s.weather.code) ? (["byeRain"] as AiId[]) : []), ...(hh < 7 ? (["byeEarly"] as AiId[]) : []), ...(air && JST(s.started).getUTCHours() < 8 ? (["byeDawn"] as AiId[]) : []), ...(air && hh >= 21 ? (["byeNight"] as AiId[]) : [])];
     const first = extra.length && (!dest || Math.random() < 0.5) ? extra[Math.floor(Math.random() * extra.length)] : dest;
-    if (first && (await say(first, f))) await new Promise((r) => setTimeout(r, 1200));
+    if (first && (await say(first, f))) await life.wait(1200);
+    if (!isCurrent(session)) return;
     await say("bye", f);
   }
 
@@ -258,15 +282,18 @@ export function createAi(c: AiCtx): Ai {
     m.innerHTML = `<div class="mt"><span>✦ ${TQ[lang]}</span><button data-x>✕</button></div>` + items.map((q, k) => `<button data-q="${q.id}" class="${q.id === "lights" || q.id === "guide" ? "hot" : ""}" style="animation-delay:${k * 45}ms"><i>${q.icon}</i><span>${q.t.replace(/[<&>]/g, "")}</span></button>`).join("");
     m.querySelectorAll<HTMLElement>("[data-q]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); closeMenu(); void ask(b.dataset.q!); }));
     (m.querySelector("[data-x]") as HTMLElement).onclick = (e) => { e.stopPropagation(); closeMenu(); };
-    m.classList.add("on"); if (menuT) clearTimeout(menuT); menuT = setTimeout(closeMenu, 12000);
+    m.classList.add("on"); life.cancel(menuT); menuT = life.later(closeMenu, 12000);
   }
-  function closeMenu() { $("aiMenu").classList.remove("on"); if (menuT) clearTimeout(menuT); menuT = null; }
+  function closeMenu() { $("aiMenu").classList.remove("on"); life.cancel(menuT); menuT = null; }
   $("aiDot").onclick = (ev) => { ev.stopPropagation(); if ($("aiMenu").classList.contains("on")) closeMenu(); else menu(); };
   async function ask(id: string) {
+    const session = voiceSession;
+    if (!isCurrent(session)) return;
     if (id === "guide") { c.guide(); return; }
     const q = GUEST_Q.find((x) => x.id === id); if (!q) return;
     // 話している途中なら、終わるまで待つ (最大 20 秒)
-    for (let k = 0; speaking && k < 40; k++) await new Promise((r) => setTimeout(r, 500));
+    for (let k = 0; speaking && k < 40; k++) await life.wait(500);
+    if (!isCurrent(session)) return;
     asked[id] = (asked[id] || 0) + 1;
     if (asked[id] === 3 && id !== "lights" && id !== "checkin") { const i = (lastQ.rep = ((lastQ.rep ?? -1) + 1) % REPEAT.length); await speak(guestAudio("repeat", i), REPEAT[i], { st: "TO: GUEST" }); return; }
     let i: number;
@@ -274,19 +301,19 @@ export function createAi(c: AiCtx): Ai {
     else { i = Math.floor(Math.random() * q.v.length); if (q.v.length > 1 && i === lastQ[id]) i = (i + 1) % q.v.length; }
     lastQ[id] = i;
     if (id === "lights") c.roomLights();
-    if (id === "checkin") setTimeout(() => c.checkin(), 700);
+    if (id === "checkin") life.later(() => c.checkin(), 700);
     await speak(guestAudio(id, i), q.v[i], { st: "TO: GUEST" });
   }
 
   /* ---------- お父さんの指示 (スマホのボタン・声) ---------- */
   let lastCmd: number | null = null, cmdWait = 0; const lastC: Record<string, number> = {};
   function command(cmd: { c: string; n: number; auto?: boolean } | null) {
-    if (!cmd || typeof cmd.n !== "number") return;
+    if (!life.active || !cmd || typeof cmd.n !== "number") return;
     if (lastCmd == null) { lastCmd = cmd.n; if (Date.now() - cmd.n > 20000) return; } // 前の送迎の指示は実行しない
     else if (cmd.n <= lastCmd) return;
     lastCmd = cmd.n;
     // 画面を出す指示も、声・演出 (部屋紹介・Starlink など) が終わってから (演出を途中で切らない。最大 3 分待つ)
-    const whenFree = (f: () => void) => { const t0 = Date.now(); const g = () => { if ((speaking || c.voiceBusy()) && Date.now() - t0 < 180000) { setTimeout(g, 500); return; } f(); }; g(); };
+    const whenFree = (f: () => void) => { const t0 = Date.now(); const g = () => { if ((speaking || c.voiceBusy()) && Date.now() - t0 < 180000) { life.later(g, 500); return; } f(); }; g(); };
     if (cmd.c === "guide") { whenFree(() => c.guide()); return; }
     if (cmd.c === "qr") { c.conQr(); return; } // QR は右下の枠 (演出のじゃまをしない) なので、すぐ
     if (cmd.c === "holo") { whenFree(() => c.holo()); return; }
@@ -294,16 +321,16 @@ export function createAi(c: AiCtx): Ai {
     if (cmd.c === "unknown") { const i = (lastC.unknown = ((lastC.unknown ?? -1) + 1) % UNKNOWN.length); void speak(captainAudio("unknown", i), UNKNOWN[i], { st: "TO: CAPTAIN", duck: false }); return; }
     const k = CAPTAIN.find((x) => x.id === cmd.c); if (!k) return;
     let i = Math.floor(Math.random() * k.v.length); if (k.v.length > 1 && i === lastC[k.id]) i = (i + 1) % k.v.length; lastC[k.id] = i;
-    if (k.id === "checkin") setTimeout(() => c.checkin(), 700);
+    if (k.id === "checkin") life.later(() => c.checkin(), 700);
     // 乗車時の自動準備 (auto) は、乗車のあいさつが終わってから話す (下の go が、ほかの声・ホログラムが終わるのを待つ)
     const wait = cmd.auto ? 3000 : 0;
     // 乗車時の自動準備はエアコンだけ (明かりは着いてから) なので、iPad のお部屋の明かりは点けない
-    if (k.id === "room" && !cmd.auto) setTimeout(() => c.roomLit(), 4000);
+    if (k.id === "room" && !cmd.auto) life.later(() => c.roomLit(), 4000);
     // 話している途中なら、終わってから
     // ほかの声 (道案内・あいさつ)・部屋紹介ホログラムの途中なら、それが終わってから (声を重ねない。最大 2 分待つ)
     const t0 = Date.now(); cmdWait++; let counted = true;
-    const go = () => { if (speaking || (c.voiceBusy() && Date.now() - t0 < 120000)) { setTimeout(go, 500); return; } if (counted) { counted = false; cmdWait = Math.max(0, cmdWait - 1); } if (k.id === "room") c.roomFx?.(); void speak(captainAudio(k.id, i), k.v[i], { st: "TO: CAPTAIN" }); };
-    if (wait) setTimeout(go, wait); else go();
+    const go = () => { if (speaking || (c.voiceBusy() && Date.now() - t0 < 120000)) { life.later(go, 500); return; } if (counted) { counted = false; cmdWait = Math.max(0, cmdWait - 1); } if (k.id === "room") c.roomFx?.(); void speak(captainAudio(k.id, i), k.v[i], { st: "TO: CAPTAIN" }); };
+    if (wait) life.later(go, wait); else go();
   }
 
   /* ---------- 光の玉 (声に合わせて揺れる) ---------- */
@@ -323,33 +350,50 @@ export function createAi(c: AiCtx): Ai {
   };
   let lastF = 0;
   const loop = (n: number) => {
-    requestAnimationFrame(loop);
-    if (!c.stage.classList.contains("trip") || n - lastF < ((window as any).__CAB_LITE ? 66 : 45) || (window as any).__CAB_BG) return; lastF = n; // 毎秒 22 コマほど (スマホは 15 コマ)
+    life.frame(loop);
+    if (document.hidden || (window as any).__CAB_BG || !c.stage.classList.contains("trip") || n - lastF < ((window as any).__CAB_LITE ? 66 : 45)) return; lastF = n; // 毎秒 22 コマほど (スマホは 15 コマ)
+    const map = $("map");
+    const dot = !map.classList.contains("holo-on") && !map.classList.contains("boost") && !map.classList.contains("boost-charge") && !(c.stage.classList.contains("np-on") && c.stage.dataset.np === "C");
+    const orb = c.stage.classList.contains("ai-talk") && !c.stage.classList.contains("phone-hud");
+    if (!dot && !orb) return;
     let lv = 0; if (speaking && an) { an.getByteFrequencyData(FB); for (let i = 1; i < 24; i++) lv += FB[i]; lv /= 23 * 255; }
     const k = n / 1000;
-    draw($("aiDotC") as HTMLCanvasElement, false, lv, k);
-    if (c.stage.classList.contains("ai-talk")) draw($("aiOrb") as HTMLCanvasElement, true, lv, k);
+    if (dot) draw($("aiDotC") as HTMLCanvasElement, false, lv, k);
+    if (orb) draw($("aiOrb") as HTMLCanvasElement, true, lv, k);
   };
-  requestAnimationFrame(loop);
+  life.frame(loop);
 
   const urls = () => (Object.keys(AI_LINES) as AiId[]).flatMap((id) => AI_LINES[id].v.map((_, i) => aiAudio(id, i))).concat(talkAudioUrls());
   /** 声を先に読み込む (保存済みなら iPad の中から) */
   function preload() {
     // スマホだけのとき: 声はスマホ側 (HIROSHI DRIVE) が鳴らすので、ここで約 12MB を iPhone のメモリに抱えない (保存済みの声はそのまま URL で鳴る)
-    if ((window as any).__CAB_LITE) return;
-    void (async () => { for (const u of urls()) { if (blobs[u]) continue; try { const r = await fetch(u); if (r.ok) blobs[u] = URL.createObjectURL(await r.blob()); } catch { /* 次へ */ } } })();
+    if (!life.active || (window as any).__CAB_LITE) return;
+    void (async () => { for (const u of urls()) { if (!life.active) break; if (blobs[u]) continue; try { const r = await fetch(u, { signal: preloadAbort.signal }); if (r.ok) { const blob = await r.blob(); if (life.active) blobs[u] = URL.createObjectURL(blob); } } catch { /* 次へ */ } } })();
   }
   /** BOOST の準備のセリフ (必ず出す): 話している途中なら止めて、音楽はもう止まっているので待たずに話す。話し終わったら戻る */
   async function prep(): Promise<boolean> {
+    const session = voiceSession;
+    if (!isCurrent(session)) return false;
     done.add("bridge");
-    if (speaking) { stopVoice(el); try { (el.onended as any)?.call(el, new Event("ended")); } catch { /* */ } for (let i = 0; i < 20 && speaking; i++) await new Promise((r) => setTimeout(r, 100)); }
+    if (speaking) { stopVoice(el); try { (el.onended as any)?.call(el, new Event("ended")); } catch { /* */ } for (let i = 0; i < 20 && speaking; i++) await life.wait(100); }
+    if (!isCurrent(session)) return false;
     return say("bridge", { force: true, duck: false });
   }
   async function forgot(): Promise<boolean> {
+    const session = voiceSession;
+    if (!isCurrent(session)) return false;
     if (done.has("depart")) return false;
     done.add("depart");
-    for (let i = 0; i < 60 && speaking; i++) await new Promise((r) => setTimeout(r, 250));
+    for (let i = 0; i < 60 && speaking; i++) await life.wait(250);
+    if (!isCurrent(session)) return false;
     return say("forgot", { force: true });
   }
-  return { departDone: () => { done.add("depart"); done.add("outCheck"); }, tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
+  function dispose() {
+    if (!life.active) return;
+    life.dispose(); reset(); preloadAbort.abort(); releaseVoice(el);
+    el.onended = el.onerror = null;
+    src?.disconnect(); an?.disconnect();
+    Object.values(blobs).forEach((url) => URL.revokeObjectURL(url));
+  }
+  return { dispose, departDone: () => { done.add("depart"); done.add("outCheck"); }, tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
 }

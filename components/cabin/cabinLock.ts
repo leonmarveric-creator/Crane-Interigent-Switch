@@ -8,7 +8,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { LOCK_IMG, LOCK_T, LOCK_VOICE, lockAudio, type LockKey } from "@/lib/cabinLock";
 import type { GLang } from "@/lib/cabinGeo";
-import { unlockAudio } from "@/lib/cabinAudio";
+import { unlockAudio, releaseVoice } from "@/lib/cabinAudio";
 import { createGuideAudio, type GuideAudioRelay } from "@/lib/cabinGuideAudio";
 
 export interface LockCtx extends GuideAudioRelay {
@@ -18,7 +18,7 @@ export interface LockCtx extends GuideAudioRelay {
   duck: (sec: number) => void; // お父さんのスマホの音楽を下げる
   room: () => { code: string | null; name: string }; // お部屋の暗証番号と名前 (春 · HARU など)
 }
-export interface LockGuide { start(): void; stop(): void; on(): boolean; unlock(): void }
+export interface LockGuide { start(): void; stop(): void; dispose(): void; on(): boolean; unlock(): void }
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "🔒", "0", "🔓"];
 /** テンキーの絵 (夏のガイドと同じ形) */
@@ -62,6 +62,7 @@ export function createLock(c: LockCtx): LockGuide {
   c.stage.appendChild(host);
   const $ = (id: string) => host.querySelector("#" + id) as any;
   const el = new Audio();
+  let disposed = false;
   let run = 0, onNow = false, closeT: ReturnType<typeof setTimeout> | null = null;
 
   const localTone = (f: number, t: number, d: number, v: number) => {
@@ -129,6 +130,7 @@ export function createLock(c: LockCtx): LockGuide {
     if (!(await wait(1800, r))) return; $("lkNo").classList.add("on"); tone(620, 0, 0.12, 0.05); tone(460, 0.12, 0.16, 0.04);
   }
   async function start() {
+    if (disposed) return;
     if (onNow) return; onNow = true; const r = ++run;
     c.duck(40); texts(); c.ac();
     host.classList.add("on"); c.stage.classList.add("gd-on"); if (closeT) clearTimeout(closeT);
@@ -147,7 +149,8 @@ export function createLock(c: LockCtx): LockGuide {
   function stop() {
     run++; onNow = false; audio.stop(); host.classList.remove("on"); c.stage.classList.remove("gd-on"); if (closeT) clearTimeout(closeT); closeT = null;
   }
+  function dispose() { if (disposed) return; disposed = true; stop(); releaseVoice(el); }
   $("lkX").onclick = (e: Event) => { e.stopPropagation(); stop(); };
   host.onclick = (e) => e.stopPropagation();
-  return { start: () => void start(), stop, on: () => onNow, unlock: () => unlockAudio(el, lockAudio("intro")) };
+  return { start: () => void start(), stop, dispose, on: () => onNow, unlock: () => { if (!disposed) unlockAudio(el, lockAudio("intro")); } };
 }

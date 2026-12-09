@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface DriveData {
   frac: number; remKm: number; eta: number | null; kmh: number | null; arrived: boolean;
-  sub: { t: string; s: string } | null; lyr: { a: string; b: string } | null; song: { t: string; a: string } | null;
+  sub: { t: string; s: string } | null;
   qr: { img: string; k: string; t: string } | null;
 }
 export interface DriveCtx {
@@ -26,7 +26,7 @@ export function createDrive(c: DriveCtx) {
     if (hud) return;
     const host = c.host();
     hud = document.createElement("div"); hud.className = "phoneDriveHud";
-    hud.innerHTML = `<div class="phoneDriveStat"><span>KM/H <b data-drive="speed">—</b></span><span>KM <b data-drive="distance">—</b></span><span>MIN <b data-drive="eta">—</b></span></div><div class="phoneDriveWords" data-drive="words"><small data-drive="kind"></small><strong data-drive="line"></strong><span data-drive="next"></span><em data-drive="song"></em></div><div class="phoneDriveQr" data-drive="qr"><img data-drive="qr-img" alt=""><span data-drive="qr-label"></span></div>`;
+    hud.innerHTML = `<div class="phoneDriveStat"><span>KM/H <b data-drive="speed">—</b></span><span>KM <b data-drive="distance">—</b></span><span>MIN <b data-drive="eta">—</b></span></div><div class="phoneDriveWords" data-drive="words"><small data-drive="kind"></small><strong data-drive="line"></strong><span data-drive="next"></span></div><div class="phoneDriveQr" data-drive="qr"><img data-drive="qr-img" alt=""><span data-drive="qr-label"></span></div>`;
     host.appendChild(hud); host.classList.add("phone-hud"); bg();
   }
   function hide() {
@@ -38,11 +38,11 @@ export function createDrive(c: DriveCtx) {
     text("speed", d.kmh == null ? "—" : String(Math.max(0, Math.round(d.kmh))));
     text("distance", Number.isFinite(d.remKm) ? Math.max(0, d.remKm).toFixed(1) : "—");
     text("eta", d.eta == null ? "—" : String(Math.max(0, Math.round(d.eta))));
-    const talking = !!d.sub?.t, line = d.sub?.t || d.lyr?.a || "";
-    text("kind", talking ? "ASTRAEA" : line ? "NOW PLAYING" : "");
-    text("line", line); text("next", talking ? d.sub?.s || "" : d.lyr?.b || "");
-    text("song", d.song?.t ? `${d.song.t}${d.song.a ? ` · ${d.song.a}` : ""}` : "");
-    hud.querySelector<HTMLElement>('[data-drive="words"]')?.classList.toggle("on", !!line || !!d.song?.t);
+    // 歌詞は地図内のホログラムだけが描く。台詞と同じ枠へコピーしない。
+    const line = d.sub?.t || "";
+    text("kind", line ? "ASTRAEA" : "");
+    text("line", line); text("next", d.sub?.s || "");
+    hud.querySelector<HTMLElement>('[data-drive="words"]')?.classList.toggle("on", !!line);
     const qr = hud.querySelector<HTMLElement>('[data-drive="qr"]');
     qr?.classList.toggle("on", !!d.qr?.img);
     const img = hud.querySelector<HTMLImageElement>('[data-drive="qr-img"]');
@@ -51,7 +51,7 @@ export function createDrive(c: DriveCtx) {
   }
   function tick() {
     if (!W.__CAB_LITE) { hide(); c.host().classList.remove("phone-map"); return; }
-    if (W.__CAB_RFX) { hide(); bg(); return; }
+    if (document.hidden || W.__CAB_BGP || W.__CAB_FX || W.__CAB_RFX) { hide(); bg(); return; }
     if (c.canShow() && c.route()) { show(); push(); } else hide();
     bg();
   }

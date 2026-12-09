@@ -296,7 +296,7 @@ test("drop-off farewell: a line for the destination (film homages, with the film
   assert.ok(A.AI_LINES.byeAir.v.length >= 8 && A.AI_LINES.byeAir.v.every((v) => v.film), "airport lines are film homages");
   const ai = read("components", "cabin", "cabinAi.ts");
   assert.match(ai, /const dest: AiId \| null = air \? \(Math\.random\(\) < 0\.5 \? "byeLag" : "byeAir"\) : s\.placeKey === "r833" \? "byeShop" : s\.placeKey === "rinku" \|\| s\.placeKey === "hineno" \? "byeTrain" : null;/);
-  assert.match(ai, /if \(first && \(await say\(first, f\)\)\) await new Promise\(\(r\) => setTimeout\(r, 1200\)\);\s*await say\("bye", f\);/, "destination line, then the closing line");
+  assert.match(ai, /if \(first && \(await say\(first, f\)\)\) await life\.wait\(1200\);\s*if \(!isCurrent\(session\)\) return;\s*await say\("bye", f\);/, "destination line, then the closing line only while the trip is still current");
   assert.match(ai, /credit: line\.film \? `INSPIRED BY · \$\{line\.film\}` : undefined/);
 });
 

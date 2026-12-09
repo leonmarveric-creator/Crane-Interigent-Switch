@@ -22,11 +22,11 @@ function setup() {
 test('phone driving uses the existing map without creating a WebGL iframe or pausing map updates',()=>{
  const x=setup();x.drive.start();assert.equal(x.created.includes('iframe'),false);assert.equal(x.window.__CAB_BG,false);assert.equal(x.drive.on(),true);
 });
-test('phone map displays live song, lyrics, speech, distance, speed and QR data',()=>{
+test('phone map leaves lyrics to the hologram and displays speech, distance, speed and QR data',()=>{
  const x=setup();x.drive.start();x.tick();
  assert.equal(x.elements.get('[data-drive="speed"]').textContent,'62');
  assert.equal(x.elements.get('[data-drive="distance"]').textContent,'9.4');
- assert.equal(x.elements.get('[data-drive="line"]').textContent,'one');
+ assert.equal(x.elements.get('[data-drive="line"]').textContent,'');
  x.data.sub={t:'ASTREA speaks',s:''};x.tick();assert.equal(x.elements.get('[data-drive="line"]').textContent,'ASTREA speaks');
  x.data.qr={img:'data:image/png;base64,AA',k:'KEY',t:'Scan'};x.tick();assert.equal(x.elements.get('[data-drive="qr-img"]').src,'data:image/png;base64,AA');
 });

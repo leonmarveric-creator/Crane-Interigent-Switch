@@ -136,6 +136,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   /* ---------- 起動 ---------- */
   useEffect(() => {
     let live = true;
+    let phoneMusic: ReturnType<typeof createPhoneMusic> | null = null;
     let departureSecure: ReturnType<typeof createSecureChannel> | null = null;
     let departureScene: "depart" | "satlink2" = "depart";
     const departure = createDepartureSender({ trip: () => live && !PHONE ? tripRef.current?.id ?? null : null,
@@ -286,7 +287,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         eng.current.resize();
         if (wxRef.current) eng.current.weather(wxRef.current);
         // 📱 スマホだけ: 画面をタップすると音楽のパネル (操作しなければ自動で消える)
-        if (PHONE) createPhoneMusic({ lang: () => { try { return localStorage.getItem("drvLang") === "ja" ? "ja" : "zh"; } catch { return "zh"; } }, active: () => !!tripRef.current }).start();
+        if (PHONE) {
+          phoneMusic = createPhoneMusic({ lang: () => { try { return localStorage.getItem("drvLang") === "ja" ? "ja" : "zh"; } catch { return "zh"; } }, active: () => !!tripRef.current });
+          phoneMusic.start();
+        }
       } catch { toast("地図の部品を読み込めませんでした（通信を確認してください）"); }
     })();
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -299,7 +303,15 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     const onO = () => scheduleResize(300); // iPad を回したとき (縦 ⇄ 横)
     window.addEventListener("orientationchange", onO);
     void tileCount().then(setSaved);
-    return () => { clearTimeout(resizeTimer); departure.stop(); departureSecure?.stop(); delete bridge.__departAudioPrepare; delete bridge.__departAudioCue; live = false; window.removeEventListener("resize", onR); window.removeEventListener("orientationchange", onO); };
+    return () => {
+      live = false;
+      clearTimeout(resizeTimer); departure.stop(); departureSecure?.stop();
+      delete bridge.__departAudioPrepare; delete bridge.__departAudioCue;
+      phoneMusic?.dispose(); phoneMusic = null;
+      dhRef.current?.dispose(); dhRef.current = null;
+      eng.current?.dispose(); eng.current = null;
+      window.removeEventListener("resize", onR); window.removeEventListener("orientationchange", onO);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -162,16 +162,21 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     const f = (n: number) => { if (id !== fade.current) return; const p = Math.min(1, (n - t0) / ms); setLevel(st + (v - st) * p); if (p < 1) requestAnimationFrame(f); else done?.(); };
     requestAnimationFrame(f);
   };
+  const loadRequest = useRef(0);
+  const loadedTrackId = useRef<string | null>(null);
+  useEffect(() => () => { loadRequest.current++; }, []);
   const load = useCallback(async (tr: DriverTrack | null, play: boolean) => {
+    const request = ++loadRequest.current;
     if (graph.current && onPlain.current && document.visibilityState === "visible") { plainEl().pause(); onPlain.current = false; graph.current.gain.gain.value = level.current; }
     const a = el();
-    if (!tr) { a.pause(); return; }
-    if (blobUrl.current) { URL.revokeObjectURL(blobUrl.current); blobUrl.current = null; }
+    if (!tr) { loadedTrackId.current = null; a.pause(); return; }
     const src = await cachedUrl(tr.url);
-    if (src.startsWith("blob:")) blobUrl.current = src;
-    delete a.dataset.pr; a.muted = false; a.src = src; setPos(0);
+    if (request !== loadRequest.current) { if (src.startsWith("blob:") && src !== blobUrl.current) URL.revokeObjectURL(src); return; }
+    const previousBlob = blobUrl.current; blobUrl.current = src.startsWith("blob:") ? src : null;
+    delete a.dataset.pr; a.muted = false; a.src = src; loadedTrackId.current = tr.id; setPos(0);
     // もう一方 (画面が消えたとき用) にも同じ曲を読み込んでおく → 切り替えが一瞬で済む
     if (graph.current) { const o = onPlain.current ? main() : plainEl(); if (o !== a) { o.src = src; o.preload = "auto"; try { o.load(); } catch { /* ignore */ } } }
+    if (previousBlob && previousBlob !== src) URL.revokeObjectURL(previousBlob);
     if (play) { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 2000)).catch(() => {}); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -219,12 +224,12 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // CarPlay の歌詞・時間合わせ: 1 秒ごとに「本当に鳴っている位置」を読み直す。
-  //   スマホだけのときは、ASTRAEA の声や効果音も同じ iPhone で鳴るので、iPhone の「再生中」の情報が 0:00 に戻されたり、
+  //   iPad 併用でも ASTRAEA の声や効果音は iPhone で鳴るので、iPhone の「再生中」の情報が 0:00 に戻されたり、
   //   位置の知らせ (timeupdate) が来なくなったりして、車の画面の歌詞が止まる・ずれることがある → 位置と時間を毎秒送り直す
   const posRef = useRef(0); posRef.current = pos;
   useEffect(() => {
     const iv = setInterval(() => {
-      if (!phoneOnly() || !("mediaSession" in navigator) || vSwap.current || boost.current || prep.current) return;
+      if (!("mediaSession" in navigator) || vSwap.current || boost.current || prep.current) return;
       const a = el(); if (a.paused || !a.src) return;
       const t = a.currentTime || 0, d = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
       if (Math.abs(t - posRef.current) > 1.2) setPos(t); // 位置の知らせが止まっていたら直す (歌詞の行もこれで進む)
@@ -239,7 +244,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const metaKey = useRef("");
   const carRef = useRef({ track, lrc, lyrOnCar }); carRef.current = { track, lrc, lyrOnCar };
   const pushMeta = (line: string) => {
-    const { track } = carRef.current; if (!("mediaSession" in navigator) || !track) return;
+    const { track } = carRef.current; if (!("mediaSession" in navigator) || !track || track.id !== loadedTrackId.current) return;
     const k = track.id + "|" + line; if (k === metaKey.current) return;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -260,7 +265,8 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   };
   useEffect(() => {
     if (!track) return;
-    { const a = el(); if (!vSwap.current && !boost.current && !prep.current && a.src) { const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(lyrOnCar && i >= 0 ? lrc[i]?.s || "" : ""); return; } }
+    if (vSwap.current || boost.current || prep.current) return;
+    { const a = el(); if (a.src) { const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(lyrOnCar && i >= 0 ? lrc[i]?.s || "" : ""); return; } }
     pushMeta(lyrOnCar && li >= 0 ? lrc[li]?.s || "" : "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, li, lyrOnCar, lrc]);
@@ -274,7 +280,8 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       const a0 = el(), live = phoneOnly() && !a0.paused && !!a0.src;
       if (live && !rec) { rec = true; gap = 0; fxLogStart("lyr", () => null); } else if (!live) recOff();
       if (rec && g > gap) gap = g;
-      if (vSwap.current || boost.current || prep.current) return;
+      // 別の音声が車の「再生中」を取得した場合も、曲に戻ったら同じ歌詞を 1 回だけ送り直す。
+      if (vSwap.current || boost.current || prep.current) { metaKey.current = ""; return; }
       const { lrc, lyrOnCar } = carRef.current; if (!lyrOnCar || !lrc.length) return;
       const a = el(); if (a.paused || !a.src) return;
       const i = lyricIndex(lrc, a.currentTime || 0); pushMeta(i >= 0 ? lrc[i]?.s || "" : "");
@@ -298,7 +305,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   }, []);
   useEffect(() => {
     // 位置は「今鳴っている audio の本当の位置」を送る (覚えている pos は少し古いことがあり、行ったり来たりの元になる)
-    try { if ("mediaSession" in navigator && dur > 0 && !vSwap.current) { const p = el().currentTime; navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(p, dur), playbackRate: 1 }); } } catch { /* ignore */ }
+    try { if ("mediaSession" in navigator && dur > 0 && !vSwap.current && !boost.current && !prep.current) { const p = el().currentTime; navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(p, dur), playbackRate: 1 }); } } catch { /* ignore */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, dur]);
   // 今の曲と位置を 3 秒ごとに覚えておく (iPhone が画面ごと読み直しても、同じ曲の続きから再開できるように)
@@ -464,7 +471,7 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     /** 車内 iPad に送る「今流れている曲」(歌詞を合わせる用)。止まっていて曲も無ければ null */
     nowPlaying(): { id: string; pos: number; dur: number; on: boolean } | null {
       const a = el(), b = boost.current;
-      const id = b?.bid && !a.paused && a.loop ? b.bid : track?.id; if (!id) return null;
+      const id = b?.bid && !a.paused && a.loop ? b.bid : loadedTrackId.current; if (!id) return null;
       if (a.paused && (a.currentTime || 0) < 1) return null; // まだ流していない (止めて最初に戻した) ときは iPad に出さない
       return { id, pos: a.currentTime || 0, dur: isFinite(a.duration) ? a.duration : 0, on: !a.paused };
     },

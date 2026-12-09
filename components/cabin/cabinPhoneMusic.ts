@@ -53,6 +53,7 @@ export function createPhoneMusic(c: { lang: () => GL; active: () => boolean }) {
   const W = window as any;
   const api = (): PhoneMusicApi | null => { try { const m = (window.parent as any)?.__cabMusic; return m && typeof m.state === "function" ? m : null; } catch { return null; } };
   let el: HTMLElement | null = null, hint: HTMLElement | null = null, open = false, hideT = 0, raf = 0, listSig = "", dragging = false, hinted = false;
+  let disposed = false, hintT = 0, fadeT = 0;
   function mount() {
     if (el) return;
     if (!document.getElementById("pmxCss")) { const s = document.createElement("style"); s.id = "pmxCss"; s.textContent = CSS; document.head.appendChild(s); }
@@ -85,7 +86,7 @@ export function createPhoneMusic(c: { lang: () => GL; active: () => boolean }) {
   }
   function drag(u: number) { if (!el) return; (el.querySelector(".fill") as HTMLElement).style.width = `${u * 100}%`; (el.querySelector(".kn") as HTMLElement).style.left = `${u * 100}%`; }
   function render() {
-    if (!el) return; const m = api(), s = m?.state() ?? null, L = T[c.lang()] ?? T.en;
+    if (disposed || !el) return; const m = api(), s = m?.state() ?? null, L = T[c.lang()] ?? T.en;
     const list = s?.list ?? [], cur = list.find((x) => x.id === (s?.np?.id ?? s?.cur)) ?? null;
     (el.querySelector(".tt b") as HTMLElement).textContent = cur?.title ?? (s?.boost ? "⚡ SKY GATE BOOST" : "—");
     (el.querySelector(".tt small") as HTMLElement).textContent = cur?.artist ?? (s?.np ? "" : L.none);
@@ -97,14 +98,14 @@ export function createPhoneMusic(c: { lang: () => GL; active: () => boolean }) {
     const sig = list.map((x) => x.id).join(",") + "|" + (cur?.id ?? "");
     if (sig !== listSig) { listSig = sig; (el.querySelector(".ls") as HTMLElement).innerHTML = list.map((x) => `<button data-id="${esc(x.id)}" class="${x.id === cur?.id ? "on" : ""}"><i style="${x.cover ? `background-image:url('${esc(x.cover)}')` : ""}"></i><span><b>${esc(x.title)}</b><small>${esc(x.artist ?? "")}</small></span></button>`).join(""); }
   }
-  function loop() { render(); raf = window.setTimeout(loop, 500) as any; }
+  function loop() { if (disposed) return; render(); raf = window.setTimeout(loop, 500) as any; }
   /** 触った → 消える時間を延ばす */
   function poke() { clearTimeout(hideT); el?.classList.remove("fade"); hideT = window.setTimeout(() => { el?.classList.add("fade"); hide(); }, el?.classList.contains("list") ? 12000 : 6000); }
   function show() {
-    if (!c.active() || W.__CAB_FX || !api()) return;
+    if (disposed || !c.active() || W.__CAB_FX || !api()) return;
     mount(); open = true; render(); el!.classList.remove("fade", "list"); el!.classList.add("on"); hint?.classList.remove("on"); clearTimeout(raf); loop(); poke();
   }
-  function hide() { if (!el) return; open = false; el.classList.remove("on"); clearTimeout(hideT); clearTimeout(raf); setTimeout(() => el?.classList.remove("fade", "list"), 1500); }
+  function hide() { if (!el) return; open = false; el.classList.remove("on"); clearTimeout(hideT); clearTimeout(raf); clearTimeout(fadeT); if (!disposed) fadeT = window.setTimeout(() => el?.classList.remove("fade", "list"), 1500); }
   /** 画面のどこかをタップ (走行画面の iframe からの知らせ・回送画面のタップ) */
   function tap() { if (open) hide(); else show(); }
   const onMsg = (e: MessageEvent) => { if (e.origin === location.origin && e.data && e.data.drv === 1 && e.data.tap) tap(); };
@@ -113,11 +114,16 @@ export function createPhoneMusic(c: { lang: () => GL; active: () => boolean }) {
     const t = e.target as HTMLElement; if (t.closest("button,a,input,select,textarea,.pmx,.menu,.airov,.leaflet-control,[role=dialog]")) return;
     tap();
   };
+  function stop() { window.removeEventListener("message", onMsg); document.removeEventListener("click", onClick); hide(); }
+  function dispose() {
+    if (disposed) return;
+    disposed = true; stop(); clearTimeout(hintT); clearTimeout(fadeT);
+    el?.remove(); hint?.remove(); el = hint = null;
+  }
   return {
-    start() { if (!W.__CAB_LITE) return; window.addEventListener("message", onMsg); document.addEventListener("click", onClick);
+    start() { if (disposed || !W.__CAB_LITE) return; window.addEventListener("message", onMsg); document.addEventListener("click", onClick);
       // 最初の 1 回だけ、どこを触ればいいかを小さく出す
-      if (!hinted && api()) { hinted = true; mount(); hint!.textContent = `♫ ${(T[c.lang()] ?? T.en).tap}`; hint!.classList.add("on"); setTimeout(() => hint?.classList.remove("on"), 4000); } },
-    stop() { window.removeEventListener("message", onMsg); document.removeEventListener("click", onClick); hide(); },
-    hide,
+      if (!hinted && api()) { hinted = true; mount(); hint!.textContent = `♫ ${(T[c.lang()] ?? T.en).tap}`; hint!.classList.add("on"); hintT = window.setTimeout(() => hint?.classList.remove("on"), 4000); } },
+    stop, dispose, hide,
   };
 }

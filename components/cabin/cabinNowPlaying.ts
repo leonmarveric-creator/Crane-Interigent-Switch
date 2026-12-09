@@ -6,6 +6,7 @@
  *   ・再生ボタンはスマホへ送る (cabin_trips.music_cmd)。3〜6 秒で反映
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { createCabinLifetime } from "@/lib/cabinLifetime";
 import { parseLrc, lyricIndex, type LrcLine } from "@/lib/driverLogic";
 import { locName, npPos, npStale, MUSIC_T, type CabinTrack, type MusicCmd, type NowPlaying } from "@/lib/cabinMusic";
 import type { GLang, LL } from "@/lib/cabinGeo";
@@ -23,7 +24,7 @@ export interface NpCtx {
   cmd: (c: MusicCmd, v: number | null) => void;
   tick: () => void;                 // ボタンの音
 }
-export interface NpView { update(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; texts(): void; reset(): void; relayout(): void;
+export interface NpView { update(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; texts(): void; reset(): void; relayout(): void; dispose(): void;
   /** スマホの走行画面用: 今の歌詞の行と次の行 (歌詞が無ければ null) */ lyric(): { a: string; b: string } | null; song(): { t: string; a: string } | null }
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -31,13 +32,15 @@ const ARC = 2 * Math.PI * 132;
 const BAY = "/cabin/bay.webp";
 
 export function createNowPlaying(c: NpCtx): NpView {
+  const life = createCabinLifetime();
   const $ = (id: string) => c.root.querySelector("#" + id) as HTMLElement;
   const stage = c.stage;
   let np: NowPlaying | null = null, tr: CabinTrack | null = null, lrc: LrcLine[] = [], skew = 0;
-  let mode: "H" | "C" = "H", open = false;
+  let mode: "H" | "C" = "H", open = false, fullSession = 0;
 
   /* ---------- 状態 ---------- */
   function update(n: NowPlaying | null, t: CabinTrack | null, s: number) {
+    if (!life.active) return;
     skew = s;
     if (t && t.id !== tr?.id) {
       tr = t; lrc = parseLrc(t.lrc); hLi = -2; fLi = -2;
@@ -70,7 +73,8 @@ export function createNowPlaying(c: NpCtx): NpView {
     }
     // 歌詞の時間は「行の始まり」だけなので、1 文字ずつ色を進めると歌とずれる → 行が始まったら行全体を光らせる
     if (hOn !== 1) { const spans = $("hLine").children; for (let k = 0; k < spans.length; k++) spans[k].classList.add("on"); hOn = 1; }
-    $("hTime").textContent = np?.dur ? `${fmt(t)} / ${fmt(np.dur)}` : fmt(t);
+    const time = np?.dur ? `${fmt(t)} / ${fmt(np.dur)}` : fmt(t), clock = $("hTime");
+    if (clock.textContent !== time) clock.textContent = time;
   }
 
   /* ---------- 全画面: 夕景 (写真) + 海のきらめき ---------- */
@@ -79,8 +83,10 @@ export function createNowPlaying(c: NpCtx): NpView {
     const cv = $("f2Scene") as HTMLCanvasElement, box = $("npfull").getBoundingClientRect(), mid = (c.root.querySelector(".f2mid") as HTMLElement).getBoundingClientRect();
     const sc = box.width / ($("npfull").offsetWidth || 1); // ステージは拡大・縮小されている
     const W = box.width / sc, H = box.height / sc; if (!W || !H) return false;
-    const im = new Image();
+    const im = new Image(), session = fullSession;
     im.onload = () => {
+      if (!life.active || !open || session !== fullSession) return;
+      if (document.hidden || (window as any).__CAB_BG) { sceneDone = false; return; }
       const k = Math.min(2, (window.devicePixelRatio || 1) * sc); cv.width = W * k; cv.height = H * k;
       const g = cv.getContext("2d")!; g.setTransform(k, 0, 0, k, 0, 0);
       const port = stage.classList.contains("port"); // 縦: 写真は高さ 300 まで (下に再生ボタン・地図・部屋)
@@ -112,9 +118,10 @@ export function createNowPlaying(c: NpCtx): NpView {
     return true;
   }
   let fxLast = 0;
-  function fx(now: number) {
-    if (!open) return;
-    requestAnimationFrame(fx);
+  function fx(now: number, session: number) {
+    if (!life.active || !open || session !== fullSession) return;
+    life.frame((next) => fx(next, session));
+    if (document.hidden || (window as any).__CAB_BG) return;
     if (now - fxLast < 32) return; fxLast = now; // 毎秒 30 コマ
     const cv = $("f2Fx") as HTMLCanvasElement, W = cv.clientWidth, H = cv.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
     if (cv.width !== Math.round(W * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
@@ -173,12 +180,14 @@ export function createNowPlaying(c: NpCtx): NpView {
   function moveIn() {
     const mp = $("map"), rb = c.root.querySelector(".roomb") as HTMLElement;
     home = { m: [mp.parentNode!, mp.nextSibling], r: [rb.parentNode!, rb.nextSibling], rw: rb.offsetWidth, rh: rb.offsetHeight, z: null };
+    const h = home;
     rb.style.width = home.rw + "px"; rb.style.height = home.rh + "px";
     (c.root.querySelector(".f2map") as HTMLElement).appendChild(mp); $("f2RSlot").appendChild(rb);
     fitRoom();
-    requestAnimationFrame(() => {
+    life.frame(() => {
+      if (!open || home !== h) return;
       c.map.invalidateSize(false);
-      if (!c.started()) c.refit(); else { home!.z = c.map.getZoom(); c.map.setZoom(home!.z! - 1, { animate: false }); const p = c.car(); if (p) c.map.panTo(p, { animate: false }); }
+      if (!c.started()) c.refit(); else { const z: number = c.map.getZoom(); h.z = z; c.map.setZoom(z - 1, { animate: false }); const p = c.car(); if (p) c.map.panTo(p, { animate: false }); }
     });
   }
   function moveOut() {
@@ -186,7 +195,8 @@ export function createNowPlaying(c: NpCtx): NpView {
     const mp = $("map"), rb = c.root.querySelector(".roomb") as HTMLElement, h = home; home = null;
     h.m[0].insertBefore(mp, h.m[1]); h.r[0].insertBefore(rb, h.r[1]);
     rb.style.transform = rb.style.left = rb.style.width = rb.style.height = "";
-    requestAnimationFrame(() => {
+    life.frame(() => {
+      if (home) return;
       c.map.invalidateSize(false);
       if (!c.started()) c.refit(); else { if (h.z != null) c.map.setZoom(h.z, { animate: false }); const p = c.car(); if (p) c.map.panTo(p, { animate: false }); }
     });
@@ -208,7 +218,7 @@ export function createNowPlaying(c: NpCtx): NpView {
     const km = ($("km").textContent || "").match(/[\d.]+\s*km/); $("f2Km").textContent = km ? km[0] : "";
     $("f2Loc").textContent = locName(c.car());
   }
-  function toast(s: string) { const e = $("f2Toast"); e.textContent = s; e.classList.add("on"); clearTimeout((toast as any).t); (toast as any).t = setTimeout(() => e.classList.remove("on"), 2400); }
+  function toast(s: string) { const e = $("f2Toast"); e.textContent = s; e.classList.add("on"); life.cancel((toast as any).t); (toast as any).t = life.later(() => e.classList.remove("on"), 2400); }
 
   /* ---------- 全画面: 歌詞とプレーヤー ---------- */
   let fLi = -2;
@@ -233,28 +243,45 @@ export function createNowPlaying(c: NpCtx): NpView {
   /* ---------- 毎フレーム ---------- */
   let sideT = 0, holoT = 0;
   function loop(now: number) {
+    life.frame(loop);
+    // 再生位置の受信は続け、見えない画面の DOM 更新・文字幅計測だけ止める。
+    if (document.hidden || (window as any).__CAB_BG) return;
+    const LT = (window as any).__CAB_LITE;
+    if (LT && now - holoT < 100) return;
+    holoT = now;
     const isOn = on() && stage.classList.contains("trip");
     // 毎コマ同じ値を書き込むと、iPhone が画面の見た目を計算し直すことがある → 変わったときだけ
     if (stage.classList.contains("np-on") !== isOn) stage.classList.toggle("np-on", isOn); if (stage.dataset.np !== mode) stage.dataset.np = mode;
     { const b = $("npFullBtn"); if (b.classList.contains("off") === isOn) b.classList.toggle("off", !isOn); }
     const want = isOn && mode === "C";
     if (want !== open) {
-      open = want;
-      if (open) { stage.dataset.np = "C"; requestAnimationFrame(() => { if (!sceneDone) sceneDone = scene(); moveIn(); texts(); side(); fLi = -2; requestAnimationFrame(fx); }); }
+      open = want; const session = ++fullSession;
+      if (open) { stage.dataset.np = "C"; life.frame(() => {
+        if (!open || mode !== "C" || session !== fullSession) return;
+        if (document.hidden || (window as any).__CAB_BG) { open = false; return; }
+        if (!sceneDone) sceneDone = scene(); moveIn(); texts(); side(); fLi = -2; life.frame((next) => fx(next, session));
+      }); }
       else moveOut();
     }
-    const LT = (window as any).__CAB_LITE, due = !LT || now - holoT > 100; if (due) holoT = now; // スマホ: 歌詞の確認は 1 秒 10 回で十分
-    if (isOn && !(window as any).__CAB_BG && due) { if (mode === "H") holo(); else if (open) { full(); if (now - sideT > 1000) { sideT = now; side(); } } }
-    requestAnimationFrame(loop);
+    if (isOn) {
+      if (mode === "H") {
+        const map = $("map");
+        const covered = map.classList.contains("holo-on") || map.classList.contains("boost") || map.classList.contains("boost-charge") || (!stage.classList.contains("phone-hud") && $("cap").classList.contains("show"));
+        if (!covered) holo();
+      } else if (open) {
+        if (home && !sceneDone) sceneDone = scene();
+        full(); if (now - sideT > 1000) { sideT = now; side(); }
+      }
+    }
   }
-  requestAnimationFrame(loop);
+  life.frame(loop);
 
   /* ---------- ボタン ---------- */
   const setMode = (m: "H" | "C") => { mode = m; c.tick(); };
   $("npFullBtn").onclick = (e) => {
     e.stopPropagation();
     // 曲が届いていないとき: ボタンに「スマホで曲が流れていない」と少し出す
-    if (!on()) { const b = $("npFullBtn"); b.textContent = "🎵 NO MUSIC"; c.tick(); setTimeout(() => { b.textContent = "🎵"; }, 2200); return; }
+    if (!on()) { const b = $("npFullBtn"); b.textContent = "🎵 NO MUSIC"; c.tick(); life.later(() => { b.textContent = "🎵"; }, 2200); return; }
     setMode(mode === "C" ? "H" : "C");
   };
   const send = (cm: MusicCmd, v: number | null = null) => {
@@ -280,11 +307,18 @@ export function createNowPlaying(c: NpCtx): NpView {
   /** iPad を回したとき (縦 ⇄ 横) */
   function relayout() {
     if (!open) return;
-    geo = null; sceneDone = false;
-    requestAnimationFrame(() => { sceneDone = scene(); fitRoom(); c.map.invalidateSize(false); const p = c.car(); if (p) c.map.panTo(p, { animate: false }); else c.refit(); });
+    geo = null; sceneDone = false; const session = fullSession;
+    life.frame(() => {
+      if (!open || session !== fullSession || document.hidden || (window as any).__CAB_BG) return;
+      sceneDone = scene(); fitRoom(); c.map.invalidateSize(false); const p = c.car(); if (p) c.map.panTo(p, { animate: false }); else c.refit();
+    });
   }
-  function reset() { np = null; tr = null; lrc = []; mode = "H"; hLi = -2; fLi = -2; $("hLine").textContent = ""; }
+  function reset() { np = null; tr = null; lrc = []; mode = "H"; open = false; fullSession++; sceneDone = false; geo = null; moveOut(); hLi = -2; fLi = -2; $("hLine").textContent = ""; }
   function lyric() { if (!on() || !lrc.length) return null; const i = lyricIndex(lrc, pos()); const a = lrc[i]?.s ?? ""; return a ? { a, b: lrc[i + 1]?.s ?? "" } : null; }
   function song() { return on() && tr ? { t: tr.title, a: tr.artist || "" } : null; }
-  return { update, texts, reset, relayout, lyric, song };
+  function dispose() {
+    if (!life.active) return;
+    life.dispose(); reset();
+  }
+  return { update, texts, reset, relayout, lyric, song, dispose };
 }

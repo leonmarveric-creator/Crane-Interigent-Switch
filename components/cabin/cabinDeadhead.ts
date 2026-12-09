@@ -12,7 +12,7 @@ import { SFX_MARK } from "@/lib/remoteVoice";
 import { DH_LINES, DH_IDLE, dhSpdFor, dhAudio, callsignOf } from "@/lib/cabinDeadheadLines";
 import { BRIDGE, CRANE_NEST, PLACES, dist, type GLang, type LL } from "@/lib/cabinGeo";
 import type { CabinRoom, CabinTrip } from "@/lib/cabinData";
-import { playSafe, unlockAudio, stopVoice, playFxUrl } from "@/lib/cabinAudio";
+import { playSafe, unlockAudio, stopVoice, releaseVoice, playFxUrl } from "@/lib/cabinAudio";
 import { parseLrc, lyricIndex, type LrcLine } from "@/lib/driverLogic";
 import { npPos, npStale, type CabinTrack, type NowPlaying } from "@/lib/cabinMusic";
 import { nearText } from "@/lib/flightNear";
@@ -31,7 +31,7 @@ export interface DhCtx {
   quiet?: () => boolean;
   near?: (t: CabinTrip, info: DhInfo | null, room: CabinRoom | null) => void; // 迎え先 (関空) のすぐ近くに来た: 到着のホログラム演出
 }
-export interface Deadhead { setPlacePoints(pp: Record<string, [number, number]> | null): void; show(t: CabinTrip, room: CabinRoom | null, info: DhInfo | null, checkin: boolean): void; nowPlaying(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; feed(ll: LL, kmh: number | null): void; hide(): void; on(): boolean; tripId(): string | null; unlock(): void }
+export interface Deadhead { setPlacePoints(pp: Record<string, [number, number]> | null): void; show(t: CabinTrip, room: CabinRoom | null, info: DhInfo | null, checkin: boolean): void; nowPlaying(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; feed(ll: LL, kmh: number | null): void; hide(): void; dispose(): void; on(): boolean; tripId(): string | null; unlock(): void }
 
 const esc = (s: string) => String(s ?? "").replace(/[<&>"]/g, "");
 const LANG: Record<GLang, string> = { ja: "日本語", zh: "中文", en: "English", ko: "한국어" };
@@ -83,6 +83,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
 
   /* ---------- 声 (スマホから。スマホが来ていなければ iPad から) ---------- */
   const el = new Audio(); let Q: Promise<void> = Promise.resolve(), talking = false;
+  let disposed = false;
   function say(k: string) {
     const line = DH_LINES[k]; if (!line) return Q;
     Q = Q.then(async () => {
@@ -354,9 +355,17 @@ export function createDeadhead(c: DhCtx): Deadhead {
   let raf = 0, iv: any = null, pl: any = null;
   let lf = 0;
   function loop(n?: number) { raf = requestAnimationFrame(loop); const W = window as any; if (W.__CAB_BG) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < 60) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ
+  function hide() { if (!onNow) return; onNow = false; trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); clearInterval(pl); stopVoice(el); jvCar();
+    if ((window as any).__CAB_LITE && map) {
+      if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }
+      map.remove(); map = done = dash = car = tgt = null;
+    }
+  }
+  function dispose() { if (disposed) return; disposed = true; hide(); releaseVoice(el); }
   return {
     setPlacePoints(pp) { PP = pp ?? {}; },
     show(t, r, inf, checkin) {
+      if (disposed) return;
       const first = !trip || trip.id !== t.id || !onNow;
       trip = t; room = r; info = inf; back = t.dir === "out";
       if (first) {
@@ -384,16 +393,11 @@ export function createDeadhead(c: DhCtx): Deadhead {
     },
     feed,
     nowPlaying: npSet,
-    hide() { if (!onNow) return; onNow = false; trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); clearInterval(pl); stopVoice(el); jvCar();
-      if ((window as any).__CAB_LITE && map) {
-        if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }
-        map.remove(); map = done = dash = car = tgt = null;
-      }
-    },
+    hide, dispose,
     on: () => onNow,
     tripId: () => trip?.id ?? null,
     // 声 (audio 要素) と一緒に、効果音・合図の音 (AudioContext) も指で触れたときに動かしておく。
     // 以前は橋に来たときに初めて作っていたので、iPad が音を止めたままになり BOOST の起動音が鳴らなかった
-    unlock: () => { unlockAudio(el, dhAudio("boot")); const a = c.ac(); try { if (a) { void a.resume(); const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } } catch { /* 鳴らせない端末 */ } },
+    unlock: () => { if (disposed) return; unlockAudio(el, dhAudio("boot")); const a = c.ac(); try { if (a) { void a.resume(); const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } } catch { /* 鳴らせない端末 */ } },
   };
 }
