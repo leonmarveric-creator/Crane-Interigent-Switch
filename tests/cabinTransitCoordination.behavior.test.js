@@ -58,7 +58,7 @@ test('arrival remains queued while trains are open and starts once after they cl
   const js = ts.transpileModule(source.slice(start, end), { compilerOptions: { module: ts.ModuleKind.None } }).outputText;
   const timers = [], events = []; let trainOpen = true;
   const context = { trip: { id: 'trip-1' }, airEarly: false, arrivalPending: null, disposed: false,
-    phoneTransitOn: () => trainOpen, window: { __CAB_LITE: false },
+    voiceN: 0, ai: { busy: () => false, waiting: () => false }, phoneTransitOn: () => trainOpen, window: { __CAB_LITE: false },
     T_: (_, fn) => timers.push(fn), holo: { stop() { events.push('stop'); } },
     byeS() { events.push('bye'); }, airGo(s) { events.push(s); }, markDone() { events.push('done'); }, Date };
   vm.runInNewContext(js + '\nqueueArrivalScene("r1");', context);
@@ -98,11 +98,11 @@ test('arrival ends after train inactivity or the upper limit and ignores an old 
   const source = fs.readFileSync('components/cabin/cabinEngine.ts', 'utf8');
   const start = source.indexOf('    const endIfIdle ='), end = source.indexOf('    T_(trip.dir', start);
   assert.ok(start > 0 && end > start);
-  const run = (now, last, tripId = 'trip', busy = false, hidden = false, hiddenSince = 0, pending = null, parentHidden = false) => {
+  const run = (now, last, tripId = 'trip', busy = false, hidden = false, hiddenSince = 0, pending = null, parentHidden = false, pendingVoice = false) => {
     const timers = [], calls = [];
     const ctx = { trip: { id: tripId }, id: 'trip', arrivedAt: 0, trainHiddenSince: (hidden || parentHidden) ? hiddenSince : null, disposed: false, document: { hidden }, window: { __CAB_BGP: parentHidden }, Date: { now: () => now },
       guide: { on: () => busy }, toilet: { on: () => false }, lock: { on: () => false },
-      air: { on: () => false }, arrivalPending: pending, phoneTransitOn: () => !calls.includes('hide'),
+      air: { on: () => false, close() { calls.push('close'); } }, ai: { arrivalPending: () => pendingVoice, reset() { calls.push('reset'); } }, cancelCurrentVoice: () => calls.push('cancel'), arrivalPending: pending, phoneTransitOn: () => !calls.includes('hide'),
       transit: { lastActivity: () => last, hide() { calls.push('hide'); } },
       T_: (_, fn) => timers.push(fn), hooks: { onEnd(id) { calls.push(id); } } };
     vm.runInNewContext(source.slice(start, end) + '\nendIfIdle();', ctx);
@@ -116,6 +116,9 @@ test('arrival ends after train inactivity or the upper limit and ignores an old 
   assert.deepEqual(run(180000, 0, 'trip', false, false, 0, { id: 'trip' }, true).calls, ['hide', 'trip'], 'the parent app hiding the cabin also cancels arrival');
   assert.equal(run(200000, 199999).timers.length, 1);
   assert.deepEqual(run(1800000, 1799999).calls, ['hide', 'trip']);
+  assert.equal(run(1799999, 1799999, 'trip', false, false, 0, null, false, true).timers.length, 1, 'arrival greeting must complete before ending the trip');
+  assert.deepEqual(run(1800000, 1799999, 'trip', false, false, 0, null, false, true).calls, ['hide', 'cancel', 'reset', 'close', 'trip']);
+  assert.deepEqual(run(1800000, 1799999, 'trip', false, false, 0, {id:'trip'}).calls, ['hide', 'cancel', 'reset', 'close', 'trip']);
   assert.deepEqual(run(1800000, 0, 'new-trip').calls, []);
   assert.equal(run(180000, 0, 'trip', true, true).timers.length, 1);
 });

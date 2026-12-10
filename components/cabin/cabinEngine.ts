@@ -209,6 +209,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const file = (k: string) => (k === "boost-sfx" ? boostFile : k);
   const src = (k: string) => blobs[file(k)] || AUDIO + file(k) + ".mp3";
   const voice = new Audio(); let Q: Promise<void> = Promise.resolve();
+  let cancelCurrentVoice: (() => void) | null = null;
   let voiceN = 0; // 道案内などの声が出ている (待っている) 数。AI はこの間は話さない
   /* 声はスマホ (Bluetooth で車のスピーカー) から流す。スマホが来ていないときだけ iPad から。
      スマホで流すときも、iPad は音を消して同じ声を再生して、長さ (字幕・順番) を合わせる。
@@ -222,15 +223,39 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     return r !== false;
   };
   const say = (k: string) => {
+    const voiceTrip = trip;
     voiceN++;
     Q = Q.then(async () => {
       if (!trip) return; /* 送迎が終わったあとに残っていた声は流さない */
-      // ASTRAEA (AI) が話している途中なら、話し終わるまで待つ (声を重ねない。最大 15 秒)
-      for (let i = 0; i < 75 && ai.busy(); i++) await new Promise((r) => setTimeout(r, 200));
-      if (!trip) return;
-      const rm = await viaPhone(AUDIO + k + ".mp3", "");
-      if (!trip) return;
-      await new Promise<void>((r) => { voice.muted = rm; voice.src = src(k); voice.onended = () => r(); voice.onerror = () => r(); playSafe(voice, () => ac(), () => r()); setTimeout(r, 15000); });
+      // 話し中の AI や空港演出の音声が終わるまで待つ。送迎が変われば古い声は破棄する。
+      while ((ai.busy() || air.on()) && trip && trip === voiceTrip && !disposed) await new Promise((r) => setTimeout(r, 250));
+      if (!trip || trip !== voiceTrip || disposed) return;
+      const controller = new AbortController();
+      let cancel = () => controller.abort(); cancelCurrentVoice = cancel;
+      try {
+      const aborted = new Promise<false>((resolve) => controller.signal.addEventListener("abort", () => resolve(false), { once: true }));
+      // 応答不明のときは二重再生を避けるため、遠隔側を取り消してこの声は流さない。
+      const ackTimer = setTimeout(() => controller.abort(), 12000);
+      let rm: boolean;
+      try { rm = await Promise.race([viaPhone(AUDIO + k + ".mp3", "", controller.signal), aborted]); }
+      finally { clearTimeout(ackTimer); }
+      if (!trip || trip !== voiceTrip || disposed || controller.signal.aborted) { controller.abort(); return; }
+      await new Promise<void>((resolve) => {
+        let finished = false, timer: ReturnType<typeof setTimeout>;
+        const finish = (failed = false) => {
+          if (finished) return; finished = true; clearTimeout(timer);
+          voice.onended = null; voice.onerror = null; voice.onloadedmetadata = null;
+          if (failed) { voice.pause(); controller.abort(); }
+          resolve();
+        };
+        cancel = () => finish(true); cancelCurrentVoice = cancel;
+        const arm = (ms: number) => { clearTimeout(timer); timer = setTimeout(() => finish(true), ms); };
+        voice.muted = rm;
+        voice.onended = () => finish(); voice.onerror = () => finish(true);
+        voice.onloadedmetadata = () => { if (Number.isFinite(voice.duration) && voice.duration > 0) arm(voice.duration * 1000 + 5000); };
+        arm(60000); voice.src = src(k); playSafe(voice, () => ac(), () => finish(true));
+      });
+      } finally { if (cancelCurrentVoice === cancel) cancelCurrentVoice = null; }
     }).then(() => { voiceN = Math.max(0, voiceN - 1); });
     return Q;
   };
@@ -444,7 +469,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const start = () => {
       if (arrivalPending !== pending) return;
       if (disposed || !trip || trip.id !== id) { arrivalPending = null; return; }
-      if (phoneTransitOn()) { pending.at = Date.now(); T_(500, start); return; }
+      if (phoneTransitOn() || voiceN > 0 || ai.busy()) { pending.at = Date.now(); T_(500, start); return; }
       if (Date.now() - pending.at > 70000) { arrivalPending = null; return; }
       const w = window as any;
       if (w.__CAB_LITE && (holo.on() || air.on() || w.__CAB_RFX || Date.now() - holoEndAt < 12000 || air.since() < 12000 || Date.now() - (Number(w.__CAB_RFXEND) || 0) < 10000)) {
@@ -494,7 +519,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
         if (background) arrivalPending = null;
         transit.hide();
       }
-      if (guide.on() || toilet.on() || lock.on() || air.on() || arrivalPending || phoneTransitOn()) T_(30000, endIfIdle); else hooks.onEnd(id);
+      if (Date.now() - arrivedAt >= 1800000 && (arrivalPending || ai.arrivalPending())) {
+        arrivalPending = null; cancelCurrentVoice?.(); ai.reset(); air.close(); hooks.onEnd(id); return;
+      }
+      if (guide.on() || toilet.on() || lock.on() || air.on() || arrivalPending || ai.arrivalPending() || phoneTransitOn()) T_(30000, endIfIdle); else hooks.onEnd(id);
     };
     T_(trip.dir === "out" ? 45000 : 120000, endIfIdle); // お見送りは早めに「帰り道 (回送)」へ
   }
@@ -643,13 +671,14 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let boostAt = 0, boostEndAt = 0, prepSt: 0 | 1 | 2 = 0, prepTok = 0, prepT: ReturnType<typeof setTimeout> | undefined, boostLive = false;
   const deferredBoost = createDeferredBoost(() => boostOn());
   async function boostPrep() {
-    const my = ++prepTok; prepSt = 1;
+    const my = ++prepTok, prepTrip = trip; prepSt = 1;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     yieldToBoost(); // BOOST が優先: 部屋紹介・Starlink の途中なら、いったん閉じて BOOST のあとで最初からもう一度
     sfx("boost-prep");
     if (air.boostMode() === "unit01") { // 1 号車の BOOST: 準備のセリフ・点検は演出の中で。橋に入るまで待って点火
       bxEnded = false; bxOpen = false; await wait(1200); if (my !== prepTok) return;
-      for (let i = 0; i < 12 && (voiceN > 0 || ai.busy()); i++) { await wait(250); if (my !== prepTok) return; } // 道案内の声の途中なら最大 3 秒待つ
+      while ((voiceN > 0 || ai.busy()) && my === prepTok && trip === prepTrip && !disposed) await wait(250);
+      if (my !== prepTok || !trip || trip !== prepTrip || disposed) return;
       if (air.on()) air.close();
       bxOpen = air.boost({ dir: bs.dir === -1 ? "in" : trip?.dir === "in" ? "in" : "out", lim: BRIDGE_LIM, hum: aiHumor });
       if (bs.phase === "on") { prepSt = 0; boostOn(); return; }
@@ -657,7 +686,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       return;
     }
     await wait(2500); if (my !== prepTok) return;
-    for (let i = 0; i < 24 && voiceN > 0; i++) { await wait(250); if (my !== prepTok) return; } // 道案内の声の途中なら、話し終わってから (最大 6 秒)
+    while (voiceN > 0 && my === prepTok && trip === prepTrip && !disposed) await wait(250);
+    if (my !== prepTok || !trip || trip !== prepTrip || disposed) return;
     await ai.prep().catch(() => false); if (my !== prepTok) return;
     await wait(500); if (my !== prepTok) return;
     if (bs.phase === "on") { prepSt = 0; boostOn(); }
@@ -785,9 +815,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const air = createAirport({ host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
-    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || holo.on() || air.on() || phoneTransitOn(),
+    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || phoneTransitOn(),
     duck: (sec) => { if (trip && !trip.id.startsWith("demo") && !remote()) hooks.onCmd?.(trip.id, "duck", sec); },
-    remote, send: (url, text) => viaPhone(url, text),
+    remote, send: (url, text, signal) => viaPhone(url, text, signal),
     hasCheckin: () => !!checkinUrl, checkin: () => showCheckin(), guide: () => guide.start(),
     roomLights: () => { if (trip && !trip.id.startsWith("demo")) hooks.onLights?.(trip.id); setTimeout(roomLit, 2500); },
     roomLit: () => roomLit(),
@@ -1045,20 +1075,20 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   async function depart(id: string, s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h", pending: object) {
     try {
     await new Promise((r) => setTimeout(r, 1500));
-    if (trip?.id !== id || departPending !== pending) return;
+    if (disposed || trip?.id !== id || departPending !== pending) return;
     if (air.depMode() === "unit01") {
       // 1 号車の出発シーケンス: 忘れ物チェックは演出の中 (声を重ねない)。少しあとの「お部屋に忘れ物は？」も出さない
       ai.departDone();
-      for (let i = 0; i < 40 && (voiceN > 0 || ai.busy()); i++) await new Promise((r) => setTimeout(r, 250));
-      if (trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
+      while ((voiceN > 0 || ai.busy()) && trip?.id === id && departPending === pending && !arrived && !disposed) await new Promise((r) => setTimeout(r, 250));
+      if (disposed || trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
       holo.stop();
       air.depart({ s, flight: gInfo?.flight ?? null, km: R.total / 1000, min: baseMin || null, hum: aiHumor });
       return;
     }
     await ai.forgot();
-    for (let i = 0; i < 40 && (voiceN > 0 || ai.busy()); i++) await new Promise((r) => setTimeout(r, 250));
+    while ((voiceN > 0 || ai.busy()) && trip?.id === id && departPending === pending && !arrived && !disposed) await new Promise((r) => setTimeout(r, 250));
     await new Promise((r) => setTimeout(r, 700));
-    if (trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
+    if (disposed || trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
     holo.stop(); // 3D の演出は 1 つずつ (重ねない = 落ちない)
     air.arrive({ s, name: gInfo?.name, pax: gInfo?.pax, room: room ? `${room.kanji} ${room.en}`.trim() : null, closeMs: 2500 });
     } finally { if (departPending === pending) departPending = null; }
@@ -1128,6 +1158,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function rcarOff() { rcar?.stop(); rcar = null; $("rcar").classList.remove("on"); }
 
   function stop() {
+    cancelCurrentVoice?.();
     baseLayer.stop();
     departPending = null; pickupPending = null; clearTimeout(pickupTimer); rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); if (!disposed) setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();

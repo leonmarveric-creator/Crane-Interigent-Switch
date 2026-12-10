@@ -54,7 +54,7 @@ function harness({ lite = true, started = false } = {}) {
     Audio: class { constructor() { audio.push(this); } pause() { this.paused = true; } load() {} removeAttribute(key) { if (key === 'src') this.src = ''; } }, Image: class { constructor() { images.push(this); } },
   };
   function load(file) {
-    if (file === 'lib/cabinAudio.ts') return { stopVoice() {}, releaseVoice(el) { el.pause(); el.removeAttribute('src'); el.load(); }, playSafe() {}, unlockAudio() {} };
+    if (file === 'lib/cabinAudio.ts') return { stopVoice(el) { el.pause(); }, releaseVoice(el) { el.pause(); el.removeAttribute('src'); el.load(); }, playSafe() {}, unlockAudio() {} };
     if (modules.has(file)) return modules.get(file);
     const module = { exports: {} }; modules.set(file, module.exports);
     const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText;

@@ -219,6 +219,11 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
             };
             signal.addEventListener("abort", cancel, { once: true }); if (signal.aborted) cancel();
           };
+          // 再生開始の返事だけが届かなかった可能性がある。取消が指示されるまで二重再生しない。
+          const waitUncertain = async () => {
+            if (signal && !signal.aborted) await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+            return false;
+          };
           // スマホだけ: 同じ iPhone の HIROSHI DRIVE へ直接渡す (サーバーを往復しない・電波が無くても鳴る)
           if (PHONE) {
             let P: any = null; try { P = window.parent as any; } catch { /* */ }
@@ -229,13 +234,13 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
               if (s === SFX_MARK) return true;
               const until = Date.now() + 5000;
               while (Date.now() < until) { await new Promise((ok) => setTimeout(ok, 80)); if (signal?.aborted) return false; if ((Number(P.__cabLocalAck) || 0) >= n) return true; if ((Number(P.__cabLocalNak) || 0) >= n) return false; }
-              return false; // 鳴らせなかった → 車内画面が自分で鳴らす
+              return waitUncertain(); // 応答不明: 取消されるまでローカルで重ねない
             }
           }
           const r = await fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "say", trip: id, u, s }) }).then((x) => x.json()).catch(() => null);
           if (s === SFX_MARK) { if (r?.ok && Number(r?.n)) rtSend(CABIN_CH, "v", { t: id, u, s, n: Number(r.n) }); return true; } // 効果音は返事を待たない
           const n = Number(r?.n || 0);
-          if (!r?.ok || !n) { phoneMissUntil.current = Date.now() + 8000; cancelSecure?.stop(); return false; }
+          if (!r?.ok || !n) { phoneMissUntil.current = Date.now() + 8000; cancelSecure?.stop(); return waitUncertain(); }
           watchCancel(n);
           if (signal?.aborted) return false;
           rtSend(CABIN_CH, "v", { t: id, u, s, n }); // スマホへ直接 (サーバー経由の分は、届かなかったときの控え)
@@ -253,7 +258,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
             if (a && !a.ok && a.error === "SETUP_ACK") { await new Promise((ok) => setTimeout(ok, 700)); return true; }
           }
           phoneMissUntil.current = Date.now() + 8000;
-          return false;
+          return waitUncertain();
         };
         const phoneOk = () => Date.now() > phoneMissUntil.current;
         const hasLocal = () => { try { return typeof (window.parent as any).__cabLocalVoice === "function"; } catch { return false; } };

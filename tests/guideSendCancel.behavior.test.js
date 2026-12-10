@@ -1,9 +1,9 @@
 const test = require('node:test'); const assert = require('node:assert/strict'); const fs = require('node:fs'); const vm = require('node:vm'); const ts = require('typescript');
-function setup(phone, fetch) {
+function setup(phone, fetch, timing = {}) {
  const source = ts.createSourceFile('CabinApp.tsx', fs.readFileSync('components/cabin/CabinApp.tsx','utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX); let decl;
  function visit(n) { if (ts.isVariableDeclaration(n) && n.name.getText(source) === 'sendVoice') decl = n.getText(source); ts.forEachChild(n,visit); } visit(source); assert.ok(decl);
  const actions=[], warnings=[]; const parent={__cabLocalVoice:()=>Date.now(),__cabLocalCancel:(n)=>actions.push(n)};
- const context={AbortController,PHONE:phone,window:{parent},fetch,Date,Promise,setTimeout,clearTimeout,rtOn:()=>false,rtSend(){},CABIN_CH:'cabin',SFX_MARK:'#sfx',phoneMissUntil:{current:0},rtx:{current:{ack:0,prAt:0}},createSecureChannel(){throw Error('unexpected')},loadDepartureKey(){},toast:(message)=>warnings.push(message),crypto:require('node:crypto').webcrypto};
+ const context={AbortController,PHONE:phone,window:{parent},fetch,Date:timing.Date || Date,Promise,setTimeout:timing.setTimeout || setTimeout,clearTimeout,rtOn:()=>false,rtSend(){},CABIN_CH:'cabin',SFX_MARK:'#sfx',phoneMissUntil:{current:0},rtx:{current:{ack:0,prAt:0}},createSecureChannel(){throw Error('unexpected')},loadDepartureKey(){},toast:(message)=>warnings.push(message),crypto:require('node:crypto').webcrypto};
  const code=ts.transpileModule('const '+decl+';\nthis.sendVoice=sendVoice;', {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;vm.runInNewContext(code,context);
  return { send:context.sendVoice, parent, actions, warnings };
 }
@@ -28,4 +28,17 @@ test('server cancellation retries transient errors before giving up',async()=>{
 test('failed server cancellation warns the user after bounded retries',async()=>{
  let cancelCalls=0;const id=Date.now();const s=setup(false,(u,opt)=>{const body=JSON.parse(opt.body);if(body.op==='say')return Promise.resolve({ok:true,json:async()=>({ok:true,n:id})});cancelCalls++;return Promise.reject(Error('offline'));});
  const ctrl=new AbortController();const pending=s.send('trip','/cabin/audio/ai/guide-intro.mp3','',ctrl.signal);await tick();ctrl.abort();await pending;await new Promise(r=>setTimeout(r,900));assert.equal(cancelCalls,3);assert.equal(s.warnings.length,1);
+});
+
+test('an unacknowledged local voice is cancelled before falling back', async()=>{
+ let now=100000;const FakeDate={now:()=>now+=250};
+ const s=setup(true,()=>{throw Error('unexpected')},{Date:FakeDate,setTimeout:f=>{queueMicrotask(f)}});
+ s.parent.__cabLocalVoice=()=>100001;const ctrl=new AbortController();let done=false;
+ const p=s.send('trip','/cabin/audio/ai/guide-intro.mp3','',ctrl.signal).then(v=>{done=true;return v});
+ await tick();assert.equal(done,false);ctrl.abort();assert.equal(await p,false);assert.equal(s.actions.length,1);
+});
+test('an uncertain server failure does not trigger fallback while delivery could have succeeded',async()=>{
+ const s=setup(false,()=>Promise.reject(Error('connection lost')));const ctrl=new AbortController();let done=false;
+ const p=s.send('trip','/cabin/audio/ai/guide-intro.mp3','',ctrl.signal).then(v=>{done=true;return v});
+ await tick();assert.equal(done,false);ctrl.abort();assert.equal(await p,false);
 });
