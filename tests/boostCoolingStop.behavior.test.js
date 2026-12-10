@@ -15,7 +15,7 @@ function setup() {
   const frames = new Map(), delayed = [];
   const el = { classList: { remove() {}, add() {}, toggle() { updates++; } }, setAttribute() { updates++; } };
   const ctx = {
-    bxOpen: false, boostLive: true, boostEndAt: 0, bxEnded: false, timers: [], chg: null,
+    bxOpen: false, boostLive: true, boostEndAt: 0, bxEnded: false, timers: [], chg: null, boostFrames: { stop() {} }, deferredBoost: { clear() {} },
     root: { querySelectorAll: () => [] }, $: () => el, sfx() {}, ai: { event() {} }, setText() { updates++; },
     performance: { now: () => now }, Date, Math, warpK: 1, warpOn: true,
     requestAnimationFrame(fn) { const id = ++next; frames.set(id, fn); return id; },

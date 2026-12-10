@@ -17,7 +17,7 @@ export interface DriveCtx {
 export function createDrive(c: DriveCtx) {
   let hud: HTMLDivElement | null = null, iv = 0;
   const W = window as any;
-  const bg = () => { W.__CAB_BG = !!W.__CAB_FX || !!W.__CAB_BGP || !!W.__CAB_RFX; };
+  const bg = () => { W.__CAB_BG = !!W.__CAB_FX || !!W.__CAB_BGP || !!W.__CAB_RFX || !!W.__CAB_TRNV; };
   const text = (key: string, value: string) => {
     const el = hud?.querySelector<HTMLElement>(`[data-drive="${key}"]`);
     if (el && el.textContent !== value) el.textContent = value;
@@ -51,7 +51,7 @@ export function createDrive(c: DriveCtx) {
   }
   function tick() {
     if (!W.__CAB_LITE) { hide(); c.host().classList.remove("phone-map"); return; }
-    if (document.hidden || W.__CAB_BGP || W.__CAB_FX || W.__CAB_RFX) { hide(); bg(); return; }
+    if (document.hidden || W.__CAB_BGP || W.__CAB_FX || W.__CAB_RFX || W.__CAB_TRNV) { hide(); bg(); return; }
     if (c.canShow() && c.route()) { show(); push(); } else hide();
     bg();
   }

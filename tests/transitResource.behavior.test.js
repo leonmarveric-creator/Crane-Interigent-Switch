@@ -37,7 +37,7 @@ test('closing the parent explicitly releases the train WebGL context before remo
   const code = ts.slice(a, b).replace(/: [A-Za-z][A-Za-z0-9<>\[\] |]*/g, '');
   const events = [];
   const iframe = { contentWindow: { __transitDispose: () => events.push('dispose') } };
-  const ctx = { ov: { querySelector: () => iframe, remove: () => events.push('remove') }, window: { removeEventListener() {} }, onMsg() {} };
+  const ctx = { ov: { querySelector: () => iframe, remove: () => events.push('remove') }, waitTimer: 0, c: { onChange() {} }, window: { clearInterval() {}, removeEventListener() {} }, onMsg() {} };
   vm.runInNewContext(code + '\nclose();', ctx);
   assert.deepEqual(events, ['dispose', 'remove']);
 });
@@ -67,4 +67,20 @@ test('renderer and context are released even if a scene resource throws during c
   vm.runInNewContext(code, ctx);
   ctx.window.__transitDispose();
   assert.deepEqual(calls, ['material', 'renderer', 'context']);
+});
+
+test('train rendering pauses behind a parent overlay only on phones and resumes when it closes', () => {
+  const code = block('/* transit cover state */', '/* end transit cover state */');
+  const parent = { __CAB_LITE: true, __CAB_BGP: false, __CAB_RFX: false, __CAB_FX: false };
+  const ctx = { window: { parent } };
+  vm.runInNewContext(code + '\nthis.covered=transitCovered;', ctx);
+  assert.equal(ctx.covered(), false);
+  for (const key of ['__CAB_BGP', '__CAB_RFX', '__CAB_FX']) {
+    parent[key] = true; assert.equal(ctx.covered(), true, key);
+    parent[key] = false; assert.equal(ctx.covered(), false, key);
+  }
+  parent.__CAB_LITE = false; parent.__CAB_BGP = true;
+  assert.equal(ctx.covered(), false, 'iPad behavior is unchanged');
+  const frame = block('function frame(now)', '// 組み上がり');
+  assert.match(frame, /transitCovered\(\)/, 'the animation must actually honor cover state');
 });

@@ -1,4 +1,6 @@
 import { createCabinMapLayer } from "@/components/cabin/cabinMapLayer";
+import { createBoostFrames } from "@/components/cabin/boostFrames";
+import { createDeferredBoost } from "@/components/cabin/boostTransit";
 /**
  * 車内 iPad の送迎画面を動かす (地図・位置・到着予想・観光案内・高速モード・部屋の写真・到着画面・音)。
  *   React の外で DOM を直接動かす (地図や演出は 1 秒に何十回も変わるため)。
@@ -389,9 +391,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     // 高速モード (スカイゲートブリッジ)
     const b = boostStep(bs, ll, kmh); bs = b.s;
     // 準備 (曲を止める → 準備のセリフ) が先。準備の途中で起動の場所に来たら、準備の流れがそのまま起動する
-    if (b.event === "start") { if (prepSt === 0) boostOn(); else if (prepSt === 2) { clearTimeout(prepT); prepSt = 0; boostOn(); } }
-    else if (b.event === "end") { prepTok++; prepSt = 0; clearTimeout(prepT); if (boostLive) boostOff(); }
-    else if (prepSt === 0 && boostPrepDue(bs, ll, kmh, air.boostMode() === "unit01")) void boostPrep();
+    if (b.event === "start") { if (prepSt === 0) deferredBoost.start(!!(window as any).__CAB_TRN); else if (prepSt === 2) { clearTimeout(prepT); prepSt = 0; deferredBoost.start(!!(window as any).__CAB_TRN); } }
+    else if (b.event === "end") { deferredBoost.clear(); prepTok++; prepSt = 0; clearTimeout(prepT); if (boostLive) boostOff(); }
+    else if (!(window as any).__CAB_TRN && prepSt === 0 && boostPrepDue(bs, ll, kmh, air.boostMode() === "unit01")) void boostPrep();
     if (bs.phase === "on" && boostLive && !bxOpen) boostPanel(ll, kmh);
     // 観光案内
     if (!offroute) for (const p of pois) {
@@ -427,7 +429,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const pending = { id, at: Date.now() }; arrivalPending = pending; airEarly = true;
     const start = () => {
       if (arrivalPending !== pending) return;
-      if (disposed || !trip || trip.id !== id || Date.now() - pending.at > 70000) { arrivalPending = null; return; }
+      if (disposed || !trip || trip.id !== id) { arrivalPending = null; return; }
+      if (phoneTransitOn()) { pending.at = Date.now(); T_(500, start); return; }
+      if (Date.now() - pending.at > 70000) { arrivalPending = null; return; }
       const w = window as any;
       if (w.__CAB_LITE && (holo.on() || air.on() || w.__CAB_RFX || Date.now() - holoEndAt < 12000 || air.since() < 12000 || Date.now() - (Number(w.__CAB_RFXEND) || 0) < 10000)) {
         T_(500, start); return;
@@ -466,7 +470,18 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     T_(600, () => { $("arrive").classList.add("on"); startPtc(); });
     ai.event("arrive");
     // 2 分たったら送迎を終わりにして、待機画面へ (ガイドを見ている間は待つ)
-    const endIfIdle = () => { if (guide.on() || toilet.on() || lock.on() || air.on() || arrivalPending) T_(30000, endIfIdle); else hooks.onEnd(id); };
+    const arrivedAt = Date.now();
+    let trainHiddenSince: number | null = null;
+    const endIfIdle = () => {
+      if (disposed || !trip || trip.id !== id) return;
+      const background = document.hidden || !!Reflect.get(window, "__CAB_BGP");
+      if (background) trainHiddenSince ??= Date.now(); else trainHiddenSince = null;
+      if (phoneTransitOn() && ((trainHiddenSince !== null && Date.now() - Math.max(trainHiddenSince, transit.lastActivity()) >= 180000) || Date.now() - arrivedAt >= 1800000)) {
+        if (background) arrivalPending = null;
+        transit.hide();
+      }
+      if (guide.on() || toilet.on() || lock.on() || air.on() || arrivalPending || phoneTransitOn()) T_(30000, endIfIdle); else hooks.onEnd(id);
+    };
     T_(trip.dir === "out" ? 45000 : 120000, endIfIdle); // お見送りは早めに「帰り道 (回送)」へ
   }
   $("arrive").onclick = () => { $("arrive").classList.remove("on"); stopPtc(); qrHide(); };
@@ -556,6 +571,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- 高速モード SKY GATE BOOST ---------- */
   const cv = $("warp") as HTMLCanvasElement, cx2 = cv.getContext("2d")!;
   let stars: { a: number; r: number; v: number; c: string }[] = [], warpOn = false, warpK = 1;
+  const boostFrames = createBoostFrames(() => !!(window as any).__CAB_BG, () => {
+    if (chg && !chg.stop) chargeLoop(); else if (warpOn) warpLoop();
+  });
   function warpLoop() {
     if (!warpOn) { cx2.clearRect(0, 0, cv.width, cv.height); return; }
     const w = (cv.width = cv.clientWidth), h = (cv.height = cv.clientHeight), ox = w / 2, oy = h * 0.5;
@@ -567,7 +585,6 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       cx2.beginPath(); cx2.moveTo(ox + Math.cos(s.a) * r0, oy + Math.sin(s.a) * r0); cx2.lineTo(ox + Math.cos(s.a) * r1, oy + Math.sin(s.a) * r1); cx2.stroke();
       if (s.r > Math.hypot(w, h)) { s.r = Math.random() * 30; s.a = Math.random() * Math.PI * 2; }
     }
-    requestAnimationFrame(warpLoop);
   }
   let chg: any = null;
   function chargeLoop() {
@@ -586,7 +603,6 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     [0, 1, 2].forEach((i) => { if (chg.lk[i]) return; chg.ang[i] += [1, -1.4, 2.1][i] * (40 + 520 * u * u) * dt; $("rg" + i).setAttribute("transform", `rotate(${chg.ang[i]})`); });
     const n = Math.round(u * 24); root.querySelectorAll("#segs .sg").forEach((e, i) => { e.classList.toggle("on", i < n); e.classList.toggle("hot", i < n && u > 0.8); });
     setText("bpct", Math.round(u * 100) + "%");
-    requestAnimationFrame(chargeLoop);
   }
   function flipMode(txt: string) { const m = $("bmode"); setText("bmodeV", txt); m.classList.remove("flip"); void m.offsetWidth; m.classList.add("flip"); }
   function lockRing(i: number, txt: string) {
@@ -611,6 +627,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     fire: () => sfx("boost-sfx"), end: () => sfx("boost-end"),
   };
   let boostAt = 0, boostEndAt = 0, prepSt: 0 | 1 | 2 = 0, prepTok = 0, prepT: ReturnType<typeof setTimeout> | undefined, boostLive = false;
+  const deferredBoost = createDeferredBoost(() => boostOn());
   async function boostPrep() {
     const my = ++prepTok; prepSt = 1;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -648,14 +665,14 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     setText("bmodeV", "NORMAL"); $("bmode").className = "bmode"; setText("bLbl", "CHARGE"); [0, 1, 2].forEach((i) => $("rg" + i).setAttribute("transform", "rotate(0)"));
     m.classList.add("boost-charge"); h.className = "bhud boot";
     bLog([[60, "SGB-OS v3.0 ▸ BOOST SEQUENCE"], [260, "GPS LOCK ·········", "OK"], [460, "VELOCITY ·········", kmhStr()], [660, "BRIDGE LINK ······", "3,750 m"], [900, "REACTOR ··········", "CHARGING"]]);
-    T_(350, () => { h.className = "bhud charge"; chg = { t0: performance.now(), last: performance.now(), dur: 4050, p: [], ang: [0, 0, 0], lk: [false, false, false], stop: false }; chargeLoop(); });
+    T_(350, () => { h.className = "bhud charge"; chg = { t0: performance.now(), last: performance.now(), dur: 4050, p: [], ang: [0, 0, 0], lk: [false, false, false], stop: false }; boostFrames.start(); });
     T_(4450, () => { h.className = "bhud lock"; lockRing(0, "▓▓▓▓▓"); });
     T_(4700, () => lockRing(1, "B▓▓S▓"));
     T_(4950, () => { lockRing(2, "BOOST"); $("bmode").classList.add("boost"); h.classList.add("wiping"); });
     T_(5200, () => {
       if (chg) chg.stop = true; h.className = "bhud fire"; m.classList.add("boost", "punch"); m.classList.remove("boost-charge"); setTimeout(() => m.classList.remove("punch"), 600);
       ["shock", "shock2"].forEach((id) => { const e = $(id); e.classList.remove("go"); void e.offsetWidth; e.classList.add("go"); });
-      $("boostT").className = "boostT on"; stars = []; warpK = 1; warpOn = true; warpLoop();
+      $("boostT").className = "boostT on"; stars = []; warpK = 1; warpOn = true; boostFrames.start();
     });
     T_(5750, () => void say("en-boost-on"));
     T_(8000, () => { $("boostT").className = "boostT on mini"; $("boostP").classList.add("on"); h.className = "bhud cruise"; });
@@ -673,7 +690,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     cancelAnimationFrame(coolFrame); coolFrame = 0;
     if (bxOpen) { boostLive = false; boostEndAt = Date.now(); bxEnded = true; bxOpen = false; return; } // 1 号車の BOOST: クールダウンと最後のひとことは演出の中で (ほかの声は出さない)
     boostLive = false; boostEndAt = Date.now();
-    timers.forEach(clearTimeout); timers = []; if (chg) chg.stop = true;
+    timers.forEach(clearTimeout); timers = []; if (chg) chg.stop = true; if (!warpOn) boostFrames.stop();
     const m = $("map"), h = $("bhud");
     sfx("boost-end"); ai.event("boostEnd");
     $("boostT").className = "boostT"; $("boostP").classList.remove("on");
@@ -684,14 +701,14 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (c.stop) return; const t = performance.now(), u = Math.min(1, (t - c.t0) / c.dur), dt = Math.min(0.05, (t - c.last) / 1000); c.last = t;
       [0, 1, 2].forEach((i) => { c.ang[i] += [1, -1.4, 2.1][i] * (560 * (1 - u) * (1 - u) + 15) * dt; $("rg" + i).setAttribute("transform", `rotate(${c.ang[i]})`); });
       const n = Math.round((1 - u) * 24); root.querySelectorAll("#segs .sg").forEach((e, i) => { e.classList.toggle("on", i < n); e.classList.remove("hot"); });
-      setText("bpct", Math.round((1 - u) * 100) + "%"); warpK = Math.max(0, 1 - u * 1.6); if (warpK <= 0) warpOn = false;
+      setText("bpct", Math.round((1 - u) * 100) + "%"); warpK = Math.max(0, 1 - u * 1.6); if (warpK <= 0) { warpOn = false; boostFrames.stop(); }
       if (u < 1) coolFrame = requestAnimationFrame(cool); else coolFrame = 0;
     };
     cool();
     const flash = (i: number) => { const e = $("rg" + i); e.classList.add("lk"); setTimeout(() => e.classList.remove("lk"), 250); };
     T_(1600, () => { flipMode("B▓▓S▓"); flash(0); });
     T_(1850, () => { flipMode("▓▓▓▓▓"); flash(1); });
-    T_(2100, () => { flipMode("NORMAL"); $("bmode").classList.remove("boost"); flash(2); h.classList.add("wiping", "rev"); m.classList.remove("boost"); warpOn = false; });
+    T_(2100, () => { flipMode("NORMAL"); $("bmode").classList.remove("boost"); flash(2); h.classList.add("wiping", "rev"); m.classList.remove("boost"); warpOn = false; boostFrames.stop(); });
     T_(2350, () => {
       c.stop = true; h.className = "bhud";
       const mx = Math.round(bMax), sec = mx > 5 ? Math.round(BRIDGE.len / ((mx * 0.93) / 3.6)) : 0;
@@ -703,7 +720,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
   function countUp(el: HTMLElement, to: number, dec: number) { const t0 = performance.now(); const f = () => { const u = Math.min(1, (performance.now() - t0) / 900), e = 1 - Math.pow(1 - u, 3); el.textContent = (to * e).toFixed(dec); if (u < 1) requestAnimationFrame(f); }; f(); }
   function boostReset() {
-    cancelAnimationFrame(coolFrame); coolFrame = 0;
+    cancelAnimationFrame(coolFrame); coolFrame = 0; boostFrames.stop(); deferredBoost.clear();
     bs = { ...BOOST_INIT }; warpOn = false; warpK = 1; if (chg) chg.stop = true; prepTok++; prepSt = 0; clearTimeout(prepT); boostLive = false; bxOpen = false; bxEnded = false;
     $("map").classList.remove("boost", "boost-charge", "punch"); $("boostT").className = "boostT"; $("boostP").classList.remove("on"); $("bhud").className = "bhud"; $("bdone").classList.remove("on");
   }
@@ -754,7 +771,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const air = createAirport({ host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
-    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || holo.on() || air.on(),
+    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || holo.on() || air.on() || phoneTransitOn(),
     duck: (sec) => { if (trip && !trip.id.startsWith("demo") && !remote()) hooks.onCmd?.(trip.id, "duck", sec); },
     remote, send: (url, text) => viaPhone(url, text),
     hasCheckin: () => !!checkinUrl, checkin: () => showCheckin(), guide: () => guide.start(),
@@ -768,7 +785,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       else void roomPowerFx({ kind: "on", room: room.kanji || room.en, lang: L, parts: ["ac"], sound: false }); },
     conQr: () => cqShow(),
     holo: () => { holoStart(true); },
-    airport: (c) => { holo.stop(); air.open(c); },
+    airport: (c) => { const id = trip?.id; const open = () => { if (disposed || trip?.id !== id) return; if (phoneTransitOn()) { T_(500, open); return; } holo.stop(); air.open(c); }; open(); },
     state: () => ({
       tripId: trip?.id ?? null, dir: trip?.dir ?? "in", placeKey: trip?.placeKey ?? "", lang,
       started: startedAt, paceStart: rerouteBase || startedAt, total: R.total, d, toDest: carLL ? dist(carLL, dest) : R.total, baseMin, kmh: kmhNow, ll: carLL,
@@ -810,7 +827,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const g = wcWant; lastWc = g; wcWant = null; wcDone = true; wcOn = true; markDone({ wc: true }); air.welcome(g);
   }
   function slOk() {
-    if (!trip || trip.dir !== "in" || arrived || slDone || air.on() || holo.on() || bs.phase === "on" || warpOn || prepSt > 0) return false;
+    if (!trip || trip.dir !== "in" || arrived || slDone || air.on() || holo.on() || phoneTransitOn() || bs.phase === "on" || warpOn || prepSt > 0) return false;
     if (holoRemainS(Math.max(0, remNow - 200), vAvg) < slLen() * 0.6) return false; // もう着く (着いたら最後まで見せてから到着の画面)
     return bridgeClear(slLen() + 20);
   }
@@ -853,10 +870,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (f) setTimeout(f, 1500);
     if (!holo.on()) setTimeout(flushPoi, 2000);
   }
-  const holoOverlay = () => guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on") || $("qrp").classList.contains("on") || $("arrive").classList.contains("on") || (stage.classList.contains("np-on") && stage.dataset.np === "C");
+  const holoOverlay = () => phoneTransitOn() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on") || $("qrp").classList.contains("on") || $("arrive").classList.contains("on") || (stage.classList.contains("np-on") && stage.dataset.np === "C");
   function holoStart(_manual: boolean) {
     const rk = holoRoomOf(room);
-    if (!trip || trip.dir !== "in" || arrived || !rk || holo.on()) return false;
+    if (!trip || trip.dir !== "in" || arrived || !rk || holo.on() || phoneTransitOn()) return false;
     if (!holo.start({ room: rk, lang, ac: trip.ac === "heat" ? "heat" : trip.ac === "none" ? "none" : "cool", eta: etaNow })) return false;
     holoDone = true; holoAt = Date.now(); holoHush = false; $("map").classList.add("holo-on"); markDone({ holo: true });
     // 効果音が聞こえるように、その間だけ音楽を小さく
@@ -932,7 +949,11 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const toilet = createToilet({ stage, lang: () => lang, ac, remote, send: viaPhone, duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
   /* ---------- お見送り: 電車の案内 (右下の枠) ---------- */
   const trains = createTrains({ box: $("recBox"), title: $("h-rec"), lang: () => lang });
-  const transit = createTransitBtn({ lang: () => lang }); // お見送りで駅へ: 左下の「🚆 電車の案内」ボタン (到着の演出の上にも出る)
+  const phoneTransitOn = () => !!(window as any).__CAB_LITE && transit.on();
+  const transit = createTransitBtn({ lang: () => lang,
+    canOpen: () => { const w = window as any; return !w.__CAB_LITE || (!holo.on() && !air.on() && !w.__CAB_RFX && !boostLive && !warpOn && !prepSt && !departPending && !pickupPending && Date.now() - holoEndAt >= 1000 && air.since() >= 1500); },
+    onChange: (on, visible) => { const w = window as any; if (!w.__CAB_LITE) return; w.__CAB_TRN = on; w.__CAB_TRNV = visible; w.__CAB_BG = !!w.__CAB_BGP || !!w.__CAB_FX || !!w.__CAB_RFX || visible; if (visible) drive.suspend(); else if (!on) deferredBoost.resume(!!trip && !arrived && bs.phase === "on"); },
+  }); // お見送りで駅へ: 左下の「🚆 電車の案内」ボタン (到着の演出の上にも出る)
   /* ---------- お部屋の鍵の使い方 (春・秋・冬: 内側のつまみ。到着画面のボタンで) ---------- */
   const lock = createLock({ stage, lang: () => lang, ac, remote, send: viaPhone, room: () => ({ code: room?.roomCode ?? null, name: room ? `${room.kanji} · ${room.en}` : "" }), duck: (sec) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", sec); } });
 

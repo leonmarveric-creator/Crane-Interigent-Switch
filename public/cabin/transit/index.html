@@ -1194,7 +1194,10 @@ function placeLabs(on){const w=app.clientWidth,h=app.clientHeight;let svg="";for
   const c=a.cls==="o"?"#ffa53a":"#9fe9ff";svg+=`<polyline points="${x},${y} ${bx},${by} ${bx+(left?-60:60)},${by}" fill="none" stroke="${c}" stroke-opacity=".7" stroke-width="1"/><circle cx="${x}" cy="${y}" r="2.6" fill="${c}"/>`}
   lnEl.innerHTML=svg}
 let lastF=0,transitRaf=0,transitTick=0,transitHud=0,transitDisposed=false;
-function frame(now){if(transitDisposed)return;transitRaf=requestAnimationFrame(frame);if(document.hidden||now-lastF<(SMALL?40:28))return;lastF=now;const t=(now-t0)/1000;
+/* transit cover state */
+function transitCovered(){try{const p=window.parent;return p!==window&&!!p.__CAB_LITE&&!!(p.__CAB_BGP||p.__CAB_RFX||p.__CAB_FX)}catch{return false}}
+/* end transit cover state */
+function frame(now){if(transitDisposed)return;transitRaf=requestAnimationFrame(frame);if(document.hidden||transitCovered()||now-lastF<(SMALL?40:28))return;lastF=now;const t=(now-t0)/1000;
   // 組み上がり (最初の 2.5 秒・線を描いていく)
   const u=Math.min(1,t/2.4);for(const k in parts){const m=parts[k];m.geometry.setDrawRange(0,Math.floor(m.userData.n*Math.min(1,u*(k==="ring"?.9:1.2))/2)*2)}
   trk.geometry.setDrawRange(0,Math.floor(trk.userData.n*Math.min(1,t/1.6)/2)*2);
