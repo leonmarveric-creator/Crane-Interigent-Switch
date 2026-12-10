@@ -392,13 +392,13 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (id !== anim || !car) return; const u = Math.min(1, (n - t0) / 900);
       car.setLatLng([from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u]); if (u < 1) requestAnimationFrame(f);
     };
-    if (W.__CAB_LITE) car?.setLatLng(to); else requestAnimationFrame(f); // スマホ: 毎コマの動きは省く (地図ごと滑らかに動く)
+    if (W.__CAB_LITE) car?.setLatLng(to); else requestAnimationFrame(f); // スマホは毎フレームの描画を省く
     if (dist(from, to) > 2) {
       const y = Math.sin(((to[1] - from[1]) * Math.PI) / 180) * Math.cos((to[0] * Math.PI) / 180);
       const x = Math.cos((from[0] * Math.PI) / 180) * Math.sin((to[0] * Math.PI) / 180) - Math.sin((from[0] * Math.PI) / 180) * Math.cos((to[0] * Math.PI) / 180) * Math.cos(((to[1] - from[1]) * Math.PI) / 180);
       const a = root.querySelector(".carI .arw") as HTMLElement | null; if (a) a.style.transform = `rotate(${(Math.atan2(y, x) * 180) / Math.PI}deg)`;
     }
-    MAP.panTo(to, { animate: true, duration: 0.8 });
+    MAP.panTo(to, { animate: !W.__CAB_LITE, duration: 0.8 });
   }
   function feed(ll: LL, kmh: number | null, from: Src) {
     if (!trip) return;
@@ -491,11 +491,23 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (holoRemainS(left, vAvg) > (air.arrMode() === "unit01" ? 34 : AIR_LEAD_S)) return; // 1 号車の到着は約 30 秒 (着いたときにちょうど終わるように)
     queueArrivalScene(s);
   }
-  function arrive() {
-    if (!trip) return;
+  function arrive(force = false) {
+    if (!trip || arrived) return;
     // 部屋紹介ホログラム・Starlink の途中なら、最後まで見せてから到着の画面にする (演出は途中で切らない。最大 70 秒)
-    if (holo.on() || (air.on() && (slNext || wcOn))) {
-      if (!arrWait) { arrWait = true; const t0 = Date.now(), iv = setInterval(() => { if (!arrWait) { clearInterval(iv); return; } if ((!holo.on() && !(air.on() && (slNext || wcOn))) || Date.now() - t0 > 70000) { clearInterval(iv); arrWait = false; holo.stop(); arrive(); } }, 500); }
+    if (!force && (holo.on() || (air.on() && (slNext || wcOn)))) {
+      if (!arrWait) {
+        arrWait = true;
+        const t0 = Date.now(), id = trip.id;
+        const iv = setInterval(() => {
+          if (disposed || !trip || trip.id !== id || !arrWait) { clearInterval(iv); return; }
+          const timedOut = Date.now() - t0 > 70000;
+          if ((!holo.on() && !(air.on() && (slNext || wcOn))) || timedOut) {
+            clearInterval(iv); arrWait = false;
+            if (timedOut && air.on() && (slNext || wcOn)) { slNext = null; wcOn = false; air.close(); }
+            holo.stop(); arrive(timedOut);
+          }
+        }, 500);
+      }
       return;
     }
     arrWait = false; arrived = true; const id = trip.id; cqOff(); holo.stop(); // 着いたら QR は到着画面のボタンへ
@@ -851,7 +863,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     holoEndAt = Date.now();
     // スマホ: 部屋紹介の 3D をメモリから片づけてから次の 3D (衛星リンク) へ。すぐ続けると iPhone 12 が落ちることがある (iPad は今まで通り 2.5 秒)
     if (trip && trip.dir === "in" && !arrived && holoQr) { holoQr = false; setTimeout(() => { if (trip && !arrived) void slThenQr(); }, (window as any).__CAB_LITE ? 12000 : 2500); } // 部屋紹介のあとに Starlink → QR
-    if (arrWait) { arrWait = false; setTimeout(() => arrive(), 600); return; } // 着いて待っていた → 到着の画面へ
+    if (arrWait) { const id = trip?.id; arrWait = false; setTimeout(() => { if (trip?.id === id) arrive(); }, 600); return; } // 着いて待っていた → 到着の画面へ
     flushPoi();
   } });
   function flushPoi() { if (!arrived) poiLater.splice(0).forEach((k, i) => setTimeout(() => { if (trip && !arrived && !holo.on() && !air.on()) { chime(); cap(k); void say(`en-${k}`); } }, 800 + i * 400)); else poiLater.length = 0; }
