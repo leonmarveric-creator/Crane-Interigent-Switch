@@ -19,9 +19,14 @@ export const TINT = {
   dh: "grayscale(1) brightness(.5) contrast(12) sepia(1) hue-rotate(172deg) saturate(2.6) brightness(.55)",
 };
 /** 画像を読み込んで色を付けた canvas を返す (失敗したら色なしの画像のまま) */
-export function tintTile(url: string, f: string, done: (err: any, el: HTMLElement) => void): HTMLCanvasElement {
+export function tintTile(url: string, f: string, done: (err: any, el: HTMLElement) => void, signal?: AbortSignal): HTMLCanvasElement {
   const cv = document.createElement("canvas"); cv.width = cv.height = 256; const g = cv.getContext("2d", { willReadFrequently: true } as any) as CanvasRenderingContext2D;
   const im = new Image(); if (!url.startsWith("blob:")) im.crossOrigin = "anonymous";
-  im.onload = () => { try { g.drawImage(im, 0, 0, 256, 256); const d = g.getImageData(0, 0, 256, 256); cssFx(f)(d.data); g.putImageData(d, 0, 0); } catch { /* 色なし */ } if (url.startsWith("blob:")) URL.revokeObjectURL(url); done(null, cv); };
-  im.onerror = (e) => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); done(e, cv); }; im.src = url; return cv;
+  let finished = false;
+  const cleanup = () => { signal?.removeEventListener("abort", cancel); im.onload = null; im.onerror = null; if (url.startsWith("blob:")) URL.revokeObjectURL(url); };
+  const cancel = () => { if (finished) return; finished = true; cleanup(); im.src = ""; };
+  im.onload = () => { if (finished) return; finished = true; try { g.drawImage(im, 0, 0, 256, 256); const d = g.getImageData(0, 0, 256, 256); cssFx(f)(d.data); g.putImageData(d, 0, 0); } catch { /* 色なし */ } cleanup(); done(null, cv); };
+  im.onerror = (e) => { if (finished) return; finished = true; cleanup(); done(e, cv); };
+  if (signal?.aborted) cancel(); else { signal?.addEventListener("abort", cancel, { once: true }); im.src = url; }
+  return cv;
 }

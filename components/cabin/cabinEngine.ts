@@ -1,3 +1,4 @@
+import { startCachedTile } from "@/components/cabin/cabinTileLifecycle";
 import { createCabinMapLayer } from "@/components/cabin/cabinMapLayer";
 import { createBoostFrames } from "@/components/cabin/boostFrames";
 import { createDeferredBoost } from "@/components/cabin/boostTransit";
@@ -124,18 +125,30 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let disposed = false;
 
   /* ---------- 地図 ---------- */
+  const tileControllers = new WeakMap<HTMLElement, AbortController>();
   const CachedLayer = L.TileLayer.extend({
     createTile(c: any, done: any) {
-      const img = document.createElement("img"); img.alt = ""; img.setAttribute("role", "presentation");
+      const phone = !!(window as any).__CAB_LITE;
+      const tile = document.createElement(phone ? "div" : "img");
+      const controller = new AbortController(); tileControllers.set(tile, controller);
       const url = this.getTileUrl(c);
-      // スマホ (軽量): 色を読み込んだときに 1 回だけ付ける (見た目は同じ。走行中の CSS の色変えをやめて軽く)
-      if ((window as any).__CAB_LITE) { const f = TINT[this.options.tint as "dark" | "photo"] ?? TINT.dark; const box = document.createElement("div"); void tget(url).then((b) => { const cv = tintTile(b ? URL.createObjectURL(b) : url, f, (e, el) => done(e, box)); box.appendChild(cv); }); return box; }
-      void tget(url).then((b) => {
-        img.onload = () => { if (b) URL.revokeObjectURL(img.src); done(null, img); };
-        img.onerror = (e: any) => done(e, img);
-        img.src = b ? URL.createObjectURL(b) : url;
-      });
-      return img;
+      void startCachedTile({ signal: controller.signal, get: () => tget(url), start: (cached) => {
+        if (phone) {
+          const f = TINT[this.options.tint as "dark" | "photo"] ?? TINT.dark;
+          const cv = tintTile(cached ? URL.createObjectURL(cached) : url, f, (e) => done(e, tile), controller.signal);
+          tile.appendChild(cv);
+        } else {
+          const img = tile as HTMLImageElement; img.alt = ""; img.setAttribute("role", "presentation");
+          const src = cached ? URL.createObjectURL(cached) : url;
+          let finished = false;
+          const cleanup = () => { controller.signal.removeEventListener("abort", cancel); img.onload = null; img.onerror = null; if (cached) URL.revokeObjectURL(src); };
+          const cancel = () => { if (finished) return; finished = true; cleanup(); img.src = ""; };
+          img.onload = () => { if (finished) return; finished = true; cleanup(); done(null, img); };
+          img.onerror = (e: any) => { if (finished) return; finished = true; cleanup(); done(e, img); };
+          controller.signal.addEventListener("abort", cancel, { once: true }); img.src = src;
+        }
+      }, fail: (e) => done(e, tile) });
+      return tile;
     },
   });
   // スマホのサイズ変更は CabinApp の debounce 済み resize で扱う。
@@ -144,7 +157,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   try { if (localStorage.getItem("cabMap") === "dark") mode = "dark"; } catch { /* ignore */ }
   const baseLayer = createCabinMapLayer({
     phone: !!(window as any).__CAB_LITE, mode,
-    add: (m) => new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 1 : 4, tint: m }).addTo(MAP),
+    add: (m) => new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 1 : 4, tint: m })
+      .on("tileunload", (event: any) => { tileControllers.get(event.tile)?.abort(); tileControllers.delete(event.tile); }).addTo(MAP),
     remove: (layer) => MAP.removeLayer(layer),
   });
   const setMode = (m: "photo" | "dark") => {
@@ -318,7 +332,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       return { r: makeRoute(decodePolyline(x.geometry)), min: x.duration / 60 };
     } catch { return null; }
   }
-  function draw() {
+  function draw(fit = true) {
     layer.clearLayers();
     L.polyline(R.pts, { color: "#2f8fff", weight: 14, opacity: 0.28, className: "rt-glow", interactive: false }).addTo(layer);
     doneLine = L.polyline([R.pts[0]], { color: trip?.dir === "out" ? "#ffc27a" : "#5fe3ff", weight: 7, opacity: 1, className: trip?.dir === "out" ? "rt-done out" : "rt-done", interactive: false }).addTo(layer);
@@ -330,7 +344,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     L.marker(pll, { icon: L.divIcon({ className: "", html: `<div class="homeI stn"><i></i><span>${placeName()}</span></div>`, iconSize: [0, 0] }), interactive: false }).addTo(layer);
     pois.forEach((p) => { const [e, n] = T.poi[p.k]; L.marker(pointAt(R, p.d), { icon: L.divIcon({ className: "", html: `<div class="poiI" data-poi="${p.k}"><i></i>${n}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(layer); void e; });
     car = L.marker(carLL ?? R.pts[0], { icon: L.divIcon({ className: "", html: '<div class="carI"><i class="ring"></i><i class="arw"></i><i class="dot"></i></div>', iconSize: [0, 0] }), interactive: false, zIndexOffset: 1000 }).addTo(layer);
-    MAP.fitBounds(L.latLngBounds(R.pts.concat([home])).pad(0.18));
+    if (fit) MAP.fitBounds(L.latLngBounds(R.pts.concat([home])).pad(0.18));
   }
 
   /* ---------- 寄り道のあと: 今いる所から道を引き直す ---------- */
@@ -340,7 +354,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     R = o.r; baseMin = Math.ceil(o.min + bufferMin(R.total / 1000)); rerouteBase = Date.now();
     d = 0; prevD = undefined; backN = 0; offT = 0; offroute = false; $("map").classList.remove("offroute");
     pois = poisFor(R, trip!.dir).map((k) => ({ k, d: project(R, POIS[k]).d })).filter((p) => !hit.has(p.k));
-    const keep = MAP.getZoom(), c = MAP.getCenter(); draw(); MAP.setView(c, keep, { animate: false });
+    draw(false);
   }
 
   /* ---------- 位置が来るたび ---------- */
