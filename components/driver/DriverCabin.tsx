@@ -203,6 +203,8 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     /* サーバーへ位置と曲を送る: 今までは 3 秒ごと。iPad と直接つながっている間は 9 秒ごと (位置は上で直接送っている)。
        曲が変わったとき・iPad から合図が来たとき (乗車・終わり・再生ボタン) は、すぐ送る */
     let sentAt = 0, busyPos = false, npId = "", force = false, npPos: { pos: number; t: number } | null = null;
+    let posSeq = 0;
+    const posTimers = new Set<ReturnType<typeof setTimeout>>();
     rtJoinMsg(CABIN_CH, () => { force = true; }, () => {});
     const iv = setInterval(async () => {
       if (!live || busyPos) return;
@@ -213,11 +215,20 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
       const jump = !!np && !!npPos && np.on && Math.abs(np.pos - (npPos.pos + (Date.now() - npPos.t) / 1000)) > 3;
       const changed = nid !== npId || jump;
       if (!force && !changed && Date.now() - sentAt < (directAlive() ? 15000 : rv.direct() ? 8800 : 2800)) return; // スマホだけで直接つながっている間は 15 秒ごと (記録用)
-      force = false; npId = nid; npPos = np ? { pos: np.pos, t: Date.now() } : null; sentAt = Date.now(); busyPos = true; setTimeout(() => { busyPos = false; }, 8000);
+      force = false; npId = nid; npPos = np ? { pos: np.pos, t: Date.now() } : null; sentAt = Date.now(); busyPos = true;
+      const seq = ++posSeq;
+      // A server action cannot be cancelled. Retry after eight seconds, but never let
+      // a late response or timer alter the state of a newer request.
+      const timer = setTimeout(() => {
+        posTimers.delete(timer);
+        if (live && seq === posSeq && busyPos) { busyPos = false; force = true; setSending("ng"); }
+      }, 8000);
+      posTimers.add(timer);
       if (changed) setTimeout(() => rtKick(CABIN_CH), 600); // iPad に「曲が変わった」と知らせる (歌詞)
       const r = await cabinPos(trip.id, last?.ll[0] ?? null, last?.ll[1] ?? null, last?.kmh ?? null, np).catch(() => null);
+      clearTimeout(timer); posTimers.delete(timer);
+      if (!live || seq !== posSeq) return;
       busyPos = false;
-      if (!live) return;
       if (r?.ok) {
         if (last) setSending("ok");
         if (r.np === "setup" && !warned) { warned = true; toast(t("iPad に歌詞を出すには、Supabase の SQL（migration_cabin_music.sql）を実行してください")); }
@@ -237,7 +248,7 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     const wake = () => { if (document.visibilityState !== "visible") return; keepAwake(true); if ("wakeLock" in navigator) (navigator as any).wakeLock.request("screen").then((l: any) => { lock = l; }).catch(() => {}); };
     wake(); document.addEventListener("visibilitychange", wake);
     return () => {
-      live = false; clearTimeout(gT); rv.stop(); try { delete W.__cabLocalPos; delete W.__cabLocalCmd; } catch { /* ignore */ } if (wid != null) geo?.clearWatch(wid); clearInterval(iv);
+      live = false; clearTimeout(gT); posTimers.forEach(clearTimeout); posTimers.clear(); rv.stop(); try { delete W.__cabLocalPos; delete W.__cabLocalCmd; } catch { /* ignore */ } if (wid != null) geo?.clearWatch(wid); clearInterval(iv);
       document.removeEventListener("visibilitychange", wake); lock?.release?.().catch?.(() => {}); keepAwake(false);
       document.removeEventListener("pointerdown", reUnlock, true);
       if (mRef.current.inBoost()) mRef.current.boostOut(); else mRef.current.boostPrepCancel();

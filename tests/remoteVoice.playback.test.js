@@ -22,7 +22,7 @@ function setup(failStart, options = {}) {
     createBuffer() { return {}; }
     createGain() { return audioNode('gain'); }
     createDynamicsCompressor() { return audioNode('compressor'); }
-    decodeAudioData(a, done) { if (options.interruptDuringLoad) this.state = 'interrupted'; done({ duration: 1 }); }
+    decodeAudioData(a, done) { if (options.interruptDuringLoad) this.state = 'interrupted'; done({ duration: 1, length: 22050, numberOfChannels: 1 }); }
     createBufferSource() {
       const first = nodeCount++ === 0;
       const node = { connect(target) { node.output = target; }, start() { if (!first) { events.push('start'); if (failStart) throw Error('start failed'); } }, stop() { events.push('stop'); node.onended?.(); } };
@@ -30,7 +30,7 @@ function setup(failStart, options = {}) {
       return node;
     }
   }
-  const context = { createVoiceCancellation: require('../lib/voiceCancellation').createVoiceCancellation, AbortController, AudioContext, window: { AudioContext }, document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+  const context = { ...require('../lib/remoteVoiceCache'), createVoiceCancellation: require('../lib/voiceCancellation').createVoiceCancellation, AbortController, AudioContext, window: { AudioContext }, document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     createReadiness: () => async () => false, createSecureChannel: () => ({ prepare: async () => false, receive() {}, send() { return false; }, stop() {}, now: Date.now }), createDepartureReceiver: () => ({ receive() {}, stop() {} }),
     playbackSession() {}, rtOn: () => false, CABIN_CH: 'cabin', rtSend(channel, type) { if (type === 'a') events.push('ack'); },
     rtJoinMsg(channel, connected, cb) { receive = cb; },
