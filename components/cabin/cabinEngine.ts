@@ -172,6 +172,22 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const linkS = () => { const t = now(); [1200, 1600, 2400].forEach((f, i) => tone(f, f, t + i * 0.09, 0.08, 0.05)); tone(300, 1400, t + 0.3, 0.5, 0.04); };
   const scanS = () => { const t = now(); tone(1800, 1800, t, 0.06, 0.03); tone(2400, 2400, t + 0.08, 0.06, 0.03); [0.9, 1.25, 1.6].forEach((d) => tone(2600, 3400, t + d, 0.09, 0.025)); };
   const blobs: Record<string, string> = {};
+  const audioLoads = new Map<string, Promise<void>>();
+  function preloadAudio(key: string): Promise<void> {
+    if (disposed || blobs[key]) return Promise.resolve();
+    const pending = audioLoads.get(key); if (pending) return pending;
+    const load = (async () => {
+      try {
+        const response = await fetch(AUDIO + key + ".mp3");
+        if (!response.ok || disposed) return;
+        const blob = await response.blob();
+        if (!disposed) blobs[key] = URL.createObjectURL(blob);
+      } catch { /* Retry on the next request. */ }
+    })();
+    audioLoads.set(key, load);
+    void load.finally(() => { if (audioLoads.get(key) === load) audioLoads.delete(key); });
+    return load;
+  }
   /** BOOST の起動音は設定で選んだもの (lib/boostSfx)。ほかの声・効果音はそのまま */
   let boostFile = "boost-sfx";
   const file = (k: string) => (k === "boost-sfx" ? boostFile : k);
@@ -1133,8 +1149,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     void (async () => {
       for (const k0 of AUDIO_KEYS) {
         if (disposed) return;
-        const k = file(k0); if (blobs[k]) continue;
-        try { const r = await fetch(AUDIO + k + ".mp3"); if (r.ok) { const blob = await r.blob(); if (disposed) return; blobs[k] = URL.createObjectURL(blob); } } catch { /* 次へ */ }
+        await preloadAudio(file(k0));
       }
     })();
   }
@@ -1231,7 +1246,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (disposed) return;
       const f = boostSfxFile(id); if (f === boostFile) return; boostFile = f;
       // 新しい音を先に読み込んでおく
-      if (!blobs[f]) void fetch(AUDIO + f + ".mp3").then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b && !disposed) blobs[f] = URL.createObjectURL(b); }).catch(() => {});
+      void preloadAudio(f);
     },
     /** スマホが声を取りに来ている (ageMs = 最後に来てからの時間) */
     remoteVoice: () => Date.now() - phoneSeen < 12000 || !!hooks.local?.(),

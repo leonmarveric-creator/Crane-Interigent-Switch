@@ -125,7 +125,8 @@ export function createAirport(c: AirportCtx) {
     const fr = frame(); if (!el || !fr) return; fx(true); const gk = "arr_" + o.s; guard(gk);
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const l = o.lang ?? c.lang(), gl = GUIDE_L[l] ?? "en";
-    const q = new URLSearchParams({ s: o.s, l }); const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); if (hq !== "std") q.set("lt", "1"); } // スマホ (最軽量): 粒・建物は少なめ (メモリを減らす)、画素は 0.8 倍のまま if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax)); if (fxSafe(gk)) q.set("safe", "1");
+    const q = new URLSearchParams({ s: o.s, l }); const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); if (hq !== "std") q.set("lt", "1"); }
+    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax)); if (fxSafe(gk)) q.set("safe", "1");
     const guestUrl = /^(pick|dep_)/.test(o.s) || o.s === "hin" ? null : `${location.origin}/airport/guide.html#${gl}`; // 日根野駅は詳しいナビがまだ無い (出発の演出は QR なし)
     const keep = (w.__CAB_LITE && /^pick/.test(o.s)) ? Math.min(o.closeMs ?? 60000, 15000) : (o.closeMs ?? 60000); // スマホ: お迎えの演出は早めに閉じる (待っている間 3D を動かし続けない)
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, keep); };
@@ -189,7 +190,7 @@ export function createAirport(c: AirportCtx) {
     const fr = frame(); if (!el || !fr) return; fx(true); guard("pk_" + o.m);
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const q = new URLSearchParams({ m: o.m, s: o.s, l: o.lang ?? c.lang(), hum: o.hum === false ? "0" : "1" });
-    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.pax) q.set("np", String(o.pax)); if (o.room) q.set("rm", o.room); if (o.ac) q.set("ac", o.ac); if (o.min) q.set("min", String(Math.round(o.min))); hqSet(q);
+    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.pax) q.set("np", String(o.pax)); if (o.room) q.set("rm", o.room); if (o.ac) q.set("ac", o.ac); if (o.min) q.set("min", String(Math.round(o.min))); hqSet(q); if (fxSafe("pk_" + o.m)) q.set("safe", "1");
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1500); };
     fr.onload = null; fr.src = `/cabin/air/pickup.html?${q}`; el.classList.add("on");
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
@@ -201,7 +202,7 @@ export function createAirport(c: AirportCtx) {
     if (off()) return false;
     const fr = frame(); if (!el || !fr) return false; fx(true); guard("boost");
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
-    const q = new URLSearchParams({ dir: o.dir, lim: String(o.lim), l: c.lang(), hum: o.hum === false ? "0" : "1" }); hqSet(q);
+    const q = new URLSearchParams({ dir: o.dir, lim: String(o.lim), l: c.lang(), hum: o.hum === false ? "0" : "1" }); hqSet(q); if (fxSafe("boost")) q.set("safe", "1");
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, 1200); };
     fr.onload = null; fr.src = `/cabin/air/boost.html?${q}`; el.classList.add("on");
     clearInterval(duckT); clearTimeout(maxT); maxT = window.setTimeout(close, 8 * 60 * 1000);
