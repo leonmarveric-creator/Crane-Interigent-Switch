@@ -1352,9 +1352,12 @@ html.lite .cab .rec.tm .tmr:after{animation:none;display:none}
 
 /* 📱 スマホ (軽量): 文字・道の「ぼかし」も切る (動きは同じ。ぼかし入りの動きは lib/cabinLiteCss でぼかし無しに置き換え) */
 html.lite .cab .boostT .bn,html.lite .cab .arrive .ak,html.lite .cab .dhmap path.dhbg{filter:none!important}
+/* 長い経路の色と幅は残し、全経路にかかる二重のぼかしを省く。 */
+html.lite .cab .map .rt-glow,html.lite .cab .map .rt-done{filter:none}
 
-/* スマホ (lite): 描き直しが重いくり返しの動き (線の流れ・光の帯・光のにじみの点滅) は 1 秒 15 コマで動かす。動きはそのまま、iPhone の描き直しは 1/4 */
-html.lite .cab .rt-flow{animation-timing-function:steps(15)!important}
+/* スマホ (lite): 描き直しが重い繰り返しの動きを段階的にする。 */
+html.lite .cab .rt-flow{animation-timing-function:steps(8)!important;animation-duration:2s}
+html.lite .cab .map.boost .rt-flow{animation-duration:1s}
 html.lite .cab .cap .wv i{animation-timing-function:steps(8)!important}
 html.lite .cab .aq button::after{animation-timing-function:steps(48)!important}
 html.lite .cab .hbeam::after{animation-timing-function:steps(90)!important}

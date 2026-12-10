@@ -27,6 +27,8 @@ export function createTrains(c: { box: HTMLElement; title: HTMLElement; lang: ()
   // 外側の目盛り (60 本・5 本ごとに長く)。一度だけ作る
   const TICKS = Array.from({ length: 60 }, (_, k) => { const a = (k / 60) * Math.PI * 2, r1 = 57, r2 = k % 5 ? 53.5 : 50; return `<line x1="${(60 + Math.sin(a) * r1).toFixed(1)}" y1="${(60 - Math.cos(a) * r1).toFixed(1)}" x2="${(60 + Math.sin(a) * r2).toFixed(1)}" y2="${(60 - Math.cos(a) * r2).toFixed(1)}"${k % 5 ? "" : ' class="b"'}/>`; }).join("");
   function draw() {
+    // スマホの走行画面ではサイドパネル自体が非表示。見えない時は DOM を作り直さない。
+    if (document.hidden || (window as any).__CAB_BG || !c.box.getClientRects().length) return;
     const L = c.lang(), t = TX[L] ?? TX.en, J = jstNow(now()), list = nextTrains(sts, J.min, J.hol, 4);
     const names = [...new Set(sts.map((s) => stName(s.name, L)))].join(" · ");
     c.title.innerHTML = `<i class="trnDot"></i><b class="trnH">TRANSIT LINK</b><span class="trnHs">${esc(t.h)} · ${esc(names)}</span><em>${esc(t.sched)}</em>`;
@@ -69,8 +71,9 @@ export function createTrains(c: { box: HTMLElement; title: HTMLElement; lang: ()
       sts = s; if (!s.length) return this.hide();
       if (!c.box.classList.contains("trn-on")) oldTitle = c.title.innerHTML;
       c.box.classList.add("trn-on"); draw(); clearInterval(iv); iv = setInterval(draw, 1000);
+      document.addEventListener("visibilitychange", draw);
     },
-    hide() { if (!c.box.classList.contains("trn-on")) return; c.box.classList.remove("trn-on"); clearInterval(iv); iv = null; host.innerHTML = ""; if (oldTitle) c.title.innerHTML = oldTitle; },
+    hide() { if (!c.box.classList.contains("trn-on")) return; c.box.classList.remove("trn-on"); clearInterval(iv); iv = null; document.removeEventListener("visibilitychange", draw); host.innerHTML = ""; if (oldTitle) c.title.innerHTML = oldTitle; },
     on: () => c.box.classList.contains("trn-on"),
   };
 }
