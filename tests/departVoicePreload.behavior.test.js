@@ -82,7 +82,7 @@ function createStartupHarness() {
   const loading = new Promise(resolve => { finishLoading = resolve; });
   let plays = 0;
   const context = vm.createContext({
-    document: { querySelectorAll: () => buttons },
+    document: { querySelectorAll: () => buttons }, setTimeout, clearTimeout,
     AC: { state: 'running', resume: async () => {} },
     audio() {}, loadVO: () => loading, run: 0, audioStopped: false, talk: 0,
     VS: [], window: { __departRemote: { prepare: async () => false, stop() {} } },
