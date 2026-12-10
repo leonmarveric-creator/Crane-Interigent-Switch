@@ -1367,7 +1367,7 @@ const SFX={
 // Forward compact cue names only after the phone confirms its audio is ready.
 for(const name of Object.keys(SFX)) {
  const local=SFX[name];
- SFX[name]=function(...args){ if(window.__departRemote.cue({kind:"fx",name,args}))return; return local.apply(SFX,args); };
+ SFX[name]=function(...args){ if(window.__departRemote.cue({kind:"fx",name,args}))return; if(!AC||AC.state!=="running")return; return local.apply(SFX,args); };
 }
 /* ---------- HUD (SVG) ---------- */
 const NS="http://www.w3.org/2000/svg",ov=$("ov");let OW=0,OH=0;
@@ -1515,7 +1515,7 @@ let audioStopped=false;
 async function loadVO(){for(const k of departureVoiceKeys(PICK,HUM,DST[DS])){if(audioStopped)return;try{const b=VO[k].u?await (await fetch(VO[k].u)).arrayBuffer():Uint8Array.from(atob(VO[k].b),c=>c.charCodeAt(0)).buffer;if(audioStopped)return;const decoded=await AC.decodeAudioData(b);if(audioStopped)return;VB[k]=decoded;if(VO[k].u)VO[k].d=decoded.duration}catch(e){}}}
 let talkEnd=0;const untilQuiet=async()=>{while(performance.now()<talkEnd)await wait(100)};
 function say(k){const v=VO[k];talkEnd=performance.now()+v.d*1000;$("subT").innerHTML=LG==="en"?v.en:((v[LG]||v.ja)+"<small>"+v.en+"</small>");$("sub").classList.add("on");talk=1;
- if(!window.__departRemote.cue({kind:"voice",name:k})&&AC&&VB[k]){const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=1.15;s.buffer=VB[k];s.connect(g);g.connect(AC.destination);s.start();VS.push(s)}
+ if(!window.__departRemote.cue({kind:"voice",name:k})&&AC&&AC.state==="running"&&VB[k]){const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=1.15;s.buffer=VB[k];s.connect(g);g.connect(AC.destination);s.start();VS.push(s)}
  clearTimeout(subTO);setTimeout(()=>{talk=0},v.d*1000);subTO=setTimeout(()=>$("sub").classList.remove("on"),v.d*1000+600);return v.d*1000}
 setInterval(()=>{const t=performance.now()/1000,w=$("wv").children;for(let i=0;i<w.length;i++)w[i].style.height=(talk?20+70*Math.abs(Math.sin(t*(9+i*1.7)+i)):20)+"%"},50);
 /* ---------- 流れ (約 20 秒) ---------- */
@@ -1573,7 +1573,11 @@ async function play(){const my=++run,d=DST[DS],sc=$("scr");wSpd=0;tStart=perform
 setInterval(()=>{const r=$("rTr");if(r)r.setAttribute("transform",`rotate(${(performance.now()/20)%360})`);const s=$("rS");if(s)s.setAttribute("r",5+2.5*Math.sin(performance.now()/180))},50);
 /* departure voice startup */
 let playRequest=0;
-const readyVoice=Promise.all([(async()=>{audio();if(AC){try{await AC.resume()}catch(e){}await loadVO()}})(),window.__departRemote.prepare()]);
+function readyWithin(p,ms,onTimeout){return new Promise(resolve=>{let done=false;const timer=setTimeout(()=>{if(done)return;done=true;try{if(onTimeout)onTimeout()}catch(e){}resolve()},ms);Promise.resolve(p).then(finish,finish);function finish(){if(done)return;done=true;clearTimeout(timer);resolve()}})}
+const readyVoice=Promise.all([
+ readyWithin((async()=>{try{audio()}catch(e){AC=DRY=WET=NZ=null;return}if(AC){try{Promise.resolve(AC.resume()).catch(()=>{})}catch(e){}await loadVO()}})(),8000),
+ readyWithin(window.__departRemote.prepare(),8000,()=>window.__departRemote.stop())
+]);
 function startWhenReady(){const request=++playRequest;void readyVoice.then(()=>{if(!audioStopped&&request===playRequest)play()})}
 document.querySelectorAll(".k").forEach(b=>b.onclick=()=>{audio();if(AC&&AC.state!=="running")AC.resume();const k=b.dataset.k;
  if(k==="run")return startWhenReady();

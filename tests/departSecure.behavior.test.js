@@ -81,3 +81,37 @@ test('voice cancel events must be signed and cannot be tampered with', async () 
  await receiver.receive(...sent[0]); assert.deepEqual(received,[9010000]);
  sender.stop(); receiver.stop();
 });
+
+test('stalled key preparation times out and late keys cannot revive the channel', async (t) => {
+ t.mock.timers.enable({apis:['setTimeout']});
+ let resolveLoad, sent=0;
+ const c=createSecureChannel({crypto:webcrypto,load:()=>new Promise(resolve=>{resolveLoad=resolve}),now:()=>9010000,connected:()=>true,send:()=>{sent++;return true},receive:()=>{}});
+ let result; const preparing=c.prepare().then(value=>{result=value});
+ t.mock.timers.tick(5000);
+ for(let i=0;i<6;i++) await Promise.resolve();
+ assert.equal(result,false);
+ resolveLoad({key:{},slot:10,now:9010000});
+ await preparing;
+ await Promise.resolve(); await Promise.resolve();
+ assert.equal(c.send('dep',{kind:'offer'}),false);
+ assert.equal(sent,0);
+});
+
+test('a channel can retry preparation after a temporary key failure', async () => {
+ let attempts=0;
+ const c=createSecureChannel({crypto:webcrypto,load:async()=>{if(++attempts===1)throw Error('offline');return {key:{},slot:10,now:9010000}},now:()=>9010000,connected:()=>true,send:()=>true,receive:()=>{}});
+ assert.equal(await c.prepare(),false);
+ assert.equal(await c.prepare(),true);
+ c.stop();
+});
+
+test('a channel can retry after key preparation times out', async (t) => {
+ t.mock.timers.enable({apis:['setTimeout']});
+ let attempts=0, resolveFirst;
+ const c=createSecureChannel({crypto:webcrypto,load:()=>++attempts===1?new Promise(resolve=>{resolveFirst=resolve}):Promise.resolve({key:{},slot:10,now:9010000}),now:()=>9010000,connected:()=>true,send:()=>true,receive:()=>{}});
+ const first=c.prepare(); t.mock.timers.tick(5000); assert.equal(await first,false);
+ assert.equal(await c.prepare(),true);
+ resolveFirst({key:{},slot:11,now:9910000}); await Promise.resolve();
+ assert.equal(c.now(),9010000);
+ c.stop();
+});

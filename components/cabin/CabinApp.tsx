@@ -161,13 +161,25 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       departureSecure = secure;
       if (!(await secure.prepare()) || !departureFrame(source, scene) || tripRef.current?.id !== id || departureSecure !== secure) { secure.stop(); return false; }
       const ready = await departure.prepare(scene);
-      if (!ready || !departureFrame(source, scene) || departureSecure !== secure) { if (departureSecure === secure) departure.stop(); await secure.drain(); secure.stop(); return false; }
+      if (!ready || !departureFrame(source, scene) || departureSecure !== secure) {
+        if (departureSecure === secure) departure.stop();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try { await Promise.race([secure.drain(), new Promise<void>(resolve => { timer = setTimeout(resolve, 2000); })]); }
+        finally { clearTimeout(timer); secure.stop(); }
+        return false;
+      }
       return true;
     };
     bridge.__departAudioCue = (cue: DepartureCue, source: Window) => {
       if (!departureFrame(source, departureScene)) return false;
       const ok = departure.cue(cue);
-      if (cue.kind === "stop" || !ok) { const secure = departureSecure; departureSecure = null; if (secure) void secure.drain().finally(() => secure.stop()); }
+      if (cue.kind === "stop" || !ok) {
+        const secure = departureSecure; departureSecure = null;
+        if (secure) {
+          const timer = setTimeout(() => secure.stop(), 2000);
+          void secure.drain().finally(() => { clearTimeout(timer); secure.stop(); });
+        }
+      }
       return ok;
     };
     rtJoinMsg(CABIN_CH, () => {}, (event, payload) => { if (live && event === "dep-ready" && departureSecure) void departureSecure.receive(event, payload); });
@@ -202,7 +214,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
             const cancel = () => {
               if (canceled) return; canceled = true;
               if (local) { try { local.__cabLocalCancel?.(n); } catch { /* unavailable */ } return; }
-              if (cancelSecure?.send("voice-cancel", { t: id, n, at: cancelSecure.now() })) void cancelSecure.drain().finally(() => cancelSecure?.stop());
+              if (cancelSecure?.send("voice-cancel", { t: id, n, at: cancelSecure.now() })) {
+                const secure = cancelSecure, timer = setTimeout(() => secure.stop(), 2000);
+                void secure.drain().finally(() => { clearTimeout(timer); secure.stop(); });
+              }
               void (async () => {
                 for (let attempt = 0; attempt < 3; attempt++) {
                   if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt === 1 ? 150 : 500));
