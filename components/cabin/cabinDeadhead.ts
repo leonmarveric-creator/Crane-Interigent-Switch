@@ -39,6 +39,28 @@ const WEL: Record<GLang, string> = { ja: "Crane Nest へようこそ", zh: "欢�
 const tfm = (d: Date) => d.toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" });
 const LIMIT = 80;
 
+/** Radar updates run only while visible; cancelled responses cannot overwrite a newer session. */
+export function createDeadheadPlanePoll<T>(load: (signal: AbortSignal) => Promise<T>, apply: (value: T) => void, failed: () => void = () => {}) {
+  let wanted = false, stopped = false, timer: ReturnType<typeof setTimeout> | null = null, request: AbortController | null = null;
+  const run = () => {
+    if (!wanted || stopped || request) return;
+    const current = new AbortController(); request = current;
+    void load(current.signal).then((value) => { if (request === current && wanted) apply(value); }, () => { if (request === current && wanted) failed(); }).finally(() => {
+      if (request !== current) return;
+      request = null;
+      if (wanted && !stopped) timer = setTimeout(() => { timer = null; run(); }, 20000);
+    });
+  };
+  const sync = (visible: boolean) => {
+    if (stopped || visible === wanted) return;
+    wanted = visible;
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    if (!visible) { const old = request; request = null; old?.abort(); }
+    else run();
+  };
+  return { sync, stop() { sync(false); stopped = true; } };
+}
+
 const HTML = `<div class="dhs">
  <div class="map dhmap"><div id="dhMap"></div><div class="dhgrid"></div><div class="dhscan"></div><div class="tint"></div>
   <i class="dhcn a"></i><i class="dhcn b"></i><i class="dhcn c"></i><i class="dhcn d"></i>
@@ -147,19 +169,23 @@ export function createDeadhead(c: DhCtx): Deadhead {
   const minsTo = (iso: string | null | undefined) => { const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? Math.round((t - Date.now()) / 60000) : null; };
   function flightLand(): string | null { const f = info?.flight; const v = f ? f.actual || f.expected || f.scheduled || null : null; return v && Number.isFinite(Date.parse(v)) ? v : null; }
   /* お迎えの便の「今どこ」(ADS-B・/api/flight/live)。1 分に 1 回まで */
-  let liveAt = 0, liveNo = "", liveTxt = "";
+  let liveAt = 0, liveNo = "", liveTxt = "", liveRequest: AbortController | null = null;
+  const radarVisible = () => onNow && !document.hidden && !(window as any).__CAB_BG
+    && !$("dhWbP").classList.contains?.("on") && !$("dhDone").classList.contains?.("on");
   async function pollLive() {
-    const no = info?.flightNo; if (!no || back || !trip || trip.dir !== "in") return;
-    if (no !== liveNo) { liveNo = no; liveAt = 0; liveTxt = ""; }
+    const no = info?.flightNo; if (!radarVisible() || !no || back || !trip || trip.dir !== "in") return;
+    if (no !== liveNo) { liveRequest?.abort(); liveRequest = null; liveNo = no; liveAt = 0; liveTxt = ""; }
+    if (liveRequest) return;
     if (Date.now() - liveAt < 55000) return; liveAt = Date.now();
+    const current = new AbortController(), tripId = trip.id; liveRequest = current;
     try {
-      const j = await (await fetch(`/api/flight/live?no=${encodeURIComponent(no)}`, { cache: "no-store" })).json();
-      if (!j?.ok) return;
+      const j = await (await fetch(`/api/flight/live?no=${encodeURIComponent(no)}`, { cache: "no-store", signal: current.signal })).json();
+      if (liveRequest !== current || !radarVisible() || trip?.id !== tripId || info?.flightNo !== no || !j?.ok) return;
       liveTxt = !j.found ? "📍 位置：受信範囲外（出発前・海の上など）"
         : j.ground ? (j.distKm < 6 ? "📍 着陸済み・地上（国際線は出口まで 30〜60 分）" : `📍 地上 · ${nearText(j.near, "ja")}`)
         : `📍 ${nearText(j.near, "ja")} · ${Math.round((j.altFt ?? 0) * 0.3048 / 100) * 100}m · 着陸まで約 ${j.etaMin ?? "--"} 分`;
       const el = host.querySelector(".dhlv"); if (el) el.textContent = liveTxt;
-    } catch { /* 取れなければ出さない */ }
+    } catch { /* 取れなければ出さない */ } finally { if (liveRequest === current) liveRequest = null; }
   }
   function renderMission() {
     if (!trip) return;
@@ -205,7 +231,11 @@ export function createDeadhead(c: DhCtx): Deadhead {
 
   /* ---------- 上空レーダー (お迎えの便を強調) ---------- */
   const KIX: LL = [34.4347, 135.244], RK = 40; let planes: any[] = [], live = false, sw = 0, lastList = 0;
-  async function loadPl() { try { const r = await (await fetch("/api/kaku?op=ext&k=planes", { cache: "no-store" })).json(); if (r.ok) { planes = r.data || []; live = true; } else live = false; } catch { live = false; } }
+  const planePoll = createDeadheadPlanePoll(
+    async (signal) => { if (!radarVisible()) throw new Error("Radar hidden"); return (await fetch("/api/kaku?op=ext&k=planes", { cache: "no-store", signal })).json(); },
+    (r) => { if (!radarVisible()) return; if (r.ok) { planes = r.data || []; live = true; } else live = false; },
+    () => { if (radarVisible()) live = false; },
+  );
   function sim() {
     const t = Date.now() / 1000;
     return ([["APJ143", "OKA", 45, 1], ["JAL226", "HND", 200, 1], ["CPA596", "HKG", 300, -1], ["EVA178", "TPE", 250, 1]] as [string, string, number, number][]).map(([cs, from, b, dir], k) => {
@@ -352,21 +382,30 @@ export function createDeadhead(c: DhCtx): Deadhead {
     $("dhNpT").textContent = `${fm(t)} / ${fm(np.dur || 0)}`;
   }
 
-  let raf = 0, iv: any = null, pl: any = null;
+  let raf = 0, iv: any = null, lastRadarVisible = false;
+  function syncRadarVisibility() {
+    const visible = radarVisible();
+    if (visible === lastRadarVisible) return;
+    lastRadarVisible = visible; planePoll.sync(visible);
+    if (!visible) { liveRequest?.abort(); liveRequest = null; liveAt = 0; }
+    else { liveAt = 0; void pollLive(); }
+  }
+  document.addEventListener?.("visibilitychange", syncRadarVisibility);
   let lf = 0;
-  function loop(n?: number) { raf = requestAnimationFrame(loop); const W = window as any; if (W.__CAB_BG) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < 60) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ
-  function hide() { if (!onNow) return; onNow = false; trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); clearInterval(pl); stopVoice(el); jvCar();
+  function loop(n?: number) { raf = requestAnimationFrame(loop); syncRadarVisibility(); const W = window as any; if (W.__CAB_BG || document.hidden) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < 60) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ
+  function hide() { if (!onNow) return; onNow = false; syncRadarVisibility(); trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); stopVoice(el); jvCar();
     if ((window as any).__CAB_LITE && map) {
       if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }
       map.remove(); map = done = dash = car = tgt = null;
     }
   }
-  function dispose() { if (disposed) return; disposed = true; hide(); releaseVoice(el); }
+  function dispose() { if (disposed) return; disposed = true; hide(); planePoll.stop(); document.removeEventListener?.("visibilitychange", syncRadarVisibility); releaseVoice(el); }
   return {
     setPlacePoints(pp) { PP = pp ?? {}; },
     show(t, r, inf, checkin) {
       if (disposed) return;
       const first = !trip || trip.id !== t.id || !onNow;
+      if (first && onNow) { onNow = false; syncRadarVisibility(); }
       trip = t; room = r; info = inf; back = t.dir === "out";
       if (first) {
         onNow = true; host.classList.add("on"); c.stage.classList.add("dh-on"); ensureMap(); said = {}; spdLv = 0; spdN = 0; quietAt = idleAt = Date.now(); prog = 0; boosting = false; welcomeShown = false; checkShown = false; t0 = Date.now(); keptN = keptT = 0; host.classList.remove("boost", "over"); setJv(jv, false);
@@ -381,7 +420,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
           $("dhDoneS").textContent = `${pn} · ゲストを無事にお送りしました`; $("dhDone").classList.add("on"); setTimeout(() => $("dhDone").classList.remove("on"), 5000);
           void say("done").then(() => say("forgot"));
         } else if (!c.quiet?.()) void say("boot");
-        cancelAnimationFrame(raf); loop(); clearInterval(iv); iv = setInterval(renderMission, 15000); clearInterval(pl); void loadPl(); pl = setInterval(() => void loadPl(), 20000);
+        cancelAnimationFrame(raf); syncRadarVisibility(); loop(); clearInterval(iv); iv = setInterval(renderMission, 15000);
       }
       renderMission(); void renderCheck(checkin);
       // 便の状況が変わったら知らせる

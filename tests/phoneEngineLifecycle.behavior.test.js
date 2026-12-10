@@ -186,11 +186,15 @@ for (const [file, factory, stopper] of [
   assert.ok(dispose, `${file} needs permanent disposal for a removed cabin`);
   const returned = controller.body.statements.find(node => ts.isReturnStatement(node));
   assert.ok(returned.expression.properties.some(node => node.name?.getText(tree) === 'dispose'), 'the owner must be able to call dispose');
-  let stopped = 0, released = 0;
+  let stopped = 0, released = 0, pollingStopped = 0, listenerRemoved = 0;
   const voice = {};
-  const context = { disposed: false, el: voice, [stopper]() { stopped++; }, releaseVoice(el) { assert.equal(el, voice); released++; } };
+  const syncRadarVisibility = () => {};
+  const context = { disposed: false, el: voice, [stopper]() { stopped++; }, releaseVoice(el) { assert.equal(el, voice); released++; },
+    planePoll: { stop() { pollingStopped++; } }, syncRadarVisibility,
+    document: { removeEventListener(name, listener) { assert.equal(name, 'visibilitychange'); assert.equal(listener, syncRadarVisibility); listenerRemoved++; } } };
   vm.runInNewContext(compile(dispose.getText(tree) + '\nthis.dispose = dispose;'), context);
   context.dispose(); context.dispose();
   assert.equal(stopped, 1);
   assert.equal(released, 1);
+  if (file === 'cabinDeadhead') { assert.equal(pollingStopped, 1); assert.equal(listenerRemoved, 1); }
 });
