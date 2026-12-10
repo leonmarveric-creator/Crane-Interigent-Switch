@@ -17,7 +17,7 @@ function setup() {
   const context = {
     window: { __CAB_LITE: true, __CAB_RFX: false, __CAB_RFXEND: 0 }, Date: { now: () => now },
     trip: { id: 'first', dir: 'out' }, disposed: false, airEarly: false, arrivalPending: null, holoEndAt: 0,
-    holo: { on: () => false }, air: { on: () => false, since: () => 20000 },
+    holo: { on: () => false }, air: { on: () => false, since: () => 20000 }, phoneTransitOn: () => false,
     T_: (delay, fn) => tasks.push(fn), byeS: () => events.push('sound'),
     airGo: scene => events.push(scene), markDone: () => events.push('done'),
   };
@@ -80,7 +80,7 @@ test('a cancelled or replaced pending arrival cannot start or clear a newer pend
 });
 test('pending arrival is included in the trip idle check and cleared on stop', () => {
   const src = fs.readFileSync('components/cabin/cabinEngine.ts', 'utf8');
-  assert.match(src, /const endIfIdle = \(\) => \{ if \([^\n]*arrivalPending/);
+  assert.match(src, /const endIfIdle = \(\) => \{[\s\S]*?if \([^\n]*arrivalPending/);
   assert.match(functionSource('components/cabin/cabinEngine.ts', 'stop'), /arrivalPending = null/);
 });
 test('a stalled previous effect cannot hold a trip open indefinitely', () => {

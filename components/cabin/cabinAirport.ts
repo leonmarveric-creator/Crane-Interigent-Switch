@@ -74,7 +74,7 @@ export function createAirport(c: AirportCtx) {
   /** スマホだけのとき: HIROSHI DRIVE (いちばん外) で指で準備した音を借りる (枠の中の音は iPhone が鳴らさないことがある) */
   const topAC = (): AudioContext | null => { try { const t = window.top as any; return t && t !== window && t.__topAC && t.__topAC.state !== "closed" ? t.__topAC : null; } catch { return null; } };
   /** スマホ: 演出が出ている間は、うしろの車内画面 (地図・HUD) を描かない (重さを半分に)。終わったら戻す */
-  const fx = (on: boolean) => { const w = window as any; if (!w.__CAB_LITE) return; w.__CAB_FX = on; w.__CAB_BG = on ? true : !!w.__CAB_BGP; document.documentElement.classList.toggle("fxon", on); try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } };
+  const fx = (on: boolean) => { const w = window as any; if (!w.__CAB_LITE) return; w.__CAB_FX = on; w.__CAB_BG = on || !!w.__CAB_BGP || !!w.__CAB_RFX || !!w.__CAB_TRNV; document.documentElement.classList.toggle("fxon", on); try { if (window.parent !== window) window.parent.postMessage({ cab: 1, fx: on }, location.origin); } catch { /* ignore */ } };
   /** スマホ: 演出のあと地図に戻るまでの約 1.2 秒に出すつなぎ (文字と線だけ・CSS のアニメーションだけで軽い) */
   function bridge() {
     if (!(window as any).__CAB_LITE) return;
