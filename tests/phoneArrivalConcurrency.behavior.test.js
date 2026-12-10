@@ -16,7 +16,7 @@ function setup() {
   const tasks = []; const events = []; let now = 20000;
   const context = {
     window: { __CAB_LITE: true, __CAB_RFX: false, __CAB_RFXEND: 0 }, Date: { now: () => now },
-    trip: { id: 'first', dir: 'out' }, disposed: false, airEarly: false, arrivalPending: null, holoEndAt: 0,
+    trip: { id: 'first', dir: 'out' }, disposed: false, airEarly: false, arrivalPending: null, holoEndAt: 0, voiceN: 0, ai: { busy: () => false, waiting: () => false },
     holo: { on: () => false }, air: { on: () => false, since: () => 20000 }, phoneTransitOn: () => false,
     T_: (delay, fn) => tasks.push(fn), byeS: () => events.push('sound'),
     airGo: scene => events.push(scene), markDone: () => events.push('done'),
@@ -87,4 +87,34 @@ test('a stalled previous effect cannot hold a trip open indefinitely', () => {
   const s = setup(); s.context.window.__CAB_RFX = true; s.context.queueArrivalScene('t1');
   s.setNow(90001); s.tasks.shift()();
   assert.equal(s.context.arrivalPending, null); assert.deepEqual(s.events, []); assert.equal(s.tasks.length, 0);
+});
+
+test('arrival waits for a navigation or AI voice that starts while another effect releases', () => {
+  for (const kind of ['navigation', 'ai']) {
+    const s = setup(); s.context.window.__CAB_RFX = true; s.context.queueArrivalScene('t1');
+    s.context.window.__CAB_RFX = false;
+    if (kind === 'navigation') s.context.voiceN = 1; else s.context.ai.busy = () => true;
+    s.setNow(100000); s.tasks.shift()();
+    assert.deepEqual(s.events, []); assert.ok(s.context.arrivalPending);
+    s.context.voiceN = 0; s.context.ai.busy = () => false; s.tasks.shift()();
+    assert.deepEqual(s.events, ['sound', 't1', 'done']);
+  }
+});
+test('arrival pending and its running scene both hold the AI closing line until the scene is closed', () => {
+  const file = 'components/cabin/cabinEngine.ts';
+  const src = fs.readFileSync(file, 'utf8');
+  const expr = src.match(/voiceBusy: \(\) => ([^,]+),/);
+  assert.ok(expr);
+  const s = setup(); s.context.window.__CAB_RFX = true;
+  s.context.holo.on = () => false; s.context.phoneTransitOn = () => false;
+  vm.runInContext(`this.aiVoiceBusy = () => ${expr[1]}`, s.context);
+  s.context.queueArrivalScene('t1');
+  assert.equal(s.context.aiVoiceBusy(), true);
+  s.context.window.__CAB_RFX = false;
+  s.context.air.on = () => s.events.includes('t1');
+  s.tasks.shift()();
+  assert.equal(s.context.arrivalPending, null);
+  assert.equal(s.context.aiVoiceBusy(), true);
+  s.context.air.on = () => false;
+  assert.equal(s.context.aiVoiceBusy(), false);
 });

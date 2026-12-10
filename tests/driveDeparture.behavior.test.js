@@ -10,7 +10,7 @@ function harness() {
   const js = fn[0].slice(0, fn[0].lastIndexOf('\n  /*')).replace(/async function depart\([^\n]+\) \{/, 'async function depart(id, s, pending) {');
   const show = source.match(/canShow: \(\) => (.*),\n\s*coverOk:/)[1].replaceAll(' as any', '');
   const timers = [];
-  const state = { window:{__CAB_LITE:true}, trip:{id:'trip-1'}, arrived:false, airEarly:false, voiceN:0,
+  const state = { disposed:false, window:{__CAB_LITE:true}, trip:{id:'trip-1'}, arrived:false, airEarly:false, voiceN:0,
     departPending:{}, pickupPending:null, stage:{classList:{contains:()=>true}}, holo:{on:()=>false,stop(){}}, holoOverlay:()=>false,
     air:{ opened:false,on(){return this.opened},since:()=>9000,depMode:()=> 'unit01',depart(){this.opened=true} },
     ai:{busy:()=>false,departDone(){}}, gInfo:null,room:null,R:{total:1000},baseMin:5,aiHumor:false,
@@ -116,4 +116,19 @@ test('stopping or replacing a trip during a busy voice does not start an old eff
     assert.equal(s.air.opened,false);
     assert.equal(s.departPending,next);
   }
+});
+
+test('departure never starts over a voice still speaking after the former 10 second limit', async () => {
+  const {state:s,timers} = harness(), token=s.departPending; s.voiceN=1;
+  const task=s.depart('trip-1','dep_t1',token);
+  timers.shift()(); await new Promise(resolve=>setImmediate(resolve));
+  for(let i=0;i<42;i++) { assert.equal(s.air.opened,false); assert.ok(timers.length); timers.shift()(); await new Promise(resolve=>setImmediate(resolve)); }
+  assert.equal(s.air.opened,false); s.voiceN=0; timers.shift()(); await task;
+  assert.equal(s.air.opened,true);
+});
+
+test('disposing the screen while a voice is active cancels its pending departure', async () => {
+  const {state:s,timers} = harness(), token=s.departPending; s.voiceN=1;
+  const task=s.depart('trip-1','dep_t1',token); timers.shift()(); await new Promise(resolve=>setImmediate(resolve));
+  s.disposed=true; timers.shift()(); await task; assert.equal(s.air.opened,false); assert.equal(s.departPending,null);
 });
