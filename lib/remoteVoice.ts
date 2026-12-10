@@ -19,13 +19,19 @@ import { createSecureChannel } from "@/lib/departSecure";
 import { loadDepartureKey } from "@/lib/departKey";
 import { createReadiness } from "@/lib/departReadiness";
 import { createVoiceCancellation } from "@/lib/voiceCancellation";
+import { createVoiceCache } from "@/lib/remoteVoiceCache";
 export interface RemoteVoice { stop(): void; busy(): boolean; /** iPad の声を受け取れている (最近の問い合わせが成功) */ ok(): boolean; /** iPad と直接つながっている (回線がつながり、iPad の印が最近届いた) */ direct(): boolean }
 /** 効果音の印 (声の順番待ちに入れず、すぐ重ねて鳴らす・音楽も下げない) */
 export const SFX_MARK = "#sfx";
 /** これより古い声は鳴らさない。iPad は返事を最大 5 秒待ってから自分で鳴らすので、それより手前で打ち切る (両方から鳴らないように) */
 const STALE_MS = 4300;
 let AC: AudioContext | null = null;
-const cache = new Map<string, Promise<AudioBuffer | null>>();
+const cache = createVoiceCache<AudioBuffer>(async (u) => {
+  const response = await fetch(u);
+  if (!response.ok) return null;
+  const audio = await response.arrayBuffer();
+  return new Promise<AudioBuffer | null>((resolve) => AC!.decodeAudioData(audio, resolve, () => resolve(null)));
+}, { maxBytes: 8 * 1024 * 1024, maxEntries: 16 });
 const fxBuses = new WeakMap<AudioContext, GainNode>();
 /** 効果音だけを大きくし、同時に鳴った音のピークを抑える。声・音楽はこの経路を通さない。 */
 function fxBus(ac: AudioContext): GainNode {
@@ -61,16 +67,7 @@ function clearChain(ac: AudioContext): AudioNode {
   return hp;
 }
 function load(u: string): Promise<AudioBuffer | null> {
-  if (!cache.has(u)) {
-    const p = fetch(u).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .then((a) => new Promise<AudioBuffer | null>((ok) => AC!.decodeAudioData(a, ok, () => ok(null))))
-      .catch(() => null);
-    cache.set(u, p);
-    while (cache.size > 16) cache.delete(cache.keys().next().value as string); // 古い声から捨てる (iPhone のメモリ)
-    // 読み込めなかったものは覚えておかない (電波が戻ったらもう一度読む)
-    void p.then((b) => { if (!b) cache.delete(u); });
-  }
-  return cache.get(u)!;
+  return cache.load(u);
 }
 export function startRemoteVoice(tripId: string, h: {
   /** 画面が消えている・ほかのアプリを使っている間の鳴らし方 (Web Audio は iPhone が裏で止めるので、普通の audio 要素で鳴らす。DriverMusic の voiceOver) */
