@@ -236,7 +236,7 @@ test("room lock guide (spring / autumn / winter): button on the arrival screen, 
   assert.match(L.LOCK_VOICE.k0.en, /enter your room code.*unlock key at the bottom right.*does not lock by itself/i, "outside: code → bottom-right key; no auto-lock");
   assert.match(read("components", "cabin", "cabinLock.ts"), /room: \(\) => \{ code: string \| null; name: string \}/);
   // ブーストの効果音もスマホから (音はそのまま)
-  assert.match(e, /const sfx = \(k: string\) => \{ if \(remote\(\)\) \{ hooks\.onSay\?\.\(trip!\.id, AUDIO \+ file\(k\) \+ "\.mp3", SFX_MARK\)/);
+  assert.match(e, /hooks\.onSay\?\.\(tripId, AUDIO \+ file\(k\) \+ "\.mp3", SFX_MARK\)/);
   assert.match(read("components", "cabin", "cabinDeadhead.ts"), /if \(c\.remote\(\)\) \{ void c\.say\(u, SFX_MARK\)/);
   assert.match(read("lib", "remoteVoice.ts"), /if \(it\.s === SFX_MARK\) \{ void playFx/, "effects play at once on the phone, without ducking");
 });
