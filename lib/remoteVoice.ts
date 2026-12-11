@@ -70,6 +70,36 @@ export function unlockRemoteVoice() {
     void AC!.resume(); const b = AC!.createBuffer(1, 1, 22050), s = AC!.createBufferSource(); s.buffer = b; s.connect(AC!.destination); s.start(0);
   } catch { /* 鳴らせない端末 */ }
 }
+/** A short user-requested output check through the same context as the remote voice. */
+let testToneAttempt = 0;
+const testContextRunning = (context: AudioContext) => context.state === "running";
+export function cancelRemoteVoiceTestTone(): void { testToneAttempt++; }
+export async function playRemoteVoiceTestTone(): Promise<boolean> {
+  const attempt = ++testToneAttempt;
+  const ac = AC;
+  try {
+    if (!ac || ac.state === "closed") return false;
+    if (ac.state !== "running") {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const resumed = await Promise.race([
+        ac.resume().then(() => true, () => false),
+        new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), 1500); }),
+      ]);
+      if (timer) clearTimeout(timer);
+      if (!resumed || !testContextRunning(ac)) return false;
+    }
+    if (attempt !== testToneAttempt) return false;
+    const oscillator = ac.createOscillator();
+    const gain = ac.createGain();
+    oscillator.frequency.value = 660;
+    gain.gain.value = 0.08;
+    oscillator.connect(gain); gain.connect(ac.destination);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+    oscillator.start(ac.currentTime);
+    oscillator.stop(ac.currentTime + 0.18);
+    return true;
+  } catch { return false; }
+}
 /** 今このスマホで音を鳴らせるか (iPhone は電話・Siri などで音を止める)。
  *  画面が消えていても音が動いていれば鳴らせる (画面オフのときは大きめの声で鳴らす今の決まりのまま) */
 export const voiceReady = () => !!AC && AC.state === "running";

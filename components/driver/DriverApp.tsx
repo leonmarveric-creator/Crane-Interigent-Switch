@@ -9,6 +9,8 @@
 import { oneAcOn, setOneAc, directOn, setDirect } from "@/lib/sharedAc";
 import { syncVoiceCache } from "@/lib/driverVoiceCache";
 import { primeHudAudio } from "@/lib/roomHudFx2";
+import { resetPlaybackSession } from "@/lib/iosAudio";
+import { unlockRemoteVoice, playRemoteVoiceTestTone, cancelRemoteVoiceTestTone } from "@/lib/remoteVoice";
 import { boostSfxFile } from "@/lib/boostSfx";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
@@ -65,6 +67,22 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toast = useCallback((s: string) => { setToastMsg(s); if (toastT.current) clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(""), 2800); }, []);
   const [sfxOn, setSfxOn] = useState(true), [voiceOn, setVoiceOn] = useState(true);
+  const [audioCheck, setAudioCheck] = useState<"" | "scheduled" | "unavailable">("");
+  const audioCheckId = useRef(0);
+  const audioCheckBlocked = useRef(false);
+  useEffect(() => () => { audioCheckId.current++; cancelRemoteVoiceTestTone(); }, []);
+  const checkPhoneAudio = () => {
+    if (cab.trip || music.playing) return;
+    const id = ++audioCheckId.current;
+    cancelRemoteVoiceTestTone();
+    setAudioCheck("");
+    unlockRemoteVoice();
+    void resetPlaybackSession().then(async () => {
+      if (id !== audioCheckId.current || audioCheckBlocked.current) return;
+      const scheduled = await playRemoteVoiceTestTone();
+      if (id === audioCheckId.current && !audioCheckBlocked.current) setAudioCheck(scheduled ? "scheduled" : "unavailable");
+    }).catch(() => { if (id === audioCheckId.current) setAudioCheck("unavailable"); });
+  };
 
   // 保存していた設定 (言語・音)
   useEffect(() => {
@@ -119,6 +137,10 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   const music = useDriverMusic(data.tracks, t, toast, autoLang);
   // 車内 iPad (お客さん用の画面) と、送迎中のスマホの位置・BOOST の音楽
   const cab = useCabin(data.cabin.trip, music, toast, t, data.cabin.voiceMode);
+  audioCheckBlocked.current = !!cab.trip || music.playing;
+  useEffect(() => {
+    if (cab.trip || music.playing) { audioCheckId.current++; cancelRemoteVoiceTestTone(); setAudioCheck(""); }
+  }, [cab.trip, music.playing]);
   const cabS = useCabinSheet();
   const [musicOpen, setMusicOpen] = useState(false);
   const full = useMusicFull(music, cab.phoneEng && !cab.phoneHide);
@@ -578,6 +600,12 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
           <div className="sg-mode"><span>{t("車内の画面")}</span>
             <button className={cab.mode === "ipad" ? "on" : ""} disabled={!!cab.trip} onClick={() => { sfx.tick(); cab.setMode("ipad"); }}>📟 iPad</button>
             <button className={cab.mode === "phone" ? "on" : ""} disabled={!!cab.trip} onClick={() => { sfx.tick(); cab.setMode("phone"); }}>📱 {t("スマホだけ")}</button></div>
+          <div style={{ margin: "8px 0", color: "#cfe3ff", fontSize: 13 }}>
+            <button type="button" onClick={checkPhoneAudio} disabled={!!cab.trip || music.playing} style={{ border: "1px solid #5283a4", borderRadius: 10, padding: "9px 14px", background: "#081c2d", color: "#e5f7ff", opacity: cab.trip || music.playing ? 0.5 : 1 }}>{lang === "zh" ? "停车时检查手机声音" : "停車中に iPhone の音を確認"}</button>
+            <div>{lang === "zh" ? "请在接送前或结束后、音乐停止时检查。" : "送迎前または終了後、音楽停止中に確認してください。"}</div>
+            <div>{lang === "zh" ? "将重新设置音频。其他应用的声音可能会暂时暂停。" : "音声を再設定します。ほかのアプリの音が一時停止する場合があります。"}</div>
+            <div aria-live="polite">{audioCheck === "scheduled" ? (lang === "zh" ? "请确认是否听到提示音。听不到时，请检查静音模式、音量和车载音频连接。此检查不验证 iPad 的声音传送。" : "確認音が聞こえるか確かめてください。聞こえない場合はマナーモード、音量、車との接続を確認してください。iPad からの音声連携は別途確認が必要です。") : audioCheck === "unavailable" ? (lang === "zh" ? "无法播放确认音。请检查手机声音设置。" : "確認音を準備できませんでした。iPhone の音声設定を確認してください。") : ""}</div>
+          </div>
           {cab.mode === "phone" && !cab.trip && <div className="sg-save"><PhoneSave t={t} toast={toast} mus={music} /><HoloQPick t={t} /></div>}
           {cab.mode === "ipad" && <div className={`sg-dev ${ipad ? "on" : ""}`}><i />{ipad ? t("車内iPad 接続中") : t("車内iPad が見つかりません（iPad の画面を開いてください）")}</div>}
           {cab.mode === "ipad" && data.cabin.devices.length > 1 && (() => {

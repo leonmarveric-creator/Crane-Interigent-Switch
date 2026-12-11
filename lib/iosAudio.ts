@@ -7,3 +7,18 @@
 export function playbackSession() {
   try { const s = (navigator as any).audioSession; if (s && s.type !== "playback") s.type = "playback"; } catch { /* 古い端末 */ }
 }
+
+/** Reapply the audio session after an explicit user action. This cannot verify audible output. */
+export async function resetPlaybackSession(): Promise<boolean> {
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (!session) return false;
+    try { session.type = "ambient"; } catch { /* Some implementations may reject this transition. */ }
+    // WebKit may retain a stale session type; issue the transitions in separate tasks.
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    session.type = "playback";
+    return true;
+  } catch {
+    return false;
+  }
+}
