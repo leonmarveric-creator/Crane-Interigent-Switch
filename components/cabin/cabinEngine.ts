@@ -39,7 +39,7 @@ import { createDrive } from "./cabinDrive";
 import { createTelemetry } from "./cabinTelemetry";
 import { createSkyRadar } from "./cabinSky";
 import { fxLogTrip, fxLogSend } from "@/lib/cabinFxLog";
-import { TINT, tintTile } from "@/lib/cabinTint";
+import { TINT, phoneTile } from "@/lib/cabinTint";
 
 const TILES = {
   dark: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
@@ -132,12 +132,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       const tile = document.createElement(phone ? "div" : "img");
       const controller = new AbortController(); tileControllers.set(tile, controller);
       const url = this.getTileUrl(c);
+      // スマホ: 色を塗ったタイルを保存して使い回す・1 枚ずつ塗る・外に出たらメモリを手放す (lib/cabinTint.ts の phoneTile)
+      if (phone) { tile.appendChild(phoneTile(url, TINT[this.options.tint as "dark" | "photo"] ?? TINT.dark, (e) => done(e, tile), controller.signal, () => tget(url))); return tile; }
       void startCachedTile({ signal: controller.signal, get: () => tget(url), start: (cached) => {
-        if (phone) {
-          const f = TINT[this.options.tint as "dark" | "photo"] ?? TINT.dark;
-          const cv = tintTile(cached ? URL.createObjectURL(cached) : url, f, (e) => done(e, tile), controller.signal);
-          tile.appendChild(cv);
-        } else {
+        {
           const img = tile as HTMLImageElement; img.alt = ""; img.setAttribute("role", "presentation");
           const src = cached ? URL.createObjectURL(cached) : url;
           let finished = false;

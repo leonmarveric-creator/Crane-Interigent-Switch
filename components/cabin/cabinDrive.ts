@@ -1,5 +1,6 @@
 /** Smartphone driving HUD over the existing cabin map. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 export interface DriveData {
   frac: number; remKm: number; eta: number | null; kmh: number | null; arrived: boolean;
   sub: { t: string; s: string } | null;
@@ -28,10 +29,11 @@ export function createDrive(c: DriveCtx) {
     hud = document.createElement("div"); hud.className = "phoneDriveHud";
     hud.innerHTML = `<div class="phoneDriveStat"><span>KM/H <b data-drive="speed">—</b></span><span>KM <b data-drive="distance">—</b></span><span>MIN <b data-drive="eta">—</b></span></div><div class="phoneDriveWords" data-drive="words"><small data-drive="kind"></small><strong data-drive="line"></strong><span data-drive="next"></span></div><div class="phoneDriveQr" data-drive="qr"><img data-drive="qr-img" alt=""><span data-drive="qr-label"></span></div>`;
     host.appendChild(hud); host.classList.add("phone-hud"); bg();
+    fxLogStart("drive", () => null); // 走行中 (地図) のコマ数も記録に残す (演出の無い所で重い・止まるのが分かるように)
   }
   function hide() {
     if (!hud) return;
-    hud.remove(); hud = null; c.host().classList.remove("phone-hud"); bg();
+    fxLogEnd("drive"); hud.remove(); hud = null; c.host().classList.remove("phone-hud"); bg();
   }
   function push() {
     const d = c.data(); if (!hud || !d) return;

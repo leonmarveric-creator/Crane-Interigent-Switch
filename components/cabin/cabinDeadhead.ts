@@ -7,7 +7,8 @@
  *   Leaflet は先に読み込んでおくこと (window.L)。
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { TINT, tintTile } from "@/lib/cabinTint";
+import { TINT, phoneTile } from "@/lib/cabinTint";
+import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 import { SFX_MARK } from "@/lib/remoteVoice";
 import { DH_LINES, DH_IDLE, dhSpdFor, dhAudio, callsignOf } from "@/lib/cabinDeadheadLines";
 import { BRIDGE, CRANE_NEST, PLACES, dist, type GLang, type LL } from "@/lib/cabinGeo";
@@ -137,8 +138,12 @@ export function createDeadhead(c: DhCtx): Deadhead {
     // 地図は国土地理院 (淡色)。CSS で暗い青のホログラム風にして、少し奥へ傾ける (cabin.css の .dhmap)
     const PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
     if ((window as any).__CAB_LITE) { // スマホ (軽量): 色は読み込んだときに 1 回だけ (見た目は同じ)
-      const T = L.GridLayer.extend({ createTile(c: any, done: any) { return tintTile(L.Util.template(PALE, c), TINT.dh, done); } });
-      new T({ maxZoom: 18, keepBuffer: 2 }).addTo(map);
+      // 色を塗ったタイルは保存して使い回す・外に出たらメモリを手放す (lib/cabinTint.ts の phoneTile)
+      const ctl = new WeakMap<HTMLElement, AbortController>();
+      const T = L.GridLayer.extend({ createTile(c: any, done: any) { const a = new AbortController(); const el = phoneTile(L.Util.template(PALE, c), TINT.dh, done, a.signal); ctl.set(el, a); return el; } });
+      const lay = new T({ maxZoom: 18, keepBuffer: 1 });
+      lay.on?.("tileunload", (ev: any) => { ctl.get(ev.tile)?.abort(); ctl.delete(ev.tile); });
+      lay.addTo(map);
     } else L.tileLayer(PALE, { maxZoom: 18 }).addTo(map);
     L.polyline([CRANE_NEST, CRANE_NEST], { color: "#2f8fff", weight: 18, opacity: 0.22, className: "dhbg" }).addTo(map);
     dash = L.polyline([CRANE_NEST, CRANE_NEST], { color: "#5fe3ff", weight: 5, opacity: 0.9, dashArray: "2 14", lineCap: "round", className: "dhflow" }).addTo(map);
@@ -393,7 +398,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
   document.addEventListener?.("visibilitychange", syncRadarVisibility);
   let lf = 0;
   function loop(n?: number) { raf = requestAnimationFrame(loop); syncRadarVisibility(); const W = window as any; if (W.__CAB_BG || document.hidden) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < 60) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ
-  function hide() { if (!onNow) return; onNow = false; syncRadarVisibility(); trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); stopVoice(el); jvCar();
+  function hide() { if (!onNow) return; onNow = false; fxLogEnd("dh"); syncRadarVisibility(); trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); stopVoice(el); jvCar();
     if ((window as any).__CAB_LITE && map) {
       if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }
       map.remove(); map = done = dash = car = tgt = null;
@@ -408,7 +413,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
       if (first && onNow) { onNow = false; syncRadarVisibility(); }
       trip = t; room = r; info = inf; back = t.dir === "out";
       if (first) {
-        onNow = true; host.classList.add("on"); c.stage.classList.add("dh-on"); ensureMap(); said = {}; spdLv = 0; spdN = 0; quietAt = idleAt = Date.now(); prog = 0; boosting = false; welcomeShown = false; checkShown = false; t0 = Date.now(); keptN = keptT = 0; host.classList.remove("boost", "over"); setJv(jv, false);
+        onNow = true; fxLogStart("dh", () => null); /* 回送 (迎えに行く・帰り道) のコマ数も記録に残す */ host.classList.add("on"); c.stage.classList.add("dh-on"); ensureMap(); said = {}; spdLv = 0; spdN = 0; quietAt = idleAt = Date.now(); prog = 0; boosting = false; welcomeShown = false; checkShown = false; t0 = Date.now(); keptN = keptT = 0; host.classList.remove("boost", "over"); setJv(jv, false);
         $("dhWbP").classList.remove("on"); $("dhBoard").textContent = "🧳 ゲスト乗車"; $("dhWb").style.display = back ? "none" : "";
         const P = PLACES[t.placeKey as keyof typeof PLACES], pll: LL = (P?.ll as LL) ?? t.placeLL ?? CRANE_NEST;
         const rk = back ? `${t.placeKey}_in` : `${t.placeKey}_out`, raw = c.routes[rk];

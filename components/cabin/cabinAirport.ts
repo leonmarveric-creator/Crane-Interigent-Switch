@@ -93,8 +93,8 @@ export function createAirport(c: AirportCtx) {
     // 順番が大事 (iPhone で落ちないように): ① 3D と音をすぐ捨てる → ② 1.2 秒おいて (メモリが片づいてから) うしろの車内画面を描き直す
     const f = fr; fr = null; if (f) freeFrame(f);
     bridge();
-    setTimeout(() => { if (!el?.classList.contains("on")) fx(false); }, 1200);
-    setTimeout(() => { if (!cur) fxRun(null); }, 6000); // 描き直しの途中で落ちても「この演出で落ちた」とわかるように、印は少しあとで消す
+    setTimeout(() => { if (!el?.classList.contains("on")) fx(false); }, (window as any).__CAB_LITE ? 3000 : 1200); // スマホ: 演出の片づけと、地図の描き直し (新しい場所のタイルを一気に読む) を重ねない
+    setTimeout(() => { if (!cur) fxRun(null); }, (window as any).__CAB_LITE ? 9000 : 6000); // 描き直しの途中で落ちても「この演出で落ちた」とわかるように、印は少しあとで消す
     c.duck(1); // すぐ音楽を戻す (1 秒後)
     try { c.onClose?.(); } catch { /* */ }
   }
