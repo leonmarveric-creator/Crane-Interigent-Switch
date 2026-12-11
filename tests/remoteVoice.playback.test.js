@@ -14,7 +14,7 @@ function setup(failStart, options = {}) {
   let receive;
   const events = [], nodes = [], timers = [], intervals = [];
   let nodeCount = 0, audioContext; const effects = [];
-  function audioNode(kind) { const n = { kind, gain: { value: 1 }, threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connect(target) { n.output = target; } }; effects.push(n); return n; }
+  function audioNode(kind) { const n = { kind, gain: { value: 1 }, threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connect(target) { n.output = target; }, disconnect() { n.disconnected = true; } }; effects.push(n); return n; }
   class AudioContext {
     state = 'running'; destination = {};
     constructor() { audioContext = this; }
@@ -22,7 +22,7 @@ function setup(failStart, options = {}) {
     createBuffer() { return {}; }
     createGain() { return audioNode('gain'); }
     createDynamicsCompressor() { return audioNode('compressor'); }
-    decodeAudioData(a, done) { if (options.interruptDuringLoad) this.state = 'interrupted'; done({ duration: 1, length: 22050, numberOfChannels: 1 }); }
+    decodeAudioData(a, done) { if (options.interruptDuringLoad) this.state = 'interrupted'; const channels = options.channels ?? [new Float32Array([0.2, -0.5])]; done({ duration: 1, length: 22050, numberOfChannels: channels.length, getChannelData(i) { return channels[i]; } }); }
     createBufferSource() {
       const first = nodeCount++ === 0;
       const node = { connect(target) { node.output = target; }, start() { if (!first) { events.push('start'); if (failStart) throw Error('start failed'); } }, stop() { events.push('stop'); node.onended?.(); } };
@@ -92,9 +92,38 @@ test('sound effects are amplified through a peak-reducing bus without changing v
   assert.equal(gain.output, limiter);
   assert.equal(limiter.output, s.audioContext.destination);
   s.send(); await settle();
-  assert.equal(s.nodes[1].output, s.audioContext.destination);
+  assert.equal(s.nodes[1].output.gain.value, 1.15);
+  assert.equal(s.nodes[1].output.output, s.audioContext.destination);
   s.sendFx(); await settle();
-  assert.equal(s.effects.length, 2, 'the effects bus is reused');
+  assert.equal(s.effects.length, 3, 'the effects bus is reused');
+});
+
+test('normal foreground voice uses the departure voice gain and releases it when playback ends', async () => {
+  const s = setup(false); s.send(); await settle();
+  const gain = s.nodes[0].output;
+  assert.equal(gain.gain.value, 1.15);
+  assert.equal(gain.output, s.audioContext.destination);
+  s.nodes[0].onended(); await settle();
+  assert.equal(gain.disconnected, true);
+});
+
+test('normal voice gain is released if playback fails to start', async () => {
+  const s = setup(true); s.send(); await settle();
+  assert.equal(s.nodes[0].output.disconnected, true);
+});
+
+test('normal voice amplification is limited by its loudest channel to avoid clipping', async () => {
+  const s = setup(false, { channels: [new Float32Array([0.2, -0.3]), new Float32Array([-0.98, 0.1])] });
+  s.send(); await settle();
+  assert.ok(s.nodes[0].output.gain.value <= 1 / Math.abs(new Float32Array([-0.98])[0]));
+  assert.ok(s.nodes[0].output.gain.value > 1);
+});
+
+test('invalid or absent PCM data uses unity gain rather than risking clipping', async () => {
+  for (const channels of [[], [new Float32Array()], [new Float32Array([0.1, NaN])]]) {
+    const s = setup(false, { channels }); s.send(); await settle();
+    assert.equal(s.nodes[0].output.gain.value, 1);
+  }
 });
 
 

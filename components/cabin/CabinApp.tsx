@@ -253,7 +253,11 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
             }
           }
           const r = await fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "say", trip: id, u, s }) }).then((x) => x.json()).catch(() => null);
-          if (s === SFX_MARK) { if (r?.ok && Number(r?.n)) rtSend(CABIN_CH, "v", { t: id, u, s, n: Number(r.n) }); return true; } // 効果音は返事を待たない
+          if (s === SFX_MARK) {
+            if (r?.ok && Number(r?.n)) { rtSend(CABIN_CH, "v", { t: id, u, s, n: Number(r.n) }); return true; }
+            // These responses prove no command was queued. A lost or ambiguous response does not.
+            return !(r?.ok === false && ["UNAUTHORIZED", "BAD_URL", "VOICE_CONFLICT"].includes(r.error));
+          }
           const n = Number(r?.n || 0);
           if (!r?.ok || !n) { phoneMissUntil.current = Date.now() + 8000; cancelSecure?.stop(); return waitUncertain(); }
           watchCancel(n);

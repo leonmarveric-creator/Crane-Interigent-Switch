@@ -42,3 +42,21 @@ test('an uncertain server failure does not trigger fallback while delivery could
  const p=s.send('trip','/cabin/audio/ai/guide-intro.mp3','',ctrl.signal).then(v=>{done=true;return v});
  await tick();assert.equal(done,false);ctrl.abort();assert.equal(await p,false);
 });
+test('sfx explicit queue conflict reports definitive rejection',async()=>{
+ const s=setup(false,()=>Promise.resolve({json:async()=>({ok:false,error:'VOICE_CONFLICT'})}));
+ assert.equal(await s.send('trip','/cabin/audio/boost-sfx.mp3','#sfx'),false);
+});
+test('sfx unknown network failure is treated as possibly delivered',async()=>{
+ const s=setup(false,()=>Promise.reject(Error('connection lost')));
+ assert.equal(await s.send('trip','/cabin/audio/boost-sfx.mp3','#sfx'),true);
+});
+test('sfx only definitive server rejections allow fallback',async()=>{
+ for(const error of ['BAD_URL','UNAUTHORIZED','VOICE_CONFLICT']) {
+  const s=setup(false,()=>Promise.resolve({json:async()=>({ok:false,error})}));
+  assert.equal(await s.send('trip','/cabin/audio/boost-sfx.mp3','#sfx'),false,error);
+ }
+ for(const error of ['NO_TRIP','SETUP','timeout']) {
+  const s=setup(false,()=>Promise.resolve({json:async()=>({ok:false,error})}));
+  assert.equal(await s.send('trip','/cabin/audio/boost-sfx.mp3','#sfx'),true,error);
+ }
+});

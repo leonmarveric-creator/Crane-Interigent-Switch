@@ -32,6 +32,25 @@ const cache = createVoiceCache<AudioBuffer>(async (u) => {
   const audio = await response.arrayBuffer();
   return new Promise<AudioBuffer | null>((resolve) => AC!.decodeAudioData(audio, resolve, () => resolve(null)));
 }, { maxBytes: 8 * 1024 * 1024, maxEntries: 16 });
+const voiceGains = new WeakMap<AudioBuffer, number>();
+/** Match departure gain only when the decoded samples have sufficient headroom. */
+function normalVoiceGain(buffer: AudioBuffer): number {
+  const saved = voiceGains.get(buffer); if (saved !== undefined) return saved;
+  let peak = 0, samples = 0;
+  try {
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const data = buffer.getChannelData(channel); samples += data.length;
+      for (let i = 0; i < data.length; i++) {
+        const sample = Math.abs(data[i]);
+        if (!Number.isFinite(sample)) return 1;
+        if (sample > peak) peak = sample;
+        if (peak >= 1) { voiceGains.set(buffer, 1); return 1; }
+      }
+    }
+  } catch { return 1; }
+  const gain = samples ? (peak ? Math.max(1, Math.min(1.15, .999 / peak)) : 1.15) : 1;
+  voiceGains.set(buffer, gain); return gain;
+}
 const fxBuses = new WeakMap<AudioContext, GainNode>();
 /** 効果音だけを大きくし、同時に鳴った音のピークを抑える。声・音楽はこの経路を通さない。 */
 function fxBus(ac: AudioContext): GainNode {
@@ -113,7 +132,7 @@ export function startRemoteVoice(tripId: string, h: {
     else try { h.onBlocked?.(); } catch { /* 通知の失敗でキューを止めない */ }
   };
   async function pump() {
-    if (busy || !q.length || !AC) return; busy = true; const it = q.shift()!; let didStart = false; activeN = it.n;
+    if (busy || !q.length || !AC) return; busy = true; const it = q.shift()!; let didStart = false; let voiceGain: GainNode | null = null; activeN = it.n;
     try {
       if (!fresh(it.n) || canceled.has(it.n)) { /* 古い声や取り消された声は鳴らさない */ }
       else if (hidden() && h.bg?.ready()) {
@@ -130,7 +149,9 @@ export function startRemoteVoice(tripId: string, h: {
           // 読み込み中に iOS が音を中断することがある。再開できなければ返事せず代役に任せる。
           if (!(await resume())) { if (!canceled.has(it.n)) blocked(it); }
           else if (live && fresh(it.n) && !canceled.has(it.n)) {
-            const s = AC!.createBufferSource(); s.buffer = buf; s.connect(h.clear?.(it.u) ? clearChain(AC!) : AC!.destination);
+            const s = AC!.createBufferSource(); s.buffer = buf;
+            if (h.clear?.(it.u)) s.connect(clearChain(AC!));
+            else { voiceGain = AC!.createGain(); voiceGain.gain.value = normalVoiceGain(buf); voiceGain.connect(AC!.destination); s.connect(voiceGain); }
             activeStop = () => { try { s.stop(); } catch { /* already stopped */ } };
             const ended = new Promise<void>((ok) => { s.onended = () => ok(); setTimeout(ok, buf.duration * 1000 + 500); });
             s.start(); didStart = true;
@@ -142,7 +163,7 @@ export function startRemoteVoice(tripId: string, h: {
         }
       }
     } catch { if (!didStart && !canceled.has(it.n)) blocked(it); }
-    finally { activeStop = null; activeN = 0; busy = false; void pump(); }
+    finally { voiceGain?.disconnect(); activeStop = null; activeN = 0; busy = false; void pump(); }
   }
   async function playFx(u: string) {
     try {

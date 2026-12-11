@@ -260,7 +260,17 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     return Q;
   };
   // ブーストの効果音もスマホから (Bluetooth で車のスピーカー)。スマホが来ていなければ iPad から。音そのものは同じ
-  const sfx = (k: string) => { if (remote()) { hooks.onSay?.(trip!.id, AUDIO + file(k) + ".mp3", SFX_MARK); return; } playFxUrl(ac(), src(k)); };
+  const sfx = (k: string) => {
+    if (remote()) {
+      const tripId = trip!.id, startedAt = Date.now();
+      void Promise.resolve(hooks.onSay?.(tripId, AUDIO + file(k) + ".mp3", SFX_MARK)).then((sent) => {
+        const age = Date.now() - startedAt;
+        if (sent === false && !disposed && trip?.id === tripId && age >= 0 && age < 2000) playFxUrl(ac(), src(k));
+      }).catch(() => { /* Delivery is uncertain; do not play twice. */ });
+      return;
+    }
+    playFxUrl(ac(), src(k));
+  };
   const AUDIO_KEYS = ["en-arrive", "en-bridge", "en-rinku", "en-izumi", "en-boost-on", "en-boost-off", "boost-sfx", "boost-end", "boost-prep",
     ...["kix", "kix2", "rinku", "r833", "hineno", "other"].flatMap((k) => [`en-${k}_in-go`, `en-${k}_out-go`, `en-${k}_out-arrive`])];
 
