@@ -30,3 +30,80 @@ export function tintTile(url: string, f: string, done: (err: any, el: HTMLElemen
   if (signal?.aborted) cancel(); else { signal?.addEventListener("abort", cancel, { once: true }); im.src = url; }
   return cv;
 }
+
+/* ================= スマホの地図タイル: 落ちにくくする =================
+   iPhone だけで送迎しているとき、地図のタイルは 1 枚ずつ canvas に色を塗っている。それが
+     ・演出が終わった直後に数十枚まとめて走る (6 万 5 千点 × 数十枚の計算が一気に来る) → 落ちる・固まる
+     ・画面の外に出た canvas のメモリを手放していない → 長く走るほどたまる (帰り道で止まる)
+   の元になっていたので:
+     ① 塗り終えたタイルはこのスマホに保存して、次からは塗らずに画像のまま出す (同じ道を何度も走るので、2 回目からは計算なし)
+     ② 塗る作業は 1 枚ずつ順番に (まとめて来ても画面が固まらない)
+     ③ 画面の外に出たタイルは、その場でメモリを手放す (canvas を 0×0 にする) */
+let TDB: Promise<IDBDatabase | null> | null = null;
+const TINT_MAX = 6000; // これより多くなったら、開いたときに一度空にする (1 枚 約 20 KB)
+const tdb = (): Promise<IDBDatabase | null> => (TDB ??= new Promise((ok) => {
+  try {
+    const r = indexedDB.open("cabinTint", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("t");
+    r.onerror = () => ok(null);
+    r.onsuccess = () => { const db = r.result; try { const q = db.transaction("t").objectStore("t").count(); q.onsuccess = () => { if (q.result > TINT_MAX) { try { db.transaction("t", "readwrite").objectStore("t").clear(); } catch {} } ok(db); }; q.onerror = () => ok(db); } catch { ok(db); } };
+  } catch { ok(null); }
+}));
+const tintGet = async (k: string): Promise<Blob | null> => { const db = await tdb(); if (!db) return null; return new Promise((ok) => { try { const q = db.transaction("t").objectStore("t").get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch { ok(null); } }); };
+const tintPut = async (k: string, v: Blob) => { const db = await tdb(); if (!db) return; try { db.transaction("t", "readwrite").objectStore("t").put(v, k); } catch {} };
+const fKey = (f: string) => { let h = 0; for (let i = 0; i < f.length; i++) h = (h * 31 + f.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+
+const jobs: (() => void)[] = []; let jobOn = false;
+const pump = () => { if (jobOn) return; const j = jobs.shift(); if (!j) return; jobOn = true; j(); };
+const jobDone = () => { jobOn = false; setTimeout(pump, 0); };
+
+/** 画面の外に出たタイル: canvas と画像のメモリをその場で手放す */
+export function releaseTile(el: any) {
+  try {
+    const list = el?.tagName === "CANVAS" ? [el] : Array.from(el?.querySelectorAll?.("canvas") ?? []);
+    list.forEach((c: any) => { c.width = 0; c.height = 0; });
+    Array.from(el?.querySelectorAll?.("img") ?? []).forEach((im: any) => { im.onload = im.onerror = null; im.removeAttribute("src"); });
+  } catch {}
+}
+/** 今この画面にある地図タイルの canvas の枚数 (記録用) */
+export const tileCanvasCount = () => { try { return document.querySelectorAll(".leaflet-tile canvas, canvas.leaflet-tile").length; } catch { return 0; } };
+
+/**
+ * スマホ用の地図タイル。保存済みならそのまま画像で、なければ色を塗って (1 枚ずつ) 保存する。
+ *   raw = 色を塗る前の画像がこのスマホに保存されていれば返す (無ければ url から読む)
+ *   signal = タイルが画面の外に出たら abort する (作業をやめて、メモリを手放す)
+ */
+export function phoneTile(url: string, f: string, done: (err: any, el: HTMLElement) => void, signal?: AbortSignal, raw?: () => Promise<Blob | null>): HTMLDivElement {
+  const box = document.createElement("div"); box.style.cssText = "width:100%;height:100%";
+  const key = fKey(f) + "|" + url, fit = "width:100%;height:100%;display:block";
+  let dead = !!signal?.aborted, running = false;
+  signal?.addEventListener("abort", () => { dead = true; if (running) { running = false; jobDone(); } releaseTile(box); }, { once: true });
+  const paint = () => {
+    jobs.push(async () => {
+      if (dead) { jobDone(); return; }
+      running = true;
+      let src = url;
+      try { const b = raw ? await raw() : null; if (b) src = URL.createObjectURL(b); } catch {}
+      if (dead) { if (src !== url) URL.revokeObjectURL(src); return; } // abort のときに jobDone 済み
+      const cv = tintTile(src, f, (e) => {
+        if (running) { running = false; jobDone(); }
+        if (dead) { cv.width = 0; cv.height = 0; return; }
+        done(e, box);
+        if (!e) setTimeout(() => { if (dead || !cv.width) return; try { cv.toBlob((b) => { if (b) void tintPut(key, b); }, "image/jpeg", 0.9); } catch {} }, 600);
+      }, signal);
+      cv.style.cssText = fit; box.appendChild(cv);
+    });
+    pump();
+  };
+  void (async () => {
+    const hit = await tintGet(key).catch(() => null);
+    if (dead) return;
+    if (!hit) { paint(); return; }
+    const im = new Image(), u = URL.createObjectURL(hit);
+    im.decoding = "async"; im.alt = ""; im.style.cssText = fit;
+    im.onload = () => { URL.revokeObjectURL(u); if (!dead) done(null, box); };
+    im.onerror = () => { URL.revokeObjectURL(u); im.remove(); if (!dead) paint(); };
+    im.src = u; box.appendChild(im);
+  })();
+  return box;
+}
