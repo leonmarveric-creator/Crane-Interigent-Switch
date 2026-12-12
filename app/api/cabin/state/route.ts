@@ -9,6 +9,7 @@ import { driveOffFallback } from "@/lib/driveOffFallback";
 import { aiHumorOn, arriveImageUrls, placePoints, boostSfxId, checkinQrUrl, guestWifi } from "@/lib/cabinData";
 import { checkinLinkFor } from "@/lib/craneNest";
 import { pendingInviteFor } from "@/lib/keepsake";
+import { guideKeyFor } from "@/lib/nfcGate";
 
 export const dynamic = "force-dynamic";
 const J = (v: any, status = 200) => NextResponse.json(v, { status, headers: { "cache-control": "no-store" } });
@@ -80,9 +81,16 @@ export async function GET(req: NextRequest) {
   // お見送りの組に「招待くじ」があれば (まだ引いていない)、降りる直前に iPad に出す
   const gift = trip?.dir === "out" && trip.resId ? await pendingInviteFor(trip.resId) : null;
   // 到着のホログラム演出に出す: ゲスト名・便名 (予約があれば)
-  let gi: { name: string | null; flight: string | null; pax: number | null } | null = null;
+  // dep = お見送り: 旅立ちモードを開く、この予約だけのリンク (iPad の小さな QR。読むと 4 桁なしで開く)
+  let gi: { name: string | null; flight: string | null; pax: number | null; dep?: string | null } | null = null;
   if (trip?.resId) {
-    try { const { data: r } = await supabaseAdmin.from("reservations").select("*").eq("id", trip.resId).maybeSingle(); if (r) gi = { name: (r as any).entrance_name || (r as any).guest_name || null, flight: (r as any).flight_no || null, pax: null }; } catch { /* ignore */ }
+    try {
+      const { data: r } = await supabaseAdmin.from("reservations").select("*").eq("id", trip.resId).maybeSingle();
+      if (r) {
+        gi = { name: (r as any).entrance_name || (r as any).guest_name || null, flight: (r as any).flight_no || null, pax: null };
+        if (trip.dir === "out" && room?.slug && (r as any).check_out) gi.dep = `/g/${encodeURIComponent(room.slug)}?k=${encodeURIComponent(guideKeyFor({ rid: String((r as any).id), roomSlug: room.slug, checkOut: (r as any).check_out }))}`;
+      }
+    } catch { /* ignore */ }
   }
   const arrImgs = trip ? await arriveImageUrls().catch(() => []) : [];
   const wifi = trip ? await guestWifi().catch(() => null) : null; // ゲスト Wi-Fi (お父さんのスマホで変えられる)
