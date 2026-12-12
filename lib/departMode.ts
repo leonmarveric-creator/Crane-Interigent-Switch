@@ -23,6 +23,8 @@ export interface DepartState {
 }
 
 const LANGS: GLang[] = ["ja", "en", "zh", "ko"];
+const DROP_TTL_MS = 10 * 60e3;
+const DROP_CACHE = new Map<string, { at: number; drop: CnDrop | null }>();
 const cancelled = (s: unknown) => typeof s === "string" && /cancel/i.test(s);
 
 /** 予約の部屋に、このあと次のゲストが入る時刻 (いちばん早いもの) */
@@ -64,8 +66,14 @@ export async function departState(rid: string, now = Date.now(), have: string | 
 
   let drop: CnDrop | null = null;
   if (room?.kanji) {
-    const drops = await loadCraneNestDrops([{ id: rid, roomKanji: room.kanji, checkOut: (r as any).check_out, token: (r as any).guest_token ?? null }]).catch(() => ({} as Record<string, CnDrop>));
-    drop = drops[rid] ?? null;
+    // 送迎予約 (便の時刻・ターミナル) は送迎中に変わらないので 10 分覚えておく (8 秒ごとに Crane Nest へ聞きに行かない)
+    const hit = DROP_CACHE.get(rid);
+    if (hit && now - hit.at < DROP_TTL_MS) drop = hit.drop;
+    else {
+      const drops = await loadCraneNestDrops([{ id: rid, roomKanji: room.kanji, checkOut: (r as any).check_out, token: (r as any).guest_token ?? null }]).catch(() => null);
+      drop = drops ? drops[rid] ?? null : hit?.drop ?? null;
+      if (drops) { DROP_CACHE.set(rid, { at: now, drop }); if (DROP_CACHE.size > 200) DROP_CACHE.delete(DROP_CACHE.keys().next().value as string); }
+    }
     if (drop && drop.date && !dropIsToday(drop, started)) drop = null; // 別の日の送迎予約
   }
   const nci = roomId ? await nextCheckIn(roomId, rid, started, now).catch(() => null) : null;
