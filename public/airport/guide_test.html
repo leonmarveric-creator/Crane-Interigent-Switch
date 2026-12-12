@@ -823,7 +823,7 @@ const RK2=(()=>{
   {const L=[];for(let x=186;x<=200;x+=2)L.push(x,F,5.2,x,F,17.2);for(let z=5.2;z<=17.2;z+=2)L.push(186,F,z,200,F,z);for(let z=17.2;z<=68;z+=2)L.push(188.5,F,z,195.5,F,z);L.push(188.5,F,17.2,188.5,F,68,195.5,F,17.2,195.5,F,68);g.add(segs(L,C_HOLO,.22));
    g.add(segs([188.5,F+1.1,17.2,188.5,F+1.1,68,195.5,F+1.1,17.2,195.5,F+1.1,68,186,F+1.1,5.2,186,F+1.1,17.2,186,F+1.1,5.2,200,F+1.1,5.2],0xffffff,.7));
    const B=[];for(let z=18;z<=30;z+=3)B.push(188.5,F,z,188.5,F-.6,z,195.5,F,z,195.5,F-.6,z);B.push(188.5,F-.6,17.2,188.5,F-.6,30,195.5,F-.6,17.2,195.5,F-.6,30);g.add(segs(B,C_GLASS,.5));
-   const T=[];for(let k=0;k<=12;k++){const f=k/12;T.push(184-f*10,F-F*f,13.2,184-f*10,F-F*f,16.2)}T.push(184,F+1,13.2,174,1,13.2,184,F+1,16.2,174,1,16.2);g.add(segs(T,0xffffff,.6))}
+   const T=[];for(let k=0;k<=12;k++){const f=k/12;T.push(202+f*10,F-F*f,13.2,202+f*10,F-F*f,16.2)}T.push(202,F+1,13.2,212,1,13.2,202,F+1,16.2,212,1,16.2);g.add(segs(T,0xffffff,.6))}
   /* the same 2F corridor, continued toward this end (X 48 → 198) */
   box(150,9,12,123,F,74,C_HOLO,.01,.4);
   {const L=[];for(let x=54;x<=194;x+=14){L.push(x,0,68.5,x,F,68.5,x,0,79.5,x,F,79.5)}g.add(segs(L,C_HOLO,.3));
