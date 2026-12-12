@@ -251,7 +251,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 
 /* ---------- 文言 ---------- */
 const T={
- ja:{hd:"移動中",hdA:"到着",min:"分",left:"残り",eta:"到着",spd:"速度",drop:"降車",open:"〜",rm:"お部屋の操作は終了しました（チェックアウト済み）",back:"← もどる",tap:"ひらく",
+ ja:{fG:"🔎 Google で便の状況を見る",fIn:"便名を入れてください（例: CI153）",fGo:"Google で調べる",fCh:"便名を変える",fAdd:"便名を入れる",fNote:"Google の検索結果に、出発時刻・ゲート・遅れが出ます",hd:"移動中",hdA:"到着",min:"分",left:"残り",eta:"到着",spd:"速度",drop:"降車",open:"〜",rm:"お部屋の操作は終了しました（チェックアウト済み）",back:"← もどる",tap:"ひらく",
   tr:"次の電車",way:"降りたら",fl:"フライト",steps:"ステップ",live:"● LIVE · 車内",noSong:"車内の音楽を待っています…",noLrc:"この曲の歌詞はありません",
   inMin:"%m 分後",now:"まもなく",best:"おすすめ",ok:"間に合う",no:"間に合わない",ltd:"特急券が別に必要",more:"全部の時刻表・運賃を見る",noTr:"このあとの電車は見つかりませんでした",
   holo:"🛰 ホログラムで道順を見る",map:"🗺 地図で見る",flT:"出発",ck:"チェックインの目安",tm:"ターミナル",fLeft:"出発まで",ckN:"国際線は出発の 1 時間前までにチェックインを（目安）",
@@ -266,7 +266,7 @@ const T={
    kix:[["4 階 出発ロビーで降車","降りて中に入ると、すぐ国際線の出発ロビー"],["航空会社のカウンターへ","案内板で、便名のカウンター（A〜H）を確認"],["保安検査 · 出国","チェックインが終わったら、早めに中へ"]],
    kix2:[["第 2 ターミナルで降車","降りて中に入ると、すぐチェックインカウンター"],["航空会社のカウンターへ","案内板で便名を確認"],["保安検査 · 出国","チェックインが終わったら、早めに中へ"]],
    other:[["降りた場所","まわりの案内板を見てください"]]}},
- en:{hd:"EN ROUTE",hdA:"ARRIVED",min:"MIN",left:"DIST",eta:"ETA",spd:"SPD",drop:"DROP",open:"UNTIL",rm:"Room controls closed (checked out)",back:"← Back",tap:"OPEN",
+ en:{fG:"🔎 Check flight status on Google",fIn:"Enter your flight number (e.g. CI153)",fGo:"Search on Google",fCh:"Change flight number",fAdd:"Add flight no.",fNote:"Google shows the departure time, gate and delays",hd:"EN ROUTE",hdA:"ARRIVED",min:"MIN",left:"DIST",eta:"ETA",spd:"SPD",drop:"DROP",open:"UNTIL",rm:"Room controls closed (checked out)",back:"← Back",tap:"OPEN",
   tr:"Next train",way:"After drop-off",fl:"Flight",steps:"STEPS",live:"● LIVE · CAR",noSong:"Waiting for the music in the car…",noLrc:"No lyrics for this song",
   inMin:"in %m min",now:"now",best:"Best",ok:"OK",no:"Too soon",ltd:"Limited express ticket needed",more:"Full timetable & fares",noTr:"No more trains found",
   holo:"🛰 See the route in hologram",map:"🗺 Open the map",flT:"Departure",ck:"Check-in by",tm:"Terminal",fLeft:"Departs in",ckN:"For international flights, check in at least 1 hour before departure (guide)",
@@ -281,7 +281,7 @@ const T={
    kix:[["Drop-off at 4F Departures","Step inside — you're in the international departure lobby"],["Go to your airline's counter","Find your flight's counter (A–H) on the boards"],["Security · Immigration","After check-in, go through early"]],
    kix2:[["Drop-off at Terminal 2","Step inside — the check-in counters are right there"],["Go to your airline's counter","Find your flight on the boards"],["Security · Immigration","After check-in, go through early"]],
    other:[["Drop-off point","Please follow the local signs"]]}},
- zh:{hd:"前往中",hdA:"已到达",min:"分钟",left:"剩余",eta:"到达",spd:"速度",drop:"下车",open:"截至",rm:"房间操作已结束（已退房）",back:"← 返回",tap:"点开",
+ zh:{fG:"🔎 在 Google 查看航班状态",fIn:"请输入航班号（例：CI153）",fGo:"在 Google 查询",fCh:"更改航班号",fAdd:"输入航班号",fNote:"Google 的搜索结果会显示起飞时间、登机口和延误",hd:"前往中",hdA:"已到达",min:"分钟",left:"剩余",eta:"到达",spd:"速度",drop:"下车",open:"截至",rm:"房间操作已结束（已退房）",back:"← 返回",tap:"点开",
   tr:"下一班电车",way:"下车后",fl:"航班",steps:"步骤",live:"● LIVE · 车内",noSong:"等待车内音乐…",noLrc:"这首歌没有歌词",
   inMin:"%m 分钟后",now:"即将发车",best:"推荐",ok:"来得及",no:"来不及",ltd:"需另购特急券",more:"查看全部时刻表和票价",noTr:"没有找到之后的电车",
   holo:"🛰 用全息影像看路线",map:"🗺 打开地图",flT:"起飞",ck:"建议值机时间",tm:"航站楼",fLeft:"距离起飞",ckN:"国际航班请在起飞前 1 小时以前办理值机（参考）",
@@ -296,7 +296,7 @@ const T={
    kix:[["在 4 楼出发层下车","进门就是国际线出发大厅"],["前往航空公司柜台","在指示牌上确认航班的柜台（A〜H）"],["安检 · 出境","值机后请尽早进入"]],
    kix2:[["在第 2 航站楼下车","进门就是值机柜台"],["前往航空公司柜台","在指示牌上确认航班"],["安检 · 出境","值机后请尽早进入"]],
    other:[["下车地点","请看周围的指示牌"]]}},
- ko:{hd:"이동 중",hdA:"도착",min:"분",left:"남음",eta:"도착",spd:"속도",drop:"하차",open:"까지",rm:"객실 조작 종료 (체크아웃 완료)",back:"← 돌아가기",tap:"열기",
+ ko:{fG:"🔎 Google에서 항공편 상태 보기",fIn:"항공편명을 입력하세요 (예: CI153)",fGo:"Google에서 검색",fCh:"항공편명 변경",fAdd:"항공편명 입력",fNote:"Google 검색 결과에 출발 시각·게이트·지연이 나와요",hd:"이동 중",hdA:"도착",min:"분",left:"남음",eta:"도착",spd:"속도",drop:"하차",open:"까지",rm:"객실 조작 종료 (체크아웃 완료)",back:"← 돌아가기",tap:"열기",
   tr:"다음 열차",way:"하차 후",fl:"항공편",steps:"단계",live:"● LIVE · 차내",noSong:"차 안 음악을 기다리는 중…",noLrc:"이 노래는 가사가 없어요",
   inMin:"%m분 후",now:"곧 출발",best:"추천",ok:"가능",no:"어려움",ltd:"특급권 별도 필요",more:"전체 시간표·요금 보기",noTr:"이후 열차를 찾지 못했어요",
   holo:"🛰 홀로그램으로 길 보기",map:"🗺 지도 열기",flT:"출발",ck:"체크인 권장",tm:"터미널",fLeft:"출발까지",ckN:"국제선은 출발 1시간 전까지 체크인하세요 (참고)",
@@ -369,19 +369,25 @@ function anCfg(id){
   if(p==="rinku"||p==="r833"){k="rinku";log=[["> SCAN RINKU TOWN STN",""],["> TARGET EXIT 5 · ELEVATOR","FOUND"],[S.train&&S.train.op==="nk"?"> NANKAI GATE → NAMBA":"> GATE → KIX PLATFORM","OK"],["> PATHFINDING",W+" STEPS"],["● ROUTE LOCKED","",1]]}
   else if(p==="kix"){k="kix";log=[["> SCAN KIX TERMINAL 1",""],["> TARGET 4F DEPARTURES","FOUND"],["> CHECK-IN COUNTERS A–H","OK"],["> PATHFINDING",W+" STEPS"],["● ROUTE LOCKED","",1]]}
   else{no3d=true;log=[["> SCAN "+(DEST_EN[p]||DEST_EN.other),""],["> TARGET DROP-OFF","FOUND"],["> PATHFINDING",W+" STEPS"],["● ROUTE LOCKED","",1]]}}
- if(id==="fl")log=[["> LINK KIX FLIGHT INFO",""],["> SEARCH "+(d.flightNo||"FLIGHT"),"FOUND"],["> TERMINAL","T"+(d.terminal||(p==="kix2"?"2":"1"))],["> DEPARTS",isFinite(fa)?hm(fa):"—"],["● TRACKING ACTIVE","",1]];
+ if(id==="fl")log=[["> LINK KIX FLIGHT INFO",""],["> SEARCH "+(flightNo()||"FLIGHT"),"FOUND"],["> TERMINAL","T"+(d.terminal||(p==="kix2"?"2":"1"))],["> DEPARTS",isFinite(fa)?hm(fa):"—"],["● TRACKING ACTIVE","",1]];
  const D={tr0:b?esc(tyEn(b.type))+" <b>"+minHM(b.dep)+"</b>":"NEXT <b>TRAIN</b>",tr1:opEn+" <b>LINK</b>",tr2:"TO <b>"+(b&&TL?esc(TL.stName(b.to,"en")).toUpperCase():"—")+"</b>",tr3:"IN <b>"+(b?Math.max(0,Math.round(b.inMin)):"—")+" MIN</b>",
-  fno:esc(d.flightNo||"FLIGHT"),term:"T"+(d.terminal||(p==="kix2"?"2":"1")),fat:isFinite(fa)?hm(fa):"—",fck:isFinite(fa)?hm(fa-3600e3):"—"};
+  fno:esc(flightNo()||"FLIGHT"),term:"T"+(d.terminal||(p==="kix2"?"2":"1")),fat:isFinite(fa)?hm(fa):"—",fck:isFinite(fa)?hm(fa-3600e3):"—"};
  return{an:{t:LB[0],l:LB[1],log:()=>log},d:D,k,no3d};
 }
 async function runAn(id){
  const ok=await Promise.race([loadHolo(),new Promise(r=>setTimeout(()=>r(false),1200))]);
- if(!ok||openId!==id||!window.DepHolo||!$("sh").classList.contains("on"))return;
+ if(!ok||openId!==id||!window.DepHolo||!$("sh").classList.contains("on")||(id==="fl"&&!flightNo()))return;
  const c=anCfg(id);
  try{DepHolo.run({id,k:c.k,l:L,an:c.an,d:c.d,no3d:c.no3d||!window.THREE||!webgl()||calm(),sfx:SFX})}catch(e){try{DepHolo.stop()}catch(_){};return}
  setTimeout(()=>{if(openId===id)say(id)},400);
 }
 setTimeout(()=>{if(S)loadHolo()},3000);
+
+/* ---------- 便名: 予約に無ければゲストが入れる (このスマホに保存)。状況は Google の検索結果で見る ---------- */
+const FNO_RE=/^[A-Z0-9]{2}\s?\d{1,4}[A-Z]?$/;
+function flightNo(){const d=S&&S.drop;return (d&&d.flightNo)||(S&&store.get("dep-fno-"+S.started))||null}
+function airTrip(){if(!S)return false;const p=S.place,d=S.drop||{};return p==="kix"||p==="kix2"||!!d.flightAt||!!d.flightNo||(S.train&&S.train.dir==="ap")}
+function gUrl(f){return "https://www.google.com/search?"+new URLSearchParams({q:f.replace(/\s+/g,"")+" flight status",hl:{ja:"ja",en:"en",zh:"zh-CN",ko:"ko"}[L]})}
 
 function parseLrc(t){const out=[];if(!t)return out;
  for(const line of String(t).split(/\r?\n/)){const tags=[...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];if(!tags.length)continue;const txt=line.replace(/\[[^\]]*\]/g,"").trim();
@@ -446,7 +452,7 @@ function render(){
  }
  $("live").textContent=x.live;$("byeT").textContent=x.byeT;$("byeP").innerHTML=x.byeP;$("byeGoT").textContent=x.byeGo;
  $("endT").textContent=x.endT;$("endP").textContent=x.endP;$("endA").textContent=x.endA;
- renderSong();tiles();if(openId)sheet(openId,true);
+ renderSong();tiles();if(openId&&!(document.activeElement&&document.activeElement.id==="fnoIn"))sheet(openId,true);
 }
 function renderSong(){
  const x=T[L];
@@ -481,7 +487,7 @@ function tiles(){
  if(S.train){const t=trains(3).find(t=>t.best)||trains(1)[0];A.push({id:"tr",ic:"🚆",k:x.tr,v:t?minHM(t.dep):"—",s:t?typeName(t.type)+" → "+stName(t.to):x.noTr,hot:ride})}
  const W=x.W[wayKey()];A.push({id:"way",ic:"🧭",k:x.way,v:W.length+' <small>'+esc(x.steps)+'</small>',raw:1,s:W[0][0],hot:!S.train&&ride});
  const fa=S.drop&&S.drop.flightAt?Date.parse(S.drop.flightAt):NaN;
- if(isFinite(fa)||(S.drop&&S.drop.flightNo))A.push({id:"fl",ic:"✈",k:x.fl,v:isFinite(fa)?hm(fa):"—",s:(S.drop.flightNo||"")+(S.drop.terminal?" · T"+S.drop.terminal:"")});
+ const fno=flightNo();if(airTrip())A.push({id:"fl",ic:"✈",k:x.fl,v:isFinite(fa)?hm(fa):fno||"—",s:fno?(isFinite(fa)?fno:"Google")+(S.drop&&S.drop.terminal?" · T"+S.drop.terminal:""):x.fAdd,hot:!fno&&!S.train&&S.phase==="ride"});
  $("tiles").style.gridTemplateColumns=`repeat(${A.length},minmax(0,1fr))`;
  $("tiles").innerHTML=A.map(a=>`<button class="tile hud ${a.hot?"hot":""}" data-o="${a.id}"><span class="go">${esc(x.tap)} ›</span><span class="ic">${a.ic}</span><span class="k">${esc(a.k)}</span><span class="v">${a.raw?a.v:esc(a.v)}</span><span class="s">${esc(a.s)}</span></button>`).join("");
  document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{SFX.play("tap",.6);sheet(b.dataset.o)});
@@ -495,12 +501,17 @@ function sheet(id,re){
  if(id==="way"){$("shT").textContent=x.way;$("shS").textContent=destName();
   h=x.W[wayKey()].map(([a,b],i)=>`<div class="step hud"><div class="n">${i+1}</div><div><b>${esc(a)}</b><span>${esc(b)}</span></div></div>`).join("");
   const hu=holoUrl(),mu=mapUrl();if(hu)h+=`<a class="more pri" href="${esc(hu)}">${esc(x.holo)}</a>`;else if(mu)h+=`<a class="more" href="${esc(mu)}" target="_blank" rel="noopener">${esc(x.map)}</a>`}
- if(id==="fl"){const d=S.drop||{},fa=d.flightAt?Date.parse(d.flightAt):NaN;$("shT").textContent=x.fl;$("shS").textContent="KIX"+(d.terminal?" T"+d.terminal:"");
+ if(id==="fl"){const d=S.drop||{},fa=d.flightAt?Date.parse(d.flightAt):NaN,fno=flightNo(),tm=d.terminal||(S.place==="kix2"?"2":S.place==="kix"?"1":"");$("shT").textContent=x.fl;$("shS").textContent="KIX"+(tm?" T"+tm:"");
   const l=isFinite(fa)?Math.max(0,fa-now()):null;
-  h=`<div class="fl hud"><div><div class="no">${esc(d.flightNo||"✈")}</div><div class="to">${esc(x.flT)}</div></div><div class="tm"><b>${isFinite(fa)?hm(fa):"—"}</b><span>${l!=null?esc(x.fLeft)+" "+Math.floor(l/3600e3)+":"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):""}</span></div></div>
-   <div class="fg"><div class="hud"><small>${esc(x.ck)}</small><b>${isFinite(fa)?hm(fa-3600e3):"—"}</b></div><div class="hud"><small>${esc(x.tm)}</small><b>${d.terminal?"T"+esc(d.terminal):"—"}</b></div><div class="hud"><small>${esc(x.fLeft)}</small><b>${l!=null?Math.floor(l/3600e3)+"h"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):"—"}</b></div></div>
-   <div class="tip hud">${esc(x.ckN)}</div>`}
+  if(!fno){h=`<div class="fl hud" style="flex-direction:column;align-items:stretch;gap:10px"><label for="fnoIn" style="font-size:15px">${esc(x.fIn)}</label><input id="fnoIn" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="CI153" style="font:900 26px Orbitron,sans-serif;text-transform:uppercase;padding:12px;border:1px solid var(--cy);border-radius:4px;background:rgba(2,10,22,.9);color:#fff;letter-spacing:.08em"></div><button class="more pri" id="fnoGo">${esc(x.fGo)}</button><div class="tip hud">${esc(x.fNote)}</div>`}
+  else{h=`<div class="fl hud"><div><div class="no">${esc(fno)}</div><div class="to">${esc(x.flT)}</div></div><div class="tm"><b>${isFinite(fa)?hm(fa):tm?"T"+esc(tm):""}</b><span>${l!=null?esc(x.fLeft)+" "+Math.floor(l/3600e3)+":"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):""}</span></div></div>
+   <a class="more pri" href="${esc(gUrl(fno))}" target="_blank" rel="noopener">${esc(x.fG)}</a>
+   ${!isFinite(fa)?"":`<div class="fg"><div class="hud"><small>${esc(x.ck)}</small><b>${isFinite(fa)?hm(fa-3600e3):"—"}</b></div><div class="hud"><small>${esc(x.tm)}</small><b>${tm?"T"+esc(tm):"—"}</b></div><div class="hud"><small>${esc(x.fLeft)}</small><b>${l!=null?Math.floor(l/3600e3)+"h"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):"—"}</b></div></div>`}
+   <div class="tip hud">${esc(x.ckN)}</div>${d.flightNo?"":`<a class="more" href="#" id="fnoCh">${esc(x.fCh)}</a>`}`}}
  $("shB").innerHTML=h;if(!re){$("sh").classList.add("on");void runAn(id)}
+ if(id==="fl"){const go=$("fnoGo"),inp=$("fnoIn"),ch=$("fnoCh");
+  if(go&&inp){const send=()=>{const v=inp.value.trim().toUpperCase().replace(/\s+/g,"");if(!FNO_RE.test(v)){inp.style.borderColor="#ff6a6a";inp.focus();return}store.set("dep-fno-"+S.started,v);SFX.play("ok",.6);window.open(gUrl(v),"_blank","noopener");tiles();sheet("fl",true)};go.onclick=send;inp.onkeydown=e=>{if(e.key==="Enter")send()}}
+  if(ch)ch.onclick=e=>{e.preventDefault();try{localStorage.removeItem("dep-fno-"+S.started)}catch(_){}tiles();sheet("fl",true)}}
 }
 $("back").onclick=()=>{SFX.play("tap",.6);openId=null;if(window.DepHolo)DepHolo.stop();$("sh").classList.remove("on")};
 
@@ -549,7 +560,7 @@ function demoState(){
  const st={on:true,phase:demoAfter?"after":"ride",until:n+(demoAfter?3*3600e3:15*60e3),ended:demoAfter?n-60e3:null,started:demoT0,place:demoK,placeName:null,lang:L,roomSlug:"demo",
   eta:demoAfter?null:{remM:Math.round(rem),totalM:P.tot,min:Math.max(1,Math.ceil(P.base*rem/P.tot)),kmh:38+Math.round(Math.abs(Math.sin(el/7))*22),stale:false},
   np:demoAfter?null:{id:"demo",pos:el%44,dur:44,on:true,at:n},track:null,
-  drop:demoK==="kix"?{terminal:"1",flightAt:new Date(n+3*3600e3).toISOString(),flightNo:"CI 153",intent:null,pax:2}:{terminal:"1",flightAt:new Date(n+4*3600e3).toISOString(),flightNo:"CX 507",intent:"airport",pax:2},
+  drop:demoK==="kix"?{terminal:"1",flightAt:null,flightNo:null,intent:null,pax:2}:{terminal:"1",flightAt:new Date(n+4*3600e3).toISOString(),flightNo:"CX 507",intent:"airport",pax:2},
   train:demoK==="rinku"?{st:"rinku",dir:"ap",op:null}:demoK==="hineno"?{st:"hineno",dir:"ap",op:null}:null,now:n};
  if(!track&&!demoAfter){st.track={id:"demo",title:"Morning Light (sample)",artist:"Crane Nest",cover:null,lrc:DEMO_LRC}}
  return st;
