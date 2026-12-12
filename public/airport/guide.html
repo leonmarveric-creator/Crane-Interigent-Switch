@@ -833,9 +833,9 @@ const RK2=(()=>{
    for(const x of[120,121.2,122.4])box(1.1,1.9,.75,x,F,79.3,0xff9a7a,.14,.8)}
   for(const [x,m] of[[142,100],[92,50]]){const sp=sign(t=>[[t.rk_m2.replace("{m}",m),56,"#e3f6ff"]],{c:"#5fd8ff",w:460,h:100,sx:2.6});sp.position.set(x,F+3.4,78.6);g.add(sp)}
   g.updateMatrixWorld(true);const W=(x,y,z)=>g.localToWorld(V(x,y,z));
-  /* car: Crane Nest side -> past the elevator on the far lane -> U-turn -> back, stop by the Exit 5 elevator heading -X (guests step out to the left onto the pavement) */
-  const P0=STN.stop.clone(),P1=W(140,0,20.5),P2=W(200,0,20.5),P3=W(222,0,20.5);P0.y=0;
-  const ext=[];for(let k=0;k<=30;k++){const f=k/30,a=(1-f)**3,b=3*(1-f)**2*f,c=3*(1-f)*f*f,d=f**3;ext.push(P0.clone().multiplyScalar(a).addScaledVector(P1,b).addScaledVector(P2,c).addScaledVector(P3,d))}for(let k=1;k<=16;k++){const an=-Math.PI/2+Math.PI*k/16;ext.push(W(222+2.5*Math.cos(an),0,23+2.5*Math.sin(an)))}for(let k=1;k<=14;k++){const f=k/14;ext.push(W(222-34*f,0,25.5-1*f))}
+  /* car: from the Crane Nest side, keep going toward the Gate Tower, U-turn just before it, come back and stop by the Exit 5 elevator */
+  const P0=STN.stop.clone(),P1=W(50,0,20),P2=W(0,0,20),P3=W(-25,0,20);P0.y=0;
+  const ext=[];for(let k=0;k<=30;k++){const f=k/30,a=(1-f)**3,b=3*(1-f)**2*f,c=3*(1-f)*f*f,d=f**3;ext.push(P0.clone().multiplyScalar(a).addScaledVector(P1,b).addScaledVector(P2,c).addScaledVector(P3,d))}for(let k=1;k<=16;k++){const an=-Math.PI/2-Math.PI*k/16;ext.push(W(-25+2.25*Math.cos(an),0,22.25+2.25*Math.sin(an)))}for(let k=1;k<=30;k++){const f=k/30,e=1-Math.pow(1-f,1.6);ext.push(W(-25+213*e,0,24.5))}
   let extL=0;for(let k=1;k<ext.length;k++)extL+=ext[k].distanceTo(ext[k-1]);
   const w2=[[188,0,27],[190,0,32.5],[193,0,36],[195,0,36],[195,F,36],[192,F,36],[192,F,40],[192,F,66],[192,F,71]].map(q=>W(...q));
   const w3=[[192,F,71],[44,F,71],[42.5,F,70]].map(q=>W(...q));
