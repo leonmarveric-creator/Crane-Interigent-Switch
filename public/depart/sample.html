@@ -190,7 +190,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
 #dev button{font-size:12px;color:#cfe6ff;background:#1d2b3e;border:1px solid #33475c;border-radius:99px;padding:6px 10px}
 #dev button.on{background:var(--cy);color:#02101a}
 #dev small{width:100%;color:#7d93ad;font-size:11px}
-#devB{display:none}.demo #devB{display:inline-block}
+#devB{display:none}.demo #devB{display:inline-block}.nodev #devB{display:none!important}
 .sheet .body{overflow:hidden}
 #tipB{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;color:var(--tx);font:700 15px Rajdhani,-apple-system,sans-serif;text-align:left;cursor:pointer;border-color:rgba(255,195,90,.5)}
 #tipB[hidden]{display:none}#tipB #tipBT{flex:1}#tipB b{font:900 13px Orbitron,sans-serif;color:#201300;background:var(--gd);border-radius:99px;padding:2px 8px}#tipB i{font-style:normal;color:var(--gd);font-size:18px}
@@ -251,7 +251,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
 <div id="endv"><h2 id="endT"></h2><p id="endP"></p><a id="endA" href="#"></a></div>
 
 <div id="dev"><small>スタッフの確認用（仮のデータです）</small>
- <button data-k="rinku" class="on">りんくうタウン駅</button><button data-k="kix">関空 T1</button><button data-k="hineno">日根野駅</button>
+ <button data-k="rinku" class="on">りんくう 5番出口</button><button data-k="glass">りんくう ガラス</button><button data-k="kix">関空 T1</button><button data-k="kix2">関空 T2</button><button data-k="hineno">日根野駅</button>
  <button data-l="ja" class="on">日本語</button><button data-l="en">EN</button><button data-l="zh">中文</button><button data-l="ko">한국어</button>
  <button id="dArr">▶ 到着した</button><button id="dRide">◀ 送迎中に戻す</button><button id="devX">閉じる</button></div>
 
@@ -261,7 +261,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
 "use strict";
 const $=id=>document.getElementById(id);
 const Q=new URLSearchParams(location.search);
-const KEY="",ROOM="",DEMO=["rinku","kix","hineno"].includes(Q.get("demo"))?Q.get("demo"):"rinku";
+const KEY="",ROOM="",DEMO=["rinku","glass","kix","kix2","hineno"].includes(Q.get("demo"))?Q.get("demo"):"rinku";
 const LANGS=["ja","en","zh","ko"];
 let L=LANGS.includes(Q.get("lang"))?Q.get("lang"):(()=>{const n=(navigator.language||"en").toLowerCase();return n.startsWith("ja")?"ja":n.startsWith("zh")?"zh":n.startsWith("ko")?"ko":"en"})();
 const TL=window.TL||null;
@@ -641,19 +641,19 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 let demoK=DEMO,demoAfter=false,demoT0=Date.now();
 const DEMO_LRC="[00:00.00]♪\n[00:04.00]Morning light across the water\n[00:09.00]A quiet road, an open sky\n[00:14.00]Every mile a little closer\n[00:19.00]To the place where we said goodbye\n[00:24.00]Keep the window down a moment\n[00:29.00]Let the sea air say your name\n[00:34.00]Every road leads somewhere new\n[00:39.00]And I will come this way again\n";
 function demoState(){
- const n=Date.now(),el=(n-demoT0)/1000,P={rinku:{tot:6400,base:10},kix:{tot:21800,base:19},hineno:{tot:2600,base:7}}[demoK];
+ const n=Date.now(),el=(n-demoT0)/1000,P={rinku:{tot:6400,base:10},glass:{tot:6200,base:10},kix:{tot:21800,base:19},kix2:{tot:23500,base:21},hineno:{tot:2600,base:7}}[demoK];const AIR=demoK==="kix"||demoK==="kix2",RK=demoK==="rinku"||demoK==="glass";
  const f=Math.min(.97,el/(P.base*60/6)),rem=P.tot*(1-f);
- const st={on:true,phase:demoAfter?"after":"ride",until:n+(demoAfter?3*3600e3:15*60e3),ended:demoAfter?n-60e3:null,started:demoT0,place:demoK==="rinku"?"r833":demoK,placeName:null,lang:L,roomSlug:"demo",
+ const st={on:true,phase:demoAfter?"after":"ride",until:n+(demoAfter?3*3600e3:15*60e3),ended:demoAfter?n-60e3:null,started:demoT0,place:demoK==="rinku"?"r833":demoK==="glass"?"rinku":demoK,placeName:null,lang:L,roomSlug:"demo",
   eta:demoAfter?null:{remM:Math.round(rem),totalM:P.tot,min:Math.max(1,Math.ceil(P.base*rem/P.tot)),kmh:38+Math.round(Math.abs(Math.sin(el/7))*22),stale:false},
   np:demoAfter?null:{id:"demo",pos:el%44,dur:44,on:true,at:n},track:null,
-  drop:demoK==="kix"?{terminal:"1",flightAt:null,flightNo:null,intent:null,pax:2}:{terminal:"1",flightAt:new Date(n+4*3600e3).toISOString(),flightNo:"CX 507",intent:"airport",pax:2},
-  train:demoK==="rinku"?{st:"rinku",dir:"ap",op:null}:demoK==="hineno"?{st:"hineno",dir:"ap",op:null}:null,now:n};
+  drop:demoK==="hineno"?{terminal:null,flightAt:null,flightNo:null,intent:null,pax:2}:AIR?{terminal:demoK==="kix2"?"2":"1",flightAt:null,flightNo:null,intent:null,pax:2}:{terminal:"1",flightAt:new Date(n+4*3600e3).toISOString(),flightNo:"CX 507",intent:"airport",pax:2},
+  train:RK?{st:"rinku",dir:"ap",op:null}:demoK==="hineno"?{st:"hineno",dir:"ct",op:null}:null,now:n};
  if(!track&&!demoAfter){st.track={id:"demo",title:"Morning Light (sample)",artist:"Crane Nest",cover:null,lrc:DEMO_LRC}}
  return st;
 }
 function syncDev(){document.querySelectorAll("[data-l]").forEach(y=>y.classList.toggle("on",y.dataset.l===L));document.querySelectorAll("[data-k]").forEach(y=>y.classList.toggle("on",y.dataset.k===demoK))}
 if(DEMO){
- document.documentElement.classList.add("demo");
+ document.documentElement.classList.add("demo");if(Q.get("nodev")==="1")document.documentElement.classList.add("nodev");if(Q.get("ph")==="after"){demoAfter=true;try{localStorage.removeItem("dep-bye-"+demoT0)}catch(e){}}
  $("devB").onclick=()=>$("dev").classList.add("on");$("devX").onclick=()=>$("dev").classList.remove("on");
  document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{demoK=b.dataset.k;demoT0=Date.now();demoAfter=false;track=null;wasRide=null;syncDev();apply(demoState())});
  document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{L=b.dataset.l;syncDev();render()});
