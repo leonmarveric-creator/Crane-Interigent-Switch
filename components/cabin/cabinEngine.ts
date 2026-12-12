@@ -103,7 +103,7 @@ export interface Engine {
   /** 目的地に着いたか (お見送りの招待くじを出すタイミング) */
   arrived(): boolean;
   /** 予約のゲスト名・便名 (到着のホログラム演出に出す) */
-  setGuest(g: { name: string | null; flight: string | null; pax: number | null } | null): void;
+  setGuest(g: { name: string | null; flight: string | null; pax: number | null; dep?: string | null } | null): void;
   /** 到着演出の画像 (スマホで登録したもの。空なら最初から入っている絵) */
   setArriveImgs(urls: string[]): void;
   /** 回送中、迎え先 (関空) に近づいたとき: お父さん向けの到着ホログラム (最後にお出迎えボード) */
@@ -831,7 +831,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- AI「ASTRAEA」: 状況に合わせて自分から話す ---------- */
   let aiQuiet = false, aiHumor = false, startedAt = 0, npId: string | null = null;
   const arriveNew = () => { if ((window as any).__CAB_LITE) return true; try { return localStorage.getItem("cabArrive") !== "old"; } catch { return true; } }; // スマホだけのときは、いつも演出あり
-  let gInfo: { name: string | null; flight: string | null; pax: number | null } | null = null;
+  let gInfo: { name: string | null; flight: string | null; pax: number | null; dep?: string | null } | null = null;
   const air = createAirport({ host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
@@ -990,13 +990,27 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     mini.innerHTML = `${img ? `<img src="${img}" alt="">` : ""}🛎 ${e2(k.mini)}`;
     el.classList.toggle("on", cqOn); mini.classList.toggle("on", !cqOn && cqMiniOn); cqBox().classList.toggle("cqon", cqOn);
   }
+  /** 旅立ちモードの小さな QR (お見送り・ASTRAEA のお知らせと一緒に 25 秒) */
+  let dqT: ReturnType<typeof setTimeout> | null = null;
+  /** iPad だけ: ASTRAEA のお知らせが始まったら、右下に小さな QR (この予約の旅立ちモード)。スマホだけの送迎では出さない */
+  function depQrStart(id: string) {
+    if (trip?.id === id && !arrived && !(window as any).__CAB_LITE && gInfo?.dep) void depQr(new URL(gInfo.dep, location.origin).toString());
+  }
+  async function depQr(url: string) {
+    let img = ""; try { img = await QRCode.toDataURL(url, { margin: 1, width: 300, errorCorrectionLevel: "M", color: { dark: "#0a1426", light: "#ffffff" } }); } catch { return; }
+    const box = cqBox(); let el = box.querySelector<HTMLElement>("#depQr");
+    if (!el) { el = document.createElement("button"); el.id = "depQr"; box.appendChild(el); el.onclick = (e) => { e.stopPropagation(); el!.classList.remove("on"); }; }
+    const k = ({ ja: "旅立ちモード", en: "TRAVEL MODE", zh: "旅行模式", ko: "여행 모드" } as Record<string, string>)[lang] ?? "TRAVEL MODE";
+    el.innerHTML = `<img src="${img}" alt="QR"><span>📱 ${k}</span>`; el.classList.add("on");
+    if (dqT) clearTimeout(dqT); dqT = setTimeout(() => el?.classList.remove("on"), 25000);
+  }
   function cqShow() {
     if (!trip || trip.dir !== "in" || arrived) return;
     cqOn = true; cqMiniOn = true; void cqRender();
     if (cqT) clearTimeout(cqT); cqT = setTimeout(cqHide, 600000);
   }
   function cqHide() { cqOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } void cqRender(); }
-  function cqOff() { cqOn = false; cqMiniOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } const b = cqBox(); b.classList.remove("cqon"); b.querySelector("#cq")?.classList.remove("on"); b.querySelector("#cqMini")?.classList.remove("on"); }
+  function cqOff() { cqOn = false; cqMiniOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } const b = cqBox(); b.classList.remove("cqon"); b.querySelector("#cq")?.classList.remove("on"); b.querySelector("#cqMini")?.classList.remove("on"); b.querySelector("#depQr")?.classList.remove("on"); }
 
   function roomLit() { if (!trip || trip.dir !== "in") return; $("room").classList.add("lit"); $("ltI").className = ""; setText("ltE", T.ltOn); roomTexts(); }
 
@@ -1100,7 +1114,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       while (!disposed && trip?.id === id && !arrived && air.on() && Date.now() - t0 < 100000) await new Promise((r) => setTimeout(r, 500));
       await new Promise((r) => setTimeout(r, 2500));
       if (disposed || trip?.id !== id || arrived || air.on() || !trip.resId || trip.dir !== "out") return;
-      void ai.depMode(trip.placeKey === "kix" || trip.placeKey === "kix2");
+      void ai.depMode(trip.placeKey === "kix" || trip.placeKey === "kix2", () => depQrStart(id));
     };
     try {
     await new Promise((r) => setTimeout(r, 1500));
