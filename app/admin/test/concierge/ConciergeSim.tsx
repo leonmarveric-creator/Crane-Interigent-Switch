@@ -55,7 +55,7 @@ const STAGES: { k: Stage; n: string; t: string; when: string; how: string[] }[] 
 ];
 
 export default function ConciergeSim({ rooms }: { rooms: RoomOpt[] }) {
-  const [room, setRoom] = useState(rooms.find((r) => r.slug === "haru")?.slug ?? rooms[0]?.slug ?? "haru");
+  const [room, setRoom] = useState(rooms.find((r) => r.slug === "room-spring" || r.slug === "haru")?.slug ?? rooms[0]?.slug ?? "haru");
   const [stage, setStage] = useState<Stage>("stay");
   const [dest, setDest] = useState<Dest>("rinku");
   const [lang, setLang] = useState<Lang>("ja");
