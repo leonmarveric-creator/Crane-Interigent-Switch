@@ -192,11 +192,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
 #dev small{width:100%;color:#7d93ad;font-size:11px}
 #devB{display:none}.demo #devB{display:inline-block}
 .sheet .body{overflow:hidden}
+#sub{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:44;transform:translate(-50%,10px);width:min(92vw,440px);padding:10px 14px;border:1px solid rgba(127,246,255,.5);border-radius:6px;background:rgba(2,10,22,.92);color:#eaffff;font-size:15px;line-height:1.45;text-align:center;box-shadow:0 0 20px rgba(41,182,255,.25);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+#sub.on{opacity:1;transform:translate(-50%,0)}
+#sub::before{content:"ASTRAEA";display:block;font:700 9px Orbitron,sans-serif;letter-spacing:.3em;color:var(--gd);margin-bottom:3px}
 </style></head>
 <body>
 <div id="bg"></div><div id="scan"></div>
 <div id="app" class="boot">
- <div id="top"><i></i><span id="hd">EN ROUTE</span><div class="r"><button class="ib" id="lgB">EN</button><button class="ib" id="devB">⚙</button></div></div>
+ <div id="top"><i></i><span id="hd">EN ROUTE</span><div class="r"><button class="ib" id="muB" aria-label="voice">🔊</button><button class="ib" id="lgB">EN</button><button class="ib" id="devB">⚙</button></div></div>
 
  <div id="eta" class="hud"><i class="sh2"></i>
   <div id="ring">
@@ -221,7 +224,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
  <div id="rmL">🔒 <span id="rmT"></span></div>
 </div>
 
-<div class="sheet" id="sh"><div class="sh"><b id="shT"></b><span id="shS"></span></div><div class="body" id="shB"></div><button class="back" id="back">←</button></div>
+<div class="sheet" id="sh"><div class="sh"><b id="shT"></b><span id="shS"></span></div><div class="body" id="shB"></div><div id="an"></div><button class="back" id="back">←</button></div>
+<div id="sub"></div>
 
 <div id="bye"><div class="c">MISSION COMPLETE</div><h2 id="byeT"></h2><p id="byeP"></p>
  <div class="bt"><button class="go2" id="byeGo">🧭 <span id="byeGoT"></span></button></div><button class="byeX" id="byeX">✕</button></div>
@@ -315,17 +319,69 @@ const mmss=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+String
 const minHM=m=>{m=Math.round(m);return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
 
 /* ---------- 効果音 (マナーモードでも鳴る) ---------- */
-const SFX=(()=>{let ac=null;const buf={},SRC={tap:"/depart/sfx/tap.mp3",open:"/depart/sfx/open.mp3",ok:"/depart/sfx/ok.mp3",tick:"/depart/sfx/tick.mp3"};
+const SFX=(()=>{let ac=null;const buf={},SRC={};["tap","open","ok","tick","part","lock","stamp","fold","hum"].forEach(k=>SRC[k]="/depart/sfx/"+k+".mp3");["open","openk","tr","way","fl"].forEach(k=>SRC["v_"+k]="/depart/vo/"+k+".mp3");let vo=null;
  const ctx=()=>{try{const S=navigator.audioSession;if(S&&S.type!=="playback")S.type="playback"}catch(e){}
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume()}catch(e){}return ac};
  const load=async k=>{if(buf[k])return buf[k];const a=ctx();if(!a)return null;const r=await fetch(SRC[k]);const b=await r.arrayBuffer();buf[k]=await new Promise((ok,ng)=>a.decodeAudioData(b,ok,ng));return buf[k]};
  document.addEventListener("pointerdown",()=>{ctx();Object.keys(SRC).forEach(k=>load(k).catch(()=>{}))},{once:true});
- return{play(k,v){const a=ctx();if(!a)return;load(k).then(b=>{if(!b)return;const s=a.createBufferSource(),g=a.createGain();g.gain.value=v||.8;s.buffer=b;s.connect(g);g.connect(a.destination);s.start()}).catch(()=>{})}}})();
+ const voice=(k,v)=>new Promise(res=>{const a=ctx();if(!a)return res(false);load(k).then(b=>{if(!b)return res(false);try{vo&&vo.stop()}catch(e){}const s=a.createBufferSource(),g=a.createGain();g.gain.value=v||.9;s.buffer=b;s.connect(g);g.connect(a.destination);s.onended=()=>{if(vo===s)vo=null;res(true)};vo=s;s.start()}).catch(()=>res(false))});
+ return{voice,stopVoice(){try{vo&&vo.stop()}catch(e){}vo=null},play(k,v){const a=ctx();if(!a)return;load(k).then(b=>{if(!b)return;const s=a.createBufferSource(),g=a.createGain();g.gain.value=v||.8;s.buffer=b;s.connect(g);g.connect(a.destination);s.start()}).catch(()=>{})}}})();
 
 /* ---------- 状態 ---------- */
 let S=null,skew=0,track=null,lrc=[],openId=null,wasRide=null,ended=false,pollT=0;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const now=()=>Date.now()+skew;
+
+/* ---------- ASTRAEA の声 (ゲストのスマホ: 英語の声 + ゲストの言語の字幕)。🔇 で消せる ---------- */
+const VO={
+ open:{ja:"旅立ちモード、起動。歌詞・電車・道順の準備ができました。よい旅を。",en:"Travel mode online. Your lyrics, trains and directions are ready. Have a safe journey.",zh:"旅行模式已启动。歌词、电车和路线都已准备好。祝您旅途平安。",ko:"여행 모드 가동. 가사, 열차, 길 안내가 준비됐어요. 좋은 여행 되세요."},
+ openk:{ja:"旅立ちモード、起動。歌詞・フライト・道順の準備ができました。よいフライトを。",en:"Travel mode online. Your lyrics, flight and directions are ready. Have a safe flight.",zh:"旅行模式已启动。歌词、航班和路线都已准备好。祝您飞行平安。",ko:"여행 모드 가동. 가사, 항공편, 길 안내가 준비됐어요. 즐거운 비행 되세요."},
+ tr:{ja:"鉄道ネットワークに接続。次の電車をロックしました。",en:"Rail network connected. Next train locked.",zh:"已连接铁路网络。已锁定下一班电车。",ko:"철도 네트워크 연결. 다음 열차를 고정했어요."},
+ way:{ja:"ルートのスキャン完了。道順を確認しました。",en:"Route scan complete. Your path is confirmed.",zh:"路线扫描完成。已确认您的路线。",ko:"경로 스캔 완료. 가는 길을 확인했어요."},
+ fl:{ja:"フライトデータを取得。確認完了です。",en:"Flight data acquired. Status confirmed.",zh:"已获取航班数据。确认完毕。",ko:"항공편 데이터 수신. 확인 완료."}};
+let muted=store.get("dep-mute")==="1",subT=0;
+function say(k){if(muted||!VO[k])return;const el=$("sub");el.textContent=VO[k][L]||VO[k].en;el.classList.add("on");clearTimeout(subT);subT=setTimeout(()=>el.classList.remove("on"),9000);
+ SFX.voice("v_"+k).then(()=>{clearTimeout(subT);subT=setTimeout(()=>el.classList.remove("on"),500)})}
+function muteUi(){$("muB").textContent=muted?"🔇":"🔊"}
+$("muB").onclick=()=>{muted=!muted;store.set("dep-mute",muted?"1":"0");muteUi();if(muted){SFX.stopVoice();$("sub").classList.remove("on")}else SFX.play("tap",.6)};muteUi();
+// はじめてタップしたとき 1 回だけあいさつ (iPhone はタップするまで音が出せない)。最初がボタンなら、解析の声にまかせる
+document.addEventListener("pointerdown",e=>{if(!S)return;const k="dep-hi-"+S.started;if(store.get(k))return;store.set(k,"1");
+ if(e.target.closest(".tile,#lgB,#muB,#devB,#dev,#sh"))return;setTimeout(()=>say(S.place==="kix"||S.place==="kix2"?"openk":"open"),200)},true);
+
+/* ---------- 解析の演出 (2 回目: 3D ホログラム)。three.js はこのサイトから、使う少し前に読む ---------- */
+let holoP=null;
+const addJs=src=>new Promise((ok,ng)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ng;document.head.appendChild(s)});
+function loadHolo(){if(holoP)return holoP;holoP=(async()=>{await addJs("/depart/holo.js");
+ try{if(!window.THREE)await addJs("/depart/three/three.min.js");for(const f of["CopyShader","LuminosityHighPassShader","EffectComposer","RenderPass","ShaderPass","UnrealBloomPass"])await addJs("/depart/three/"+f+".js")}catch(e){}
+ return !!window.DepHolo})().catch(()=>{holoP=null;return false});return holoP}
+let glOk=null;const webgl=()=>{if(glOk==null){try{const c=document.createElement("canvas");glOk=!!(c.getContext("webgl")||c.getContext("experimental-webgl"))}catch(e){glOk=false}}return glOk};
+const calm=()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
+const DEST_EN={rinku:"RINKU TOWN STN",r833:"RINKU TOWN STN",hineno:"HINENO STN",kix:"KIX TERMINAL 1",kix2:"KIX TERMINAL 2",other:"DROP-OFF POINT"};
+function anCfg(id){
+ const d=S.drop||{},fa=d.flightAt?Date.parse(d.flightAt):NaN,L5=S.train?trains(5):[],b=L5.find(t=>t.best)||L5.find(t=>t.can)||L5[0]||null;
+ const tyEn=t=>TL?TL.typeName(t,"en").toUpperCase():String(t).toUpperCase(),opEn=b&&b.st.op==="nk"?"NANKAI":"JR-WEST";
+ const LB={tr:["TRAIN NETWORK LINK",{ja:"鉄道システムに接続中…",en:"Connecting to the rail network…",zh:"正在连接铁路系统…",ko:"철도 시스템에 연결 중…"}],
+  way:["ROUTE ANALYSIS",{ja:"降りたあとの道順を解析中…",en:"Analyzing your route…",zh:"正在分析下车后的路线…",ko:"하차 후 경로 분석 중…"}],
+  fl:["FLIGHT TRACKING",{ja:"フライトを追跡中…",en:"Tracking your flight…",zh:"正在追踪航班…",ko:"항공편 추적 중…"}]}[id];
+ let log=[],k="rinku",no3d=false;const p=S.place;
+ if(id==="tr")log=[["> CONNECT "+(S.train&&S.train.op==="nk"?"NANKAI":S.train&&S.train.st==="hineno"?"JR-WEST":"JR-WEST / NANKAI"),""],["> HANDSHAKE","OK"],["> TIMETABLE SYNC","100%"],b?["> NEXT "+minHM(b.dep),tyEn(b.type)]:["> NEXT TRAIN","—"],["● RAIL SYSTEM ONLINE","",1]];
+ if(id==="way"){const W=T.en.W[wayKey()].length;
+  if(p==="rinku"||p==="r833"){k="rinku";log=[["> SCAN RINKU TOWN STN",""],["> TARGET EXIT 5 · ELEVATOR","FOUND"],[S.train&&S.train.op==="nk"?"> NANKAI GATE → NAMBA":"> GATE → KIX PLATFORM","OK"],["> PATHFINDING",W+" STEPS"],["● ROUTE LOCKED","",1]]}
+  else if(p==="kix"){k="kix";log=[["> SCAN KIX TERMINAL 1",""],["> TARGET 4F DEPARTURES","FOUND"],["> CHECK-IN COUNTERS A–H","OK"],["> PATHFINDING",W+" STEPS"],["● ROUTE LOCKED","",1]]}
+  else{no3d=true;log=[["> SCAN "+(DEST_EN[p]||DEST_EN.other),""],["> TARGET DROP-OFF","FOUND"],["> PATHFINDING",W+" STEPS"],["● ROUTE LOCKED","",1]]}}
+ if(id==="fl")log=[["> LINK KIX FLIGHT INFO",""],["> SEARCH "+(d.flightNo||"FLIGHT"),"FOUND"],["> TERMINAL","T"+(d.terminal||(p==="kix2"?"2":"1"))],["> DEPARTS",isFinite(fa)?hm(fa):"—"],["● TRACKING ACTIVE","",1]];
+ const D={tr0:b?esc(tyEn(b.type))+" <b>"+minHM(b.dep)+"</b>":"NEXT <b>TRAIN</b>",tr1:opEn+" <b>LINK</b>",tr2:"TO <b>"+(b&&TL?esc(TL.stName(b.to,"en")).toUpperCase():"—")+"</b>",tr3:"IN <b>"+(b?Math.max(0,Math.round(b.inMin)):"—")+" MIN</b>",
+  fno:esc(d.flightNo||"FLIGHT"),term:"T"+(d.terminal||(p==="kix2"?"2":"1")),fat:isFinite(fa)?hm(fa):"—",fck:isFinite(fa)?hm(fa-3600e3):"—"};
+ return{an:{t:LB[0],l:LB[1],log:()=>log},d:D,k,no3d};
+}
+async function runAn(id){
+ const ok=await Promise.race([loadHolo(),new Promise(r=>setTimeout(()=>r(false),1200))]);
+ if(!ok||openId!==id||!window.DepHolo||!$("sh").classList.contains("on"))return;
+ const c=anCfg(id);
+ try{DepHolo.run({id,k:c.k,l:L,an:c.an,d:c.d,no3d:c.no3d||!window.THREE||!webgl()||calm(),sfx:SFX})}catch(e){try{DepHolo.stop()}catch(_){};return}
+ setTimeout(()=>{if(openId===id)say(id)},400);
+}
+setTimeout(()=>{if(S)loadHolo()},3000);
 
 function parseLrc(t){const out=[];if(!t)return out;
  for(const line of String(t).split(/\r?\n/)){const tags=[...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];if(!tags.length)continue;const txt=line.replace(/\[[^\]]*\]/g,"").trim();
@@ -334,7 +390,7 @@ function parseLrc(t){const out=[];if(!t)return out;
 function npPos(){const np=S&&S.np;if(!np)return 0;let p=np.pos+(np.on?Math.max(0,now()-np.at)/1000:0);if(np.dur>0)p=Math.min(np.dur,p);return Math.max(0,p)}
 
 /* ---------- 電車 ---------- */
-const WALK={rinku:7,r833:9,hineno:5};
+const WALK={rinku:7,r833:7,hineno:5};
 function trains(n){
  if(!TL||!S||!S.train)return[];
  const tr=S.train,sts=(TL.TRAIN_TIMETABLE[tr.st]||[]).filter(s=>!tr.op||s.op===tr.op);
@@ -353,9 +409,9 @@ function trains(n){
 const typeName=t=>TL?TL.typeName(t,L):t,stName=s=>TL?TL.stName(s,L):s,typeColor=t=>TL&&TL.TRAIN_TYPES[t]?TL.TRAIN_TYPES[t].c:"#7ff6ff";
 
 /* ---------- 道順 ---------- */
-function wayKey(){if(!S)return"other";const p=S.place;if(p==="rinku")return S.train&&S.train.op==="nk"?"rinkuNk":"rinku";return T.ja.W[p]?p:"other"}
+function wayKey(){if(!S)return"other";const p=S.place;if(p==="rinku"||p==="r833")return S.train&&S.train.op==="nk"?"rinkuNk":"rinku";return T.ja.W[p]?p:"other"}
 function holoUrl(){if(!S)return null;const p=S.place,d=S.drop||{};
- const kix=p==="kix"||p==="kix2",rinkuAir=p==="rinku"&&!(S.train&&S.train.op==="nk");
+ const kix=p==="kix"||p==="kix2",rinkuAir=(p==="rinku"||p==="r833")&&!(S.train&&S.train.op==="nk");
  if(!kix&&!rinkuAir)return null;
  const q=new URLSearchParams({guest:"1",l:{ja:"ja",en:"en",zh:"zh-hans",ko:"ko"}[L],m:kix?"car":"train"});
  const tm=p==="kix2"?"t2":p==="kix"?"t1":d.terminal==="2"?"t2":d.terminal==="1"?"t1":"";if(tm)q.set("d",tm);
@@ -428,7 +484,7 @@ function tiles(){
  if(isFinite(fa)||(S.drop&&S.drop.flightNo))A.push({id:"fl",ic:"✈",k:x.fl,v:isFinite(fa)?hm(fa):"—",s:(S.drop.flightNo||"")+(S.drop.terminal?" · T"+S.drop.terminal:"")});
  $("tiles").style.gridTemplateColumns=`repeat(${A.length},minmax(0,1fr))`;
  $("tiles").innerHTML=A.map(a=>`<button class="tile hud ${a.hot?"hot":""}" data-o="${a.id}"><span class="go">${esc(x.tap)} ›</span><span class="ic">${a.ic}</span><span class="k">${esc(a.k)}</span><span class="v">${a.raw?a.v:esc(a.v)}</span><span class="s">${esc(a.s)}</span></button>`).join("");
- document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{SFX.play("open");sheet(b.dataset.o)});
+ document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{SFX.play("tap",.6);sheet(b.dataset.o)});
 }
 function sheet(id,re){
  openId=id;const x=T[L];let h="";
@@ -444,15 +500,15 @@ function sheet(id,re){
   h=`<div class="fl hud"><div><div class="no">${esc(d.flightNo||"✈")}</div><div class="to">${esc(x.flT)}</div></div><div class="tm"><b>${isFinite(fa)?hm(fa):"—"}</b><span>${l!=null?esc(x.fLeft)+" "+Math.floor(l/3600e3)+":"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):""}</span></div></div>
    <div class="fg"><div class="hud"><small>${esc(x.ck)}</small><b>${isFinite(fa)?hm(fa-3600e3):"—"}</b></div><div class="hud"><small>${esc(x.tm)}</small><b>${d.terminal?"T"+esc(d.terminal):"—"}</b></div><div class="hud"><small>${esc(x.fLeft)}</small><b>${l!=null?Math.floor(l/3600e3)+"h"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):"—"}</b></div></div>
    <div class="tip hud">${esc(x.ckN)}</div>`}
- $("shB").innerHTML=h;if(!re)$("sh").classList.add("on");
+ $("shB").innerHTML=h;if(!re){$("sh").classList.add("on");void runAn(id)}
 }
-$("back").onclick=()=>{SFX.play("tap",.6);openId=null;$("sh").classList.remove("on")};
+$("back").onclick=()=>{SFX.play("tap",.6);openId=null;if(window.DepHolo)DepHolo.stop();$("sh").classList.remove("on")};
 
 /* ---------- お別れ (到着したとき 1 回) ---------- */
 function bye(){const k="dep-bye-"+(S&&S.started);if(store.get(k))return;store.set(k,"1");$("bye").classList.add("on");SFX.play("ok",.7)}
 $("byeX").onclick=()=>{SFX.play("tap",.6);$("bye").classList.remove("on")};
 $("bye").onclick=e=>{if(e.target===$("bye"))$("bye").classList.remove("on")};
-$("byeGo").onclick=()=>{$("bye").classList.remove("on");SFX.play("open");sheet("way")};
+$("byeGo").onclick=()=>{$("bye").classList.remove("on");sheet("way")};
 
 /* ---------- 言語 ---------- */
 $("lgB").onclick=()=>{SFX.play("tap",.6);L=LANGS[(LANGS.indexOf(L)+1)%4];store.set("dep-lang",L);syncDev();render()};
