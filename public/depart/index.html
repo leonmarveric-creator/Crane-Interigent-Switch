@@ -566,7 +566,7 @@ function renderNext(){
 function tiles(){
  const x=T[L],A=[],ride=S.phase==="ride";
  if(S.train){const t=trains(3).find(t=>t.best)||trains(1)[0];A.push({id:"tr",ic:"🚆",k:x.tr,v:t?minHM(t.dep):"—",s:t?typeName(t.type)+" → "+stName(t.to):x.noTr,hot:ride})}
- const W=x.W[wayKey()];A.push({id:"way",ic:"🧭",k:x.way,v:W.length+' <small>'+esc(x.steps)+'</small>',raw:1,s:W[0][0],hot:!S.train&&ride});
+ const W=x.W[wayKey()];let NS=null;try{const nc=navCfg();NS=nc?navSteps(nc):null}catch(e){}if(!NS||!NS.length)NS=null;A.push({id:"way",ic:"🧭",k:x.way,v:(NS?NS.length:W.length)+' <small>'+esc(x.steps)+'</small>',raw:1,s:NS?NS[0].t:W[0][0],hot:!S.train&&ride});
  const fa=S.drop&&S.drop.flightAt?Date.parse(S.drop.flightAt):NaN;
  const fno=flightNo();if(airTrip())A.push({id:"fl",ic:"✈",k:x.fl,v:isFinite(fa)?hm(fa):fno||"—",s:fno?(isFinite(fa)?fno:"Google")+(S.drop&&S.drop.terminal?" · T"+S.drop.terminal:""):x.fAdd,hot:!fno&&!S.train&&S.phase==="ride"});
  $("tiles").style.gridTemplateColumns=`repeat(${A.length},minmax(0,1fr))`;
