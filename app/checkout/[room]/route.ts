@@ -8,6 +8,7 @@ import { CHECKOUT_HTML } from "@/lib/checkoutPage";
 import { LANG_COOKIE } from "@/lib/langCookie";
 import { CHEER_A, CHEER_B, CHEER_C, CHEER_COUNTRIES, CHEER_POPULAR, CHEER_STAMPS, CHEER_UI } from "@/lib/cheerText";
 import { cheerHints, passportCountry } from "@/lib/guestCheers";
+import { DEPART_HINT, hasDropToday } from "@/lib/departMode";
 
 /**
  * ゲストのチェックアウト画面 (お部屋の操作画面・コンシェルジュの「チェックアウトする」から開く)。
@@ -36,9 +37,11 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
     resId = stay.reservation.id;
   }
   // みんなの声: パスポートの国籍 (国を選ばなくていいように) と、最近使われた言葉 (重ならないように)
-  const [passport, hints] = await Promise.all([
+  const [passport, hints, dropToday] = await Promise.all([
     resId && !done && open ? passportCountry(resId, room).catch(() => null) : Promise.resolve(null),
     !done && open ? cheerHints().catch(() => ({ recent: [], used: {} })) : Promise.resolve({ recent: [], used: {} }),
+    // 今日お見送りの送迎を予約している人だけ: 完了の画面に「車に乗ったら、もう一度開いて」
+    resId && (done || open) ? hasDropToday(resId) : Promise.resolve(demo),
   ]);
   const saved = cookies().get(LANG_COOKIE)?.value;
   const q = encodeURIComponent(slug);
@@ -46,6 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
     room: `${room.display_name ?? slug}`,
     lang: coLang(saved || guestLang || "en"),
     via, demo, open, done,
+    dep: dropToday ? DEPART_HINT : null,
     api: `/api/checkout/${q}`,
     back: via === "concierge" ? `/g/${q}` : demo ? `/admin/test/${q}` : `/room/${q}`,
     concierge: `/g/${q}`,
