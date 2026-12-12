@@ -1002,6 +1002,16 @@ function DeviceTestSection({ rooms, t }: { rooms: Room[]; t: T }) {
       </div>
       <p className="mb-4 text-xs text-white/40">{t.testDesc}</p>
 
+      {/* テスト用コンシェルジュ: 滞在中 → チェックアウトの日 → 送迎中 (旅立ちモード) → 降りたあと を見本のデータで */}
+      <a href="/admin/test/concierge" target="_blank" rel="noopener noreferrer"
+        className="mb-6 flex items-center gap-3 rounded-2xl border border-cyan-300/40 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-50 hover:bg-cyan-400/15">
+        <span className="text-xl">🛎️</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 font-semibold">テスト用コンシェルジュ <ExternalLink className="h-3.5 w-3.5 text-cyan-200/70" /></span>
+          <span className="mt-0.5 block text-[11px] text-cyan-100/60">ゲストのスマホの画面: 滞在中 → チェックアウトの日 → 送迎中（旅立ちモード）→ 降りたあと</span>
+        </span>
+      </a>
+
       {groupByBuilding(rooms).map((group) => {
         const isBusy = busy === group.name;
         const isArmed = armed === group.name;
