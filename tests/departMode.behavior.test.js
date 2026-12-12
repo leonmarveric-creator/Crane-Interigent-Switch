@@ -84,3 +84,8 @@ test('depart mode 2: hologram analysis, guest voices, iPad QR, no overlap with B
   assert.match(eng, /depQrStart\(id\)/); assert.match(eng, /__CAB_LITE/);
   assert.match(fs.readFileSync('app/api/cabin/state/route.ts', 'utf8'), /gi\.dep = /);
 });
+
+test('depart mode: flight number → Google flight status (guest can type it when the booking has none)', () => {
+  const page = fs.readFileSync('public/depart/index.html', 'utf8');
+  assert.match(page, /www\.google\.com\/search/); assert.match(page, /flight status/); assert.match(page, /id="fnoIn"/); assert.match(page, /dep-fno-/);
+});
