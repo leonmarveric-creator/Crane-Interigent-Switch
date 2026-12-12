@@ -90,9 +90,9 @@ const MODEL={
    for(const x of[-104,-138])Kt.line([x,0,-150],[x,0,60]);for(const z of[-108,-118])Kt.line([-260,28,z],[200,28,z]);for(const z of[-80,-66])Kt.line([-260,18,z],[200,18,z]);
    for(let x=-260;x<=200;x+=20)Kt.line([x,0,-150],[x,0,60]);for(let z=-150;z<=60;z+=20)Kt.line([-260,0,z],[200,0,z]);
    const P=Rk.PATH.map(q=>tf(q[0],q[1]+1.5,q[2]));const bx=(x,z,w,d,y0,y1)=>[tf(x-w/2,y0-1,z-d/2),tf(x+w/2,y1+1,z+d/2)];
-   const PT=[["DROP-OFF · EXIT 5",[-132,-14,26,26,0,4],"STOP   CAR LANE\nSIDE   EXIT 5"],["ROUND ELEVATOR",[-146,-40,14,14,0,26],"FLOOR  1F → 2F\nWAIT   ~30 s"],["2F DECK",[-30,-50,250,14,17,18.5],"LENGTH 250 m\nWALK   ~3 min"],["RINKU TOWN STN",[0,-73,140,46,16,28],"GATE   JR / NANKAI\nTICKET ¥370"]];
+   const PT=[["DROP-OFF · EXIT 5",[-132,-14,26,26,0,4],"STOP   CAR LANE\nSIDE   EXIT 5"],["GLASS ESCALATOR",[-146,-40,14,14,0,26],"FLOOR  1F → 2F\nTHEN   TURN RIGHT"],["BLUE ROOF PLAZA",[-30,-50,250,14,17,18.5],"THEN   LEFT 120 m\nCEILING BLUE WAVE"],["RINKU TOWN STN",[0,-73,140,46,16,28],"GATE   NANKAI · JR\nTICKET ¥370"]];
    return{K:Kt,mode:1,org:P[0],spin:.06,cam:[-3.4,3.3,-3.4,.2,.2,.2],parts:PT.map(([n,b,sp])=>{const[a,c]=bx(...b);return{n,a,b:c,sp}}),path:P,showPath:1,
-    co:[["DROP-OFF <b>EXIT 5</b>",P[0]],["ELEVATOR <b>2F</b>",P[3]],["2F DECK <b>OK</b>",P[5]],["GATE <b>LOCKED</b>",P[8]]]}}
+    co:[["DROP-OFF <b>EXIT 5</b>",P[0]],["ESCALATOR <b>2F</b>",P[3]],["PLAZA → <b>LEFT</b>",P[5]],["GATE <b>LOCKED</b>",P[8]]]}}
   // 関空 第 1 ターミナル (u = 滑走路に平行な向き, v = 滑走路側が +)。本館 (波打つ屋根) + 長さ約 1.7 km のウイング + 4 階の車寄せ + 駅とホテル
   const S=1/420,YY=1.7,tf=(u,y,v)=>V(u*S,y*YY*S,v*S),Kt=Kit(tf);
   const sec=(u,v0,v1,hy,n=14)=>{const A=[];for(let k=0;k<=n;k++){const w=k/n,v=v0+(v1-v0)*w;A.push([u,hy(w),v])}A.push([u,0,v1]);A.push([u,0,v0]);return A};
