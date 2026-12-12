@@ -1093,6 +1093,15 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     } finally { if (pickupPending === pending) pickupPending = null; }
   }
   async function depart(id: string, s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h", pending: object) {
+    /** 出発の演出が終わったら、ASTRAEA が旅立ちモード (ゲストのスマホのコンシェルジュ) を知らせる。予約に紐づいた送迎だけ */
+    const depAnnounce = async () => {
+      const t0 = Date.now();
+      await new Promise((r) => setTimeout(r, 3000));
+      while (!disposed && trip?.id === id && !arrived && air.on() && Date.now() - t0 < 100000) await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 2500));
+      if (disposed || trip?.id !== id || arrived || air.on() || !trip.resId || trip.dir !== "out") return;
+      void ai.depMode(trip.placeKey === "kix" || trip.placeKey === "kix2");
+    };
     try {
     await new Promise((r) => setTimeout(r, 1500));
     if (disposed || trip?.id !== id || departPending !== pending) return;
@@ -1103,6 +1112,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (disposed || trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
       holo.stop();
       air.depart({ s, flight: gInfo?.flight ?? null, km: R.total / 1000, min: baseMin || null, hum: aiHumor });
+      void depAnnounce();
       return;
     }
     await ai.forgot();
@@ -1111,6 +1121,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (disposed || trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
     holo.stop(); // 3D の演出は 1 つずつ (重ねない = 落ちない)
     air.arrive({ s, name: gInfo?.name, pax: gInfo?.pax, room: room ? `${room.kanji} ${room.en}`.trim() : null, closeMs: 2500 });
+    void depAnnounce();
     } finally { if (departPending === pending) departPending = null; }
   }
   /* ---------- 送迎の開始・終了 ---------- */

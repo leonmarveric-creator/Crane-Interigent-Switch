@@ -49,7 +49,7 @@ export interface AiCtx {
   holo: () => void;                // 地図の枠にホログラム (お父さんのスマホのボタン)
   airport: (c: string) => void;    // ✈ 空港案内 (比較 / 降りたあとの道順) を iPad に重ねる
 }
-export interface Ai { dispose(): void; /** 1 号車の出発シーケンスが忘れ物チェックを話すので、出発のひと言と「お部屋に忘れ物は？」を済んだことにする */ departDone(): void; tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; arrivalPending(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
+export interface Ai { dispose(): void; /** 旅立ちモードのお知らせ (お見送りの出発の演出のあと)。kix = 関空へ直接 */ depMode(kix: boolean): Promise<boolean>; /** 1 号車の出発シーケンスが忘れ物チェックを話すので、出発のひと言と「お部屋に忘れ物は？」を済んだことにする */ departDone(): void; tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; arrivalPending(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
 
 const rainy = (c: number) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
 const JST = (ms: number) => new Date(ms + 9 * 3600e3);
@@ -428,6 +428,18 @@ export function createAi(c: AiCtx): Ai {
     done.add("depart");
     return say("forgot", { force: true });
   }
+  /** 旅立ちモードのお知らせ: 0 = 電車に乗る人 / 1 = 関空へ直接 / 2 = ユーモアモード (電車の人だけ)。1 回の送迎で 1 回 */
+  async function depMode(kix: boolean): Promise<boolean> {
+    const session = voiceSession;
+    const tripId = c.state().tripId;
+    if (!isCurrent(session) || done.has("depMode") || c.quiet()) return false;
+    while (isCurrent(session) && c.state().tripId === tripId && (speaking || c.voiceBusy())) await life.wait(250);
+    if (!isCurrent(session) || c.state().tripId !== tripId || done.has("depMode") || c.state().arrived) return false;
+    done.add("depMode");
+    const i = kix ? 1 : c.humor() ? 2 : 0;
+    lastAt = Date.now();
+    return speak(aiAudio("depMode", i), AI_LINES.depMode.v[i] as AiLine, { duck: true });
+  }
   function dispose() {
     if (!life.active) return;
     life.dispose(); reset(); preloadAbort.abort(); releaseVoice(el);
@@ -435,5 +447,5 @@ export function createAi(c: AiCtx): Ai {
     src?.disconnect(); an?.disconnect();
     Object.values(blobs).forEach((url) => URL.revokeObjectURL(url));
   }
-  return { dispose, departDone: () => { done.add("depart"); done.add("outCheck"); }, tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, arrivalPending: () => arrivalActive && arrivalTrip === c.state().tripId, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
+  return { dispose, depMode, departDone: () => { done.add("depart"); done.add("outCheck"); }, tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, arrivalPending: () => arrivalActive && arrivalTrip === c.state().tripId, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
 }
