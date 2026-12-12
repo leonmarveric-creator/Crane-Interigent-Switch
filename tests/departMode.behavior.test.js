@@ -70,3 +70,17 @@ test('depart mode: wired into the concierge, checkout and the iPad announcement'
   assert.match(page, /audioSession/); assert.match(page, /\/api\/depart/); assert.match(page, /\/depart\/tl\.js/);
   assert.ok(fs.existsSync('public/depart/tl.js'));
 });
+
+test('depart mode 2: hologram analysis, guest voices, iPad QR, no overlap with BOOST', () => {
+  const page = fs.readFileSync('public/depart/index.html', 'utf8');
+  assert.match(page, /\/depart\/holo\.js/); assert.match(page, /\/depart\/three\/three\.min\.js/); assert.match(page, /id="muB"/); assert.match(page, /dep-hi-/);
+  for (const f of ['open', 'openk', 'tr', 'way', 'fl']) assert.ok(fs.existsSync(`public/depart/vo/${f}.mp3`), f);
+  for (const f of ['part', 'lock', 'stamp', 'fold', 'hum', 'tap', 'open', 'ok', 'tick']) assert.ok(fs.existsSync(`public/depart/sfx/${f}.mp3`), f);
+  const holo = fs.readFileSync('public/depart/holo.js', 'utf8');
+  assert.match(holo, /window\.DepHolo=/); assert.ok(!/CI 153|CHINA AIR|ZONE D/.test(holo), 'no sample flight data left');
+  const ai = fs.readFileSync('components/cabin/cabinAi.ts', 'utf8');
+  assert.match(ai, /c\.state\(\)\.boosting \|\| c\.state\(\)\.prep/); assert.match(ai, /left\(\) < 2/);
+  const eng = fs.readFileSync('components/cabin/cabinEngine.ts', 'utf8');
+  assert.match(eng, /depQrStart\(id\)/); assert.match(eng, /__CAB_LITE/);
+  assert.match(fs.readFileSync('app/api/cabin/state/route.ts', 'utf8'), /gi\.dep = /);
+});
