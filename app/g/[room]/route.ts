@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nfcData, nfcHtml } from "@/lib/nfcGuide";
-import { guideAccess, guideAccessByKey, guideKeyFor, gateHtml } from "@/lib/nfcGate";
+import { guideAccess, guideAccessByKey, guideKeyFor, guideRidFromKey, gateHtml } from "@/lib/nfcGate";
+import { departState } from "@/lib/departMode";
 
 /** NFC シール / QR から開くゲスト用ガイド (コンシェルジュ)。例: /g/haru · /g/haru?s=wc (トイレの画面から) · /g/lounge?s=gacha
  *  ゲストの 4 桁 (エントランスの鍵と同じ) で確認してから見られる。確認できたら /g/[自分の部屋]?k=… に移す。
@@ -21,6 +22,17 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
   // 1) ホーム画面の URL (?k=…) で開いた
   const k = req.nextUrl.searchParams.get("k");
   if (k) {
+    // お見送りの送迎中・降りたあと → 旅立ちモード (歌詞・次の電車・道順・フライト)。?classic=1 でいつものコンシェルジュ
+    const rid0 = guideRidFromKey(k);
+    if (rid0 && req.nextUrl.searchParams.get("classic") !== "1") {
+      const dep = await departState(rid0).catch(() => null);
+      if (dep) {
+        const u = new URL("/depart/index.html", req.url);
+        u.searchParams.set("k", k); u.searchParams.set("r", dep.roomSlug || params.room);
+        u.searchParams.set("lang", req.nextUrl.searchParams.get("lang") || dep.lang);
+        return NextResponse.redirect(u, { status: 302, headers: noStore });
+      }
+    }
     const a = await guideAccessByKey(params.room, k);
     if (a && !a.ok) return NextResponse.redirect(withParams(req, a.redirect, k), { status: 302, headers: noStore });
     if (a && a.ok) {
