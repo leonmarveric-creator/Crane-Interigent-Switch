@@ -1,0 +1,521 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#02050c">
+<title>Crane Nest · Travel mode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<!--
+  旅立ちモード (お見送りの送迎中・降りたあと)。ゲストがコンシェルジュ (/g/部屋?k=…) を開くと、ここに移る。
+    ?k=合言葉 &r=部屋 &lang=ja|en|zh|ko   … /api/depart に 8 秒ごと (降りたあとは 60 秒ごと) 聞く
+    ?demo=rinku|kix|hineno &lang=…         … スタッフの確認用 (仮のデータ。サーバーには聞かない)
+  1 画面に収める (スクロールしない)。下の大きなボタンを押すと、その画面が下から出る。効果音はマナーモードでも鳴る (iOS: audioSession = playback)
+-->
+<style>
+
+:root{--bg:#02050c;--cy:#3ff3ff;--cy2:#00a8ff;--mg:#ff3fd2;--gd:#ffcf5a;--ok:#4dffb0;--tx:#e9fbff;--mut:#6f8ea8;--ln:rgba(63,243,255,.22);--pnl:rgba(6,20,36,.72)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:Rajdhani,-apple-system,"Hiragino Sans","PingFang SC","Apple SD Gothic Neo",sans-serif;overflow:hidden}
+.num{font-family:Orbitron,Rajdhani,sans-serif}
+/* 背景: 格子・走査線・光 */
+#bg{position:fixed;inset:0;pointer-events:none;background:
+ radial-gradient(90% 45% at 50% 0%,rgba(0,140,255,.28),transparent 70%),
+ radial-gradient(70% 40% at 50% 100%,rgba(255,63,210,.14),transparent 70%),
+ linear-gradient(rgba(63,243,255,.05) 1px,transparent 1px) 0 0/100% 28px,
+ linear-gradient(90deg,rgba(63,243,255,.05) 1px,transparent 1px) 0 0/28px 100%}
+#scan{position:fixed;left:0;right:0;height:120px;top:-120px;pointer-events:none;background:linear-gradient(transparent,rgba(63,243,255,.07),transparent);animation:sc 6s linear infinite}
+@keyframes sc{to{transform:translateY(calc(100vh + 120px))}}
+/* 1 画面に収める */
+#app{position:relative;height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;
+ padding:calc(env(safe-area-inset-top,0px) + 10px) 14px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.hud{position:relative;background:var(--pnl);border:1px solid var(--ln);border-radius:4px;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.hud::before,.hud::after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--cy);pointer-events:none}
+.hud::before{right:3px;top:3px;border-left:0;border-bottom:0}
+.hud::after{left:3px;bottom:3px;border-right:0;border-top:0}
+/* 上: 状態 */
+#top{display:flex;align-items:center;gap:8px;font:700 11px Orbitron,sans-serif;letter-spacing:.18em;color:var(--cy)}
+#top i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:bl 1.4s infinite}
+@keyframes bl{50%{opacity:.3}}
+#top .r{margin-left:auto;display:flex;gap:6px}
+.ib{font:700 11px Orbitron,sans-serif;color:var(--cy);background:rgba(63,243,255,.08);border:1px solid var(--ln);border-radius:4px;height:30px;min-width:38px;padding:0 8px}
+/* 到着まで */
+#eta{display:flex;align-items:center;gap:14px;padding:10px 14px}
+#ring{position:relative;width:78px;height:78px;flex:none}
+#ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+#ring .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#ring b{font:900 28px/1 Orbitron,sans-serif;color:#fff;text-shadow:0 0 12px var(--cy)}
+#ring small{font:700 9px Orbitron,sans-serif;letter-spacing:.2em;color:var(--cy)}
+#eta .info{flex:1;min-width:0}
+#eta .to{font:700 20px Orbitron,sans-serif;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#eta .sub{font-size:14px;color:var(--mut);margin-top:2px}
+#eta .sub b{color:var(--tx);font-family:Orbitron,sans-serif;font-weight:500}
+#track{position:relative;height:4px;background:rgba(63,243,255,.12);margin-top:8px}
+#track i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--cy2),var(--cy));box-shadow:0 0 10px var(--cy);transition:width 1s}
+#track u{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 12px var(--cy);transition:left 1s}
+/* 歌詞 (主役) */
+#lyr{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px}
+#song{display:flex;align-items:center;gap:10px}
+#cv{width:40px;height:40px;border-radius:4px;flex:none;background:conic-gradient(from 40deg,var(--mg),var(--cy2),var(--cy),var(--mg));position:relative}
+#cv::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 2px rgba(255,255,255,.2)}
+#song .t{min-width:0}
+#song b{display:block;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#song span{font-size:13px;color:var(--mut)}
+#live{margin-left:auto;font:700 9px Orbitron,sans-serif;letter-spacing:.2em;color:var(--mg);border:1px solid rgba(255,63,210,.5);padding:3px 6px;border-radius:3px;white-space:nowrap}
+#lines{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(6px,1.6vh,14px);text-align:center;overflow:hidden}
+#lines p{margin:0;transition:all .5s cubic-bezier(.2,.8,.2,1)}
+#lines .pv,#lines .nx{font-size:clamp(15px,2.2vh,19px);color:rgba(233,251,255,.38);font-weight:600}
+#lines .cu{font-size:clamp(24px,4.2vh,36px);font-weight:700;line-height:1.2;color:#fff;text-shadow:0 0 18px rgba(63,243,255,.7),0 0 2px #fff}
+#lines .tr{font-size:clamp(13px,1.9vh,16px);color:var(--cy);font-weight:600;margin-top:-4px}
+#wave{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:22px}
+#wave i{width:3px;height:100%;background:linear-gradient(var(--cy),var(--mg));transform-origin:bottom;animation:wv 1s ease-in-out infinite}
+@keyframes wv{0%,100%{transform:scaleY(.2)}50%{transform:scaleY(1)}}
+#tm{display:flex;align-items:center;gap:8px;font:500 11px Orbitron,sans-serif;color:var(--mut);margin-top:6px}
+#tm div{flex:1;height:2px;background:rgba(255,255,255,.1);position:relative}
+#tm div i{position:absolute;left:0;top:0;bottom:0;background:var(--mg)}
+/* 下: 3 つの大きなボタン (押すと開く) */
+#tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{position:relative;text-align:left;color:var(--tx);font:inherit;padding:10px 10px 9px;cursor:pointer;min-height:96px;display:flex;flex-direction:column}
+.tile .ic{font-size:20px;line-height:1;filter:drop-shadow(0 0 6px var(--cy))}
+.tile .k{font:700 9px Orbitron,sans-serif;letter-spacing:.14em;color:var(--cy);margin-top:6px}
+.tile .v{font:700 17px Orbitron,sans-serif;margin-top:3px;white-space:nowrap}
+.tile .s{font-size:12px;color:var(--mut);line-height:1.2;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tile .go{position:absolute;right:8px;top:8px;font:700 10px Orbitron,sans-serif;color:var(--bg);background:var(--cy);border-radius:2px;padding:1px 4px}
+.tile:active{transform:scale(.97);background:rgba(63,243,255,.14)}
+.tile.hot{animation:hot 2.4s ease-in-out infinite}
+@keyframes hot{50%{box-shadow:inset 0 0 0 1px var(--cy),0 0 18px rgba(63,243,255,.35)}}
+#rmL{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--mut)}
+/* 開いたときのパネル (スクロールなし・大きな戻る) */
+.sheet{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 14px);max-width:480px;margin:0 auto;
+ background:#02050c;transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sh b{font:900 18px Orbitron,sans-serif;letter-spacing:.06em;color:var(--cy)}
+.sh span{font-size:14px;color:var(--mut)}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.back{height:58px;font:700 18px Rajdhani,-apple-system,sans-serif;color:var(--bg);background:var(--cy);border:0;border-radius:4px;box-shadow:0 0 20px rgba(63,243,255,.4);margin-top:12px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;flex:1;max-height:84px}
+.row .tt{font:900 24px Orbitron,sans-serif;min-width:82px}
+.row .mm{flex:1;min-width:0;font-size:14px;color:var(--mut);line-height:1.3}
+.row .mm b{display:block;color:var(--tx);font-size:16px}
+.pill{font:700 12px Rajdhani,sans-serif;padding:4px 9px;border-radius:2px;white-space:nowrap}
+.pill.best{background:var(--ok);color:#00200f}
+.pill.ok{border:1px solid var(--cy);color:var(--cy)}
+.pill.no{border:1px solid #33475c;color:#4d6378}
+.row.past{opacity:.4}
+.tip{font-size:14px;color:var(--tx);padding:10px 12px;line-height:1.4}
+.tip b{color:var(--gd)}
+.step{display:flex;gap:12px;align-items:center;padding:10px 12px;flex:1;max-height:120px}
+.step .n{flex:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font:900 18px Orbitron,sans-serif;color:var(--bg);background:var(--cy);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.step b{display:block;font-size:17px}
+.step span{font-size:14px;color:var(--mut);line-height:1.3}
+.step .ph{margin-left:auto;flex:none;width:76px;height:58px;border:1px solid var(--ln);background:linear-gradient(135deg,#0e2a44,#061322);display:flex;align-items:center;justify-content:center;font:700 9px Orbitron,sans-serif;color:var(--mut)}
+.fl{padding:14px;display:flex;align-items:center;justify-content:space-between}
+.fl .no{font:900 30px Orbitron,sans-serif}
+.fl .to{font-size:15px;color:var(--mut)}
+.fl .tm{text-align:right}.fl .tm b{font:900 30px Orbitron,sans-serif;display:block}.fl .tm span{font-weight:700;color:var(--ok)}
+.fg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fg .hud{padding:10px}.fg small{display:block;font:700 9px Orbitron,sans-serif;letter-spacing:.12em;color:var(--mut)}.fg b{font:700 20px Orbitron,sans-serif}
+/* お別れ */
+#bye{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(60% 40% at 50% 40%,rgba(0,140,255,.3),transparent),rgba(2,5,12,.97)}
+#bye.on{display:flex;animation:fi .8s}@keyframes fi{from{opacity:0;transform:scale(1.04)}}
+#bye .c{font:900 13px Orbitron,sans-serif;letter-spacing:.4em;color:var(--cy);margin-bottom:12px}
+#bye h2{margin:0 0 8px;font-size:30px;text-shadow:0 0 16px var(--cy)}
+#bye p{margin:0 0 22px;color:var(--mut);font-size:15px;line-height:1.5}
+#bye .bt{display:flex;flex-direction:column;gap:10px;width:100%;max-width:320px}
+#bye .bt a{display:block;padding:15px;color:var(--tx);text-decoration:none;font-size:16px;font-weight:700}
+#bye .go2{padding:15px;font:700 16px Rajdhani,-apple-system,sans-serif;color:#02101a;background:var(--cy);border:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+#bye .byeX{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;width:44px;height:44px;border-radius:50%;border:1px solid var(--ln);background:rgba(127,246,255,.08);color:var(--cy);font-size:20px}
+#bye .bt a.p{background:var(--gd);color:#2a1a00;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+/* ===== v3: ホログラム (透ける光の板・回る輪・起動の線) ===== */
+:root{--cy:#7ff6ff;--cy2:#29b6ff;--gd:#ffc35a;--ln:rgba(127,246,255,.28);--pnl:linear-gradient(160deg,rgba(40,160,255,.10),rgba(4,16,32,.55) 60%)}
+#bg{background:radial-gradient(80% 50% at 50% 10%,rgba(30,150,255,.30),transparent 70%),radial-gradient(60% 35% at 50% 100%,rgba(255,170,60,.10),transparent 70%),
+ radial-gradient(circle at 50% 50%,rgba(127,246,255,.06) 1px,transparent 1.5px) 0 0/16px 16px}
+.hud{backdrop-filter:none;border-color:var(--ln);box-shadow:inset 0 0 24px rgba(41,182,255,.12),0 0 18px rgba(41,182,255,.08)}
+.hud>.sh2{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(127,246,255,.10) 50%,transparent 60%) -200% 0/300% 100% no-repeat;animation:sh 7s linear infinite}
+@keyframes sh{to{background-position:200% 0}}
+/* 起動: 線が引かれてから中身が出る */
+.boot .hud{animation:bt .9s cubic-bezier(.2,.8,.2,1) both}
+.boot #lyr{animation-delay:.15s}.boot #tiles .hud:nth-child(1){animation-delay:.3s}.boot #tiles .hud:nth-child(2){animation-delay:.38s}.boot #tiles .hud:nth-child(3){animation-delay:.46s}
+@keyframes bt{0%{opacity:0;transform:scaleY(.02)}40%{opacity:1;transform:scaleY(.02)}100%{transform:none}}
+/* 到着まで: 回る輪 (アークリアクター風) */
+#eta{padding:10px 14px 12px;gap:16px}
+#ring{width:112px;height:112px}
+#ring svg{position:absolute;inset:0;transform:none}
+#ring .r1{animation:rot 14s linear infinite}#ring .r2{animation:rot 9s linear infinite reverse}#ring .r3{animation:rot 30s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+#ring b{font-size:36px;text-shadow:0 0 14px var(--cy),0 0 2px #fff}
+#ring small{color:var(--gd)}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:6px;font-size:13px}
+.dl span{font:700 9px Orbitron,sans-serif;letter-spacing:.16em;color:var(--mut);align-self:center}
+.dl b{font:500 15px Orbitron,sans-serif;color:var(--tx)}
+#eta .to{font-size:19px;color:#fff;text-shadow:0 0 10px rgba(127,246,255,.6)}
+#eta .to::before{content:"▸ ";color:var(--gd)}
+/* 歌詞: ホログラムの文字 */
+#lines .cu{color:#f4feff;text-shadow:0 0 10px rgba(127,246,255,.9),0 0 30px rgba(41,182,255,.6);letter-spacing:.01em}
+#lines .tr{color:var(--gd);text-shadow:0 0 10px rgba(255,195,90,.4)}
+#live{color:var(--gd);border-color:rgba(255,195,90,.55)}
+#cv{background:conic-gradient(from 0deg,var(--cy2),var(--cy),#fff,var(--cy2));border-radius:50%;box-shadow:0 0 14px rgba(127,246,255,.5)}
+#wave i{background:linear-gradient(var(--cy),var(--cy2))}
+#tm div i{background:var(--cy);box-shadow:0 0 8px var(--cy)}
+/* ボタン: ねらいの枠 */
+.tile .go{background:transparent;color:var(--cy);border:1px solid var(--cy)}
+.tile .ic{color:var(--cy)}
+.tile.hot .go{background:var(--gd);border-color:var(--gd);color:#201300}
+.tile::after{content:"";position:absolute;inset:6px;border:1px dashed rgba(127,246,255,.18);pointer-events:none}
+.back{background:linear-gradient(90deg,var(--cy2),var(--cy))}
+.step .n{background:var(--cy)}
+@media (max-height:700px){#eta{padding:6px 12px}#ring{width:86px;height:86px}#ring b{font-size:28px}.dl{margin-top:2px}.tile{min-height:84px}.tile .s{-webkit-line-clamp:1}}
+@media (prefers-reduced-motion:reduce){#scan,#wave i,.tile.hot,#ring svg,.hud>.sh2,#cv{animation:none!important}}
+
+/* ===== 本番用の追加 ===== */
+#cv{overflow:hidden}#cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:1}
+#lines .wait{font-size:16px;color:var(--mut)}
+#nx{flex:1;min-height:0;display:none;flex-direction:column;justify-content:center;gap:10px;padding:14px 16px}
+.after #lyr{display:none}.after #nx{display:flex}
+#nx .k{font:700 10px Orbitron,sans-serif;letter-spacing:.2em;color:var(--gd)}
+#nx .big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#nx .big b{font:900 clamp(40px,9vh,64px)/1 Orbitron,sans-serif;color:#fff;text-shadow:0 0 16px var(--cy)}
+#nx .big span{font-size:18px;font-weight:700}
+#nx .sub{font-size:15px;color:var(--mut);line-height:1.4}
+#nx .sub b{color:var(--tx)}
+#nx .cd{font:700 16px Orbitron,sans-serif;color:var(--ok)}
+.tile .v small{font-size:11px;color:var(--mut);margin-left:3px}
+.row .tt small{display:block;font:700 10px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.05em}
+.row .op{display:inline-block;font:700 10px Rajdhani,sans-serif;padding:1px 5px;border-radius:2px;margin-right:4px;color:#02101a}
+.more{display:block;text-align:center;padding:13px;font-weight:700;font-size:15px;color:var(--cy);text-decoration:none;border:1px solid var(--ln);border-radius:4px;background:rgba(127,246,255,.06)}
+.more.pri{background:linear-gradient(90deg,var(--cy2),var(--cy));color:#02101a;border:0}
+.empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);font-size:15px;line-height:1.5;padding:20px}
+#endv{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgba(2,5,12,.97)}
+#endv.on{display:flex}#endv h2{margin:0;font-size:24px}#endv p{margin:0;color:var(--mut);line-height:1.5}
+#endv a{padding:14px 22px;color:#02101a;background:var(--cy);text-decoration:none;font-weight:700;border-radius:4px}
+#dev{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#111a26;border-top:1px solid #2a3a50;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);display:none;flex-wrap:wrap;gap:6px;font-family:-apple-system,sans-serif}
+#dev.on{display:flex}
+#dev button{font-size:12px;color:#cfe6ff;background:#1d2b3e;border:1px solid #33475c;border-radius:99px;padding:6px 10px}
+#dev button.on{background:var(--cy);color:#02101a}
+#dev small{width:100%;color:#7d93ad;font-size:11px}
+#devB{display:none}.demo #devB{display:inline-block}
+.sheet .body{overflow:hidden}
+</style></head>
+<body>
+<div id="bg"></div><div id="scan"></div>
+<div id="app" class="boot">
+ <div id="top"><i></i><span id="hd">EN ROUTE</span><div class="r"><button class="ib" id="lgB">EN</button><button class="ib" id="devB">⚙</button></div></div>
+
+ <div id="eta" class="hud"><i class="sh2"></i>
+  <div id="ring">
+   <svg class="r3" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="none" stroke="rgba(127,246,255,.35)" stroke-width=".6" stroke-dasharray="1 2.2"/></svg>
+   <svg class="r1" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(127,246,255,.55)" stroke-width="1.4" stroke-dasharray="40 8 6 8 22 14"/></svg>
+   <svg class="r2" viewBox="0 0 100 100"><circle cx="50" cy="50" r="31" fill="none" stroke="rgba(255,195,90,.7)" stroke-width="1" stroke-dasharray="3 5"/></svg>
+   <svg viewBox="0 0 100 100" style="transform:rotate(-90deg)"><circle cx="50" cy="50" r="38" fill="none" stroke="rgba(127,246,255,.12)" stroke-width="4"/><circle id="arc" cx="50" cy="50" r="38" fill="none" stroke="#7ff6ff" stroke-width="4" stroke-dasharray="238.8" stroke-dashoffset="238.8" style="filter:drop-shadow(0 0 4px #7ff6ff);transition:stroke-dashoffset 1s"/></svg>
+   <div class="v"><b id="min" class="num">--</b><small id="lMin">MIN</small></div></div>
+  <div class="info"><div class="to" id="dest">—</div><div class="dl"><span id="lA">DIST</span><b id="vA">—</b><span id="lB">ETA</span><b id="vB">—</b><span id="lC">SPD</span><b id="vC">—</b></div>
+   <div id="track"><i id="tf"></i><u id="tu"></u></div></div>
+ </div>
+
+ <div id="lyr" class="hud"><i class="sh2"></i>
+  <div id="song"><div id="cv"></div><div class="t"><b id="sT">—</b><span id="sA"></span></div><span id="live">● LIVE · CAR</span></div>
+  <div id="lines"></div>
+  <div id="wave"></div>
+  <div id="tm"><span id="pos" class="num">0:00</span><div><i id="pb"></i></div><span id="dur" class="num">0:00</span></div>
+ </div>
+ <div id="nx" class="hud"><i class="sh2"></i></div>
+
+ <div id="tiles"></div>
+ <div id="rmL">🔒 <span id="rmT"></span></div>
+</div>
+
+<div class="sheet" id="sh"><div class="sh"><b id="shT"></b><span id="shS"></span></div><div class="body" id="shB"></div><button class="back" id="back">←</button></div>
+
+<div id="bye"><div class="c">MISSION COMPLETE</div><h2 id="byeT"></h2><p id="byeP"></p>
+ <div class="bt"><button class="go2" id="byeGo">🧭 <span id="byeGoT"></span></button></div><button class="byeX" id="byeX">✕</button></div>
+
+<div id="endv"><h2 id="endT"></h2><p id="endP"></p><a id="endA" href="#"></a></div>
+
+<div id="dev"><small>スタッフの確認用（仮のデータです）</small>
+ <button data-k="rinku" class="on">りんくうタウン駅</button><button data-k="kix">関空 T1</button><button data-k="hineno">日根野駅</button>
+ <button data-l="ja" class="on">日本語</button><button data-l="en">EN</button><button data-l="zh">中文</button><button data-l="ko">한국어</button>
+ <button id="dArr">▶ 到着した</button><button id="dRide">◀ 送迎中に戻す</button><button id="devX">閉じる</button></div>
+
+<script src="/depart/tl.js"></script>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const Q=new URLSearchParams(location.search);
+const KEY=Q.get("k")||"",ROOM=(Q.get("r")||"").replace(/[^\w-]/g,""),DEMO=["rinku","kix","hineno"].includes(Q.get("demo"))?Q.get("demo"):null;
+const LANGS=["ja","en","zh","ko"];
+let L=LANGS.includes(Q.get("lang"))?Q.get("lang"):(()=>{const n=(navigator.language||"en").toLowerCase();return n.startsWith("ja")?"ja":n.startsWith("zh")?"zh":n.startsWith("ko")?"ko":"en"})();
+const TL=window.TL||null;
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- 文言 ---------- */
+const T={
+ ja:{hd:"移動中",hdA:"到着",min:"分",left:"残り",eta:"到着",spd:"速度",drop:"降車",open:"〜",rm:"お部屋の操作は終了しました（チェックアウト済み）",back:"← もどる",tap:"ひらく",
+  tr:"次の電車",way:"降りたら",fl:"フライト",steps:"ステップ",live:"● LIVE · 車内",noSong:"車内の音楽を待っています…",noLrc:"この曲の歌詞はありません",
+  inMin:"%m 分後",now:"まもなく",best:"おすすめ",ok:"間に合う",no:"間に合わない",ltd:"特急券が別に必要",more:"全部の時刻表・運賃を見る",noTr:"このあとの電車は見つかりませんでした",
+  holo:"🛰 ホログラムで道順を見る",map:"🗺 地図で見る",flT:"出発",ck:"チェックインの目安",tm:"ターミナル",fLeft:"出発まで",ckN:"国際線は出発の 1 時間前までにチェックインを（目安）",
+  nxTr:"次のおすすめの電車",nxFl:"あなたのフライト",nxWay:"降りたあとの道順",until:"このページは %t まで見られます",
+  byeT:"いってらっしゃい",byeP:"Crane Nest にお泊まりいただき、ありがとうございました。<br>またお会いしましょう。",byeGo:"道順を見る",
+  endT:"旅立ちモードは終わりました",endP:"よい旅を。またお会いしましょう。",endA:"コンシェルジュへ",
+  dest:{rinku:"りんくうタウン駅",r833:"りんくうタウン",hineno:"日根野駅",kix:"関西空港 T1",kix2:"関西空港 T2",other:"目的地"},
+  W:{
+   rinku:[["5 番出口の前で降車","降りたら、すぐ横のガラスのエレベーターで 2 階へ"],["2 階のデッキをまっすぐ","そのまま駅の方へ歩きます（約 2 分）"],["改札 → 関西空港方面のホーム","JR・南海とも、券売機で「関西空港」までのきっぷを"]],
+   rinkuNk:[["5 番出口の前で降車","降りたら、すぐ横のガラスのエレベーターで 2 階へ"],["2 階のデッキをまっすぐ","そのまま駅の方へ歩きます（約 2 分）"],["南海の改札 → なんば方面","券売機できっぷを。ホームは案内板で確認してください"]],
+   hineno:[["駅前のロータリーで降車","降りたら駅の入口へ"],["JR の改札","ICカードか、券売機できっぷを"],["ホームは電光掲示板で確認","行き先と発車時刻を確かめてから乗ってください"]],
+   kix:[["4 階 出発ロビーで降車","降りて中に入ると、すぐ国際線の出発ロビー"],["航空会社のカウンターへ","案内板で、便名のカウンター（A〜H）を確認"],["保安検査 · 出国","チェックインが終わったら、早めに中へ"]],
+   kix2:[["第 2 ターミナルで降車","降りて中に入ると、すぐチェックインカウンター"],["航空会社のカウンターへ","案内板で便名を確認"],["保安検査 · 出国","チェックインが終わったら、早めに中へ"]],
+   other:[["降りた場所","まわりの案内板を見てください"]]}},
+ en:{hd:"EN ROUTE",hdA:"ARRIVED",min:"MIN",left:"DIST",eta:"ETA",spd:"SPD",drop:"DROP",open:"UNTIL",rm:"Room controls closed (checked out)",back:"← Back",tap:"OPEN",
+  tr:"Next train",way:"After drop-off",fl:"Flight",steps:"STEPS",live:"● LIVE · CAR",noSong:"Waiting for the music in the car…",noLrc:"No lyrics for this song",
+  inMin:"in %m min",now:"now",best:"Best",ok:"OK",no:"Too soon",ltd:"Limited express ticket needed",more:"Full timetable & fares",noTr:"No more trains found",
+  holo:"🛰 See the route in hologram",map:"🗺 Open the map",flT:"Departure",ck:"Check-in by",tm:"Terminal",fLeft:"Departs in",ckN:"For international flights, check in at least 1 hour before departure (guide)",
+  nxTr:"Recommended next train",nxFl:"Your flight",nxWay:"The way after drop-off",until:"This page is available until %t",
+  byeT:"Have a great trip",byeP:"Thank you for staying at Crane Nest.<br>We hope to see you again.",byeGo:"Show the way",
+  endT:"Travel mode has ended",endP:"Have a wonderful journey. See you again.",endA:"Go to Concierge",
+  dest:{rinku:"RINKU TOWN STN",r833:"RINKU TOWN",hineno:"HINENO STN",kix:"KANSAI AIRPORT T1",kix2:"KANSAI AIRPORT T2",other:"DESTINATION"},
+  W:{
+   rinku:[["Drop-off at Exit 5","Take the glass elevator right next to you up to 2F"],["Walk straight along the 2F deck","Head toward the station (about 2 min)"],["Ticket gates → Kansai Airport platform","JR or Nankai: buy a ticket to “Kansai Airport” at the machine"]],
+   rinkuNk:[["Drop-off at Exit 5","Take the glass elevator right next to you up to 2F"],["Walk straight along the 2F deck","Head toward the station (about 2 min)"],["Nankai gates → for Namba","Buy a ticket at the machine; check the platform on the signs"]],
+   hineno:[["Drop-off at the station rotary","Walk to the station entrance"],["JR ticket gates","Use an IC card or buy a ticket at the machine"],["Check the departure board","Confirm the destination and time before boarding"]],
+   kix:[["Drop-off at 4F Departures","Step inside — you're in the international departure lobby"],["Go to your airline's counter","Find your flight's counter (A–H) on the boards"],["Security · Immigration","After check-in, go through early"]],
+   kix2:[["Drop-off at Terminal 2","Step inside — the check-in counters are right there"],["Go to your airline's counter","Find your flight on the boards"],["Security · Immigration","After check-in, go through early"]],
+   other:[["Drop-off point","Please follow the local signs"]]}},
+ zh:{hd:"前往中",hdA:"已到达",min:"分钟",left:"剩余",eta:"到达",spd:"速度",drop:"下车",open:"截至",rm:"房间操作已结束（已退房）",back:"← 返回",tap:"点开",
+  tr:"下一班电车",way:"下车后",fl:"航班",steps:"步骤",live:"● LIVE · 车内",noSong:"等待车内音乐…",noLrc:"这首歌没有歌词",
+  inMin:"%m 分钟后",now:"即将发车",best:"推荐",ok:"来得及",no:"来不及",ltd:"需另购特急券",more:"查看全部时刻表和票价",noTr:"没有找到之后的电车",
+  holo:"🛰 用全息影像看路线",map:"🗺 打开地图",flT:"起飞",ck:"建议值机时间",tm:"航站楼",fLeft:"距离起飞",ckN:"国际航班请在起飞前 1 小时以前办理值机（参考）",
+  nxTr:"推荐的下一班电车",nxFl:"您的航班",nxWay:"下车后的路线",until:"此页面可查看至 %t",
+  byeT:"一路平安",byeP:"感谢您入住 Crane Nest。<br>期待下次再见。",byeGo:"查看路线",
+  endT:"旅行模式已结束",endP:"祝您旅途愉快，期待再会。",endA:"前往礼宾服务",
+  dest:{rinku:"临空城站",r833:"临空城",hineno:"日根野站",kix:"关西机场 T1",kix2:"关西机场 T2",other:"目的地"},
+  W:{
+   rinku:[["在 5 号出口前下车","下车后乘旁边的玻璃电梯到 2 楼"],["沿 2 楼平台直走","往车站方向走（约 2 分钟）"],["检票口 → 往关西机场的站台","JR、南海都可以，在售票机买到「関西空港」的车票"]],
+   rinkuNk:[["在 5 号出口前下车","下车后乘旁边的玻璃电梯到 2 楼"],["沿 2 楼平台直走","往车站方向走（约 2 分钟）"],["南海检票口 → 往难波","在售票机买票，站台请看指示牌"]],
+   hineno:[["在车站前的环岛下车","走到车站入口"],["JR 检票口","用 IC 卡，或在售票机买票"],["看电子显示屏确认站台","确认目的地和发车时间后再上车"]],
+   kix:[["在 4 楼出发层下车","进门就是国际线出发大厅"],["前往航空公司柜台","在指示牌上确认航班的柜台（A〜H）"],["安检 · 出境","值机后请尽早进入"]],
+   kix2:[["在第 2 航站楼下车","进门就是值机柜台"],["前往航空公司柜台","在指示牌上确认航班"],["安检 · 出境","值机后请尽早进入"]],
+   other:[["下车地点","请看周围的指示牌"]]}},
+ ko:{hd:"이동 중",hdA:"도착",min:"분",left:"남음",eta:"도착",spd:"속도",drop:"하차",open:"까지",rm:"객실 조작 종료 (체크아웃 완료)",back:"← 돌아가기",tap:"열기",
+  tr:"다음 열차",way:"하차 후",fl:"항공편",steps:"단계",live:"● LIVE · 차내",noSong:"차 안 음악을 기다리는 중…",noLrc:"이 노래는 가사가 없어요",
+  inMin:"%m분 후",now:"곧 출발",best:"추천",ok:"가능",no:"어려움",ltd:"특급권 별도 필요",more:"전체 시간표·요금 보기",noTr:"이후 열차를 찾지 못했어요",
+  holo:"🛰 홀로그램으로 길 보기",map:"🗺 지도 열기",flT:"출발",ck:"체크인 권장",tm:"터미널",fLeft:"출발까지",ckN:"국제선은 출발 1시간 전까지 체크인하세요 (참고)",
+  nxTr:"추천 다음 열차",nxFl:"고객님의 항공편",nxWay:"하차 후 가는 길",until:"이 페이지는 %t까지 볼 수 있어요",
+  byeT:"좋은 여행 되세요",byeP:"Crane Nest에 머물러 주셔서 감사합니다.<br>또 만나요.",byeGo:"길 안내 보기",
+  endT:"여행 모드가 끝났어요",endP:"즐거운 여행 되세요. 또 만나요.",endA:"컨시어지로",
+  dest:{rinku:"린쿠타운역",r833:"린쿠타운",hineno:"히네노역",kix:"간사이공항 T1",kix2:"간사이공항 T2",other:"목적지"},
+  W:{
+   rinku:[["5번 출구 앞에서 하차","내리면 바로 옆 유리 엘리베이터로 2층에"],["2층 데크를 따라 직진","역 쪽으로 걸어가요 (약 2분)"],["개찰구 → 간사이공항 방면 승강장","JR·난카이 모두 발권기에서 「関西空港」행 승차권을"]],
+   rinkuNk:[["5번 출구 앞에서 하차","내리면 바로 옆 유리 엘리베이터로 2층에"],["2층 데크를 따라 직진","역 쪽으로 걸어가요 (약 2분)"],["난카이 개찰구 → 난바 방면","발권기에서 승차권을, 승강장은 안내판에서 확인"]],
+   hineno:[["역 앞 로터리에서 하차","역 입구로 가세요"],["JR 개찰구","IC 카드 또는 발권기에서 승차권을"],["전광판에서 승강장 확인","행선지와 시간을 확인하고 타세요"]],
+   kix:[["4층 출발 로비에서 하차","들어가면 바로 국제선 출발 로비"],["항공사 카운터로","안내판에서 항공편 카운터 (A〜H) 확인"],["보안검색 · 출국","체크인 후 일찍 들어가세요"]],
+   kix2:[["제2터미널에서 하차","들어가면 바로 체크인 카운터"],["항공사 카운터로","안내판에서 항공편 확인"],["보안검색 · 출국","체크인 후 일찍 들어가세요"]],
+   other:[["하차 지점","주변 안내판을 확인해 주세요"]]}},
+};
+const LGN={ja:"日本語",en:"EN",zh:"中文",ko:"한국어"};
+const LOC={ja:"ja-JP",en:"en-US",zh:"zh-CN",ko:"ko-KR"};
+const hm=ms=>{try{return new Date(ms).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tokyo"})}catch(e){const d=new Date(ms+9*3600e3);return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")}};
+const mmss=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const minHM=m=>{m=Math.round(m);return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
+
+/* ---------- 効果音 (マナーモードでも鳴る) ---------- */
+const SFX=(()=>{let ac=null;const buf={},SRC={tap:"/depart/sfx/tap.mp3",open:"/depart/sfx/open.mp3",ok:"/depart/sfx/ok.mp3",tick:"/depart/sfx/tick.mp3"};
+ const ctx=()=>{try{const S=navigator.audioSession;if(S&&S.type!=="playback")S.type="playback"}catch(e){}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume()}catch(e){}return ac};
+ const load=async k=>{if(buf[k])return buf[k];const a=ctx();if(!a)return null;const r=await fetch(SRC[k]);const b=await r.arrayBuffer();buf[k]=await new Promise((ok,ng)=>a.decodeAudioData(b,ok,ng));return buf[k]};
+ document.addEventListener("pointerdown",()=>{ctx();Object.keys(SRC).forEach(k=>load(k).catch(()=>{}))},{once:true});
+ return{play(k,v){const a=ctx();if(!a)return;load(k).then(b=>{if(!b)return;const s=a.createBufferSource(),g=a.createGain();g.gain.value=v||.8;s.buffer=b;s.connect(g);g.connect(a.destination);s.start()}).catch(()=>{})}}})();
+
+/* ---------- 状態 ---------- */
+let S=null,skew=0,track=null,lrc=[],openId=null,wasRide=null,ended=false,pollT=0;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const now=()=>Date.now()+skew;
+
+function parseLrc(t){const out=[];if(!t)return out;
+ for(const line of String(t).split(/\r?\n/)){const tags=[...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];if(!tags.length)continue;const txt=line.replace(/\[[^\]]*\]/g,"").trim();
+  for(const m of tags)out.push({t:+m[1]*60+ +m[2],x:txt})}
+ return out.sort((a,b)=>a.t-b.t).filter(l=>l.x)}
+function npPos(){const np=S&&S.np;if(!np)return 0;let p=np.pos+(np.on?Math.max(0,now()-np.at)/1000:0);if(np.dur>0)p=Math.min(np.dur,p);return Math.max(0,p)}
+
+/* ---------- 電車 ---------- */
+const WALK={rinku:7,r833:9,hineno:5};
+function trains(n){
+ if(!TL||!S||!S.train)return[];
+ const tr=S.train,sts=(TL.TRAIN_TIMETABLE[tr.st]||[]).filter(s=>!tr.op||s.op===tr.op);
+ const dirId=tr.dir==="ct"?"up":tr.dir;
+ const one=sts.map(s=>({...s,dirs:s.dirs.filter(d=>d.id===dirId)})).filter(s=>s.dirs.length);
+ const j=TL.jstNow(now());
+ // 着く時刻 + 歩く時間より前の電車は「間に合わない」
+ const ready=S.phase==="ride"&&S.eta?j.min+S.eta.min+(WALK[S.place]||6):S.phase==="after"&&S.ended?Math.max(j.min,TL.jstNow(S.ended).min+(WALK[S.place]||6)):j.min;
+ const list=TL.nextTrains(one,j.min-1,j.hol,(n||5)+4).filter(x=>x.dep>=j.min-0.5);
+ let best=-1;list.forEach((x,i)=>{x.ltd=/^(rp|hr|kw)$/.test(x.type);x.can=x.dep>=ready;if(best<0&&x.can&&!x.ltd)best=i});
+ list.forEach((x,i)=>x.best=i===best);
+ // 間に合わない電車は 1 本だけ残す
+ const firstCan=list.findIndex(x=>x.can);const cut=firstCan>0?firstCan-1:0;
+ return list.slice(cut,cut+(n||5)).map(x=>({...x,inMin:x.dep-j.min}));
+}
+const typeName=t=>TL?TL.typeName(t,L):t,stName=s=>TL?TL.stName(s,L):s,typeColor=t=>TL&&TL.TRAIN_TYPES[t]?TL.TRAIN_TYPES[t].c:"#7ff6ff";
+
+/* ---------- 道順 ---------- */
+function wayKey(){if(!S)return"other";const p=S.place;if(p==="rinku")return S.train&&S.train.op==="nk"?"rinkuNk":"rinku";return T.ja.W[p]?p:"other"}
+function holoUrl(){if(!S)return null;const p=S.place,d=S.drop||{};
+ const kix=p==="kix"||p==="kix2",rinkuAir=p==="rinku"&&!(S.train&&S.train.op==="nk");
+ if(!kix&&!rinkuAir)return null;
+ const q=new URLSearchParams({guest:"1",l:{ja:"ja",en:"en",zh:"zh-hans",ko:"ko"}[L],m:kix?"car":"train"});
+ const tm=p==="kix2"?"t2":p==="kix"?"t1":d.terminal==="2"?"t2":d.terminal==="1"?"t1":"";if(tm)q.set("d",tm);
+ if(d.pax&&d.pax>=1&&d.pax<=8)q.set("n",String(d.pax));
+ return "/airport/guide.html#"+q.toString()}
+function mapUrl(){const n=S&&(S.placeName||T.ja.dest[S.place]);return n?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(n):null}
+function transitUrl(){if(!S||!S.train)return null;const t=S.train,d=S.drop||{};const q=new URLSearchParams({st:t.st,dir:t.dir,lang:L,back:location.pathname+location.search});
+ if(t.op)q.set("op",t.op);if(d.pax)q.set("pax",String(d.pax));if(d.flightAt)q.set("flight",d.flightAt);return "/cabin/transit/index.html?"+q.toString()}
+
+/* ---------- 描画 ---------- */
+function destName(){const x=T[L];return S?(x.dest[S.place]||S.placeName||x.dest.other):"—"}
+function render(){
+ if(!S)return;const x=T[L],ride=S.phase==="ride";
+ document.documentElement.lang=L==="zh"?"zh-CN":L;
+ $("app").classList.toggle("after",!ride);
+ $("hd").textContent=ride?x.hd:x.hdA;$("rmT").textContent=x.rm;$("lgB").textContent=LGN[L];
+ $("dest").textContent=destName();$("back").textContent=x.back;
+ if(ride){const e=S.eta;
+  $("min").textContent=e?String(e.min):"--";$("lMin").textContent=x.min;
+  $("lA").textContent=x.left;$("vA").textContent=e?(e.remM/1000).toFixed(1)+" km":"—";
+  $("lB").textContent=x.eta;$("vB").textContent=e?hm(now()+e.min*60e3):"—";
+  $("lC").textContent=x.spd;$("vC").textContent=e&&e.kmh!=null?Math.round(e.kmh)+" km/h":"—";
+  const f=e?Math.min(1,Math.max(.03,1-e.remM/Math.max(1,e.totalM))):.03;
+  $("arc").style.strokeDashoffset=238.8*(1-f);$("tf").style.width=f*100+"%";$("tu").style.left=f*100+"%";
+ }else{
+  $("min").textContent="✓";$("lMin").textContent=x.hdA;
+  $("lA").textContent=x.drop;$("vA").textContent=S.ended?hm(S.ended):"—";
+  $("lB").textContent=x.open;$("vB").textContent=hm(S.until);
+  $("lC").textContent="";$("vC").textContent="";
+  $("arc").style.strokeDashoffset=0;$("tf").style.width="100%";$("tu").style.left="100%";
+  renderNext();
+ }
+ $("live").textContent=x.live;$("byeT").textContent=x.byeT;$("byeP").innerHTML=x.byeP;$("byeGoT").textContent=x.byeGo;
+ $("endT").textContent=x.endT;$("endP").textContent=x.endP;$("endA").textContent=x.endA;
+ renderSong();tiles();if(openId)sheet(openId,true);
+}
+function renderSong(){
+ const x=T[L];
+ if(!S||!S.np||!track){$("sT").textContent="♪";$("sA").textContent="";$("cv").innerHTML="";$("lines").innerHTML=`<p class="wait">${esc(x.noSong)}</p>`;$("dur").textContent="0:00";return}
+ $("sT").textContent=track.title||"♪";$("sA").textContent=track.artist||"";
+ $("cv").innerHTML=track.cover?`<img src="${esc(track.cover)}" alt="">`:"";
+ $("dur").textContent=mmss(S.np.dur);lyr(true);
+}
+let lastLi=-2;
+function lyr(force){
+ if(!S||!S.np||!track)return;const p=npPos();
+ $("pos").textContent=mmss(p);$("pb").style.width=(S.np.dur>0?p/S.np.dur*100:0)+"%";
+ $("wave").style.opacity=S.np.on?1:.3;
+ if(!lrc.length){if(force||lastLi!==-1){$("lines").innerHTML=`<p class="cu">${esc(track.title||"♪")}</p><p class="nx">${esc(T[L].noLrc)}</p>`;lastLi=-1}return}
+ let i=-1;for(let k=0;k<lrc.length;k++){if(lrc[k].t<=p+.25)i=k;else break}
+ if(i===lastLi&&!force)return;lastLi=i;
+ const pv=i>0?lrc[i-1].x:"",cu=i>=0?lrc[i].x:"♪",nx=lrc[i+1]?lrc[i+1].x:"";
+ $("lines").innerHTML=`<p class="pv">${esc(pv)}</p><p class="cu">${esc(cu)}</p><p class="nx">${esc(nx)}</p>`;
+}
+function renderNext(){
+ const x=T[L];let h="";
+ const L5=S.train?trains(5):[],tl=L5.find(t=>t.best)||L5.find(t=>t.can)||null;
+ const fa=S.drop&&S.drop.flightAt?Date.parse(S.drop.flightAt):NaN;
+ if(tl){h=`<div class="k">${esc(x.nxTr)}</div><div class="big"><b class="num">${minHM(tl.dep)}</b><span>${esc(typeName(tl.type))}</span></div><div class="sub">→ <b>${esc(stName(tl.to))}</b> · ${esc(TL?TL.OP_NAME[tl.st.op][L]:"")}</div><div class="cd">${esc(tl.inMin<1?x.now:x.inMin.replace("%m",Math.round(tl.inMin)))}</div>`}
+ else if(isFinite(fa)){const l=Math.max(0,fa-now());h=`<div class="k">${esc(x.nxFl)}</div><div class="big"><b class="num">${hm(fa)}</b><span>${esc(S.drop.flightNo||"")}</span></div><div class="sub">${esc(x.fLeft)} <b class="num">${Math.floor(l/3600e3)}:${String(Math.floor(l%3600e3/60e3)).padStart(2,"0")}</b></div>`}
+ else{const w=T[L].W[wayKey()][0];h=`<div class="k">${esc(x.nxWay)}</div><div class="big"><span>${esc(w[0])}</span></div><div class="sub">${esc(w[1])}</div>`}
+ h+=`<div class="sub" style="font-size:12.5px">${esc(x.until.replace("%t",hm(S.until)))}</div>`;
+ $("nx").innerHTML='<i class="sh2"></i>'+h;
+}
+function tiles(){
+ const x=T[L],A=[],ride=S.phase==="ride";
+ if(S.train){const t=trains(3).find(t=>t.best)||trains(1)[0];A.push({id:"tr",ic:"🚆",k:x.tr,v:t?minHM(t.dep):"—",s:t?typeName(t.type)+" → "+stName(t.to):x.noTr,hot:ride})}
+ const W=x.W[wayKey()];A.push({id:"way",ic:"🧭",k:x.way,v:W.length+' <small>'+esc(x.steps)+'</small>',raw:1,s:W[0][0],hot:!S.train&&ride});
+ const fa=S.drop&&S.drop.flightAt?Date.parse(S.drop.flightAt):NaN;
+ if(isFinite(fa)||(S.drop&&S.drop.flightNo))A.push({id:"fl",ic:"✈",k:x.fl,v:isFinite(fa)?hm(fa):"—",s:(S.drop.flightNo||"")+(S.drop.terminal?" · T"+S.drop.terminal:"")});
+ $("tiles").style.gridTemplateColumns=`repeat(${A.length},minmax(0,1fr))`;
+ $("tiles").innerHTML=A.map(a=>`<button class="tile hud ${a.hot?"hot":""}" data-o="${a.id}"><span class="go">${esc(x.tap)} ›</span><span class="ic">${a.ic}</span><span class="k">${esc(a.k)}</span><span class="v">${a.raw?a.v:esc(a.v)}</span><span class="s">${esc(a.s)}</span></button>`).join("");
+ document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{SFX.play("open");sheet(b.dataset.o)});
+}
+function sheet(id,re){
+ openId=id;const x=T[L];let h="";
+ if(id==="tr"){$("shT").textContent=x.tr;const tr=S.train;$("shS").textContent=TL&&tr?(stName(TL.TRAIN_TIMETABLE[tr.st]?.[0]?.name||"")):"";
+  const L5=trains(5);
+  h=L5.length?L5.map(t=>`<div class="row hud ${t.can?"":"past"}"><div class="tt">${minHM(t.dep)}<small>${esc(t.inMin<1?x.now:x.inMin.replace("%m",Math.round(t.inMin)))}</small></div><div class="mm"><b><span class="op" style="background:${esc(typeColor(t.type))}">${esc(TL.OP_NAME[t.st.op][L])}</span>${esc(typeName(t.type))}</b>→ ${esc(stName(t.to))}${t.ltd?" · "+esc(x.ltd):""}</div><span class="pill ${!t.can?"no":t.best?"best":"ok"}">${esc(!t.can?x.no:t.best?x.best:x.ok)}</span></div>`).join(""):`<div class="empty">${esc(x.noTr)}</div>`;
+  const u=transitUrl();if(u)h+=`<a class="more" href="${esc(u)}">${esc(x.more)} ›</a>`}
+ if(id==="way"){$("shT").textContent=x.way;$("shS").textContent=destName();
+  h=x.W[wayKey()].map(([a,b],i)=>`<div class="step hud"><div class="n">${i+1}</div><div><b>${esc(a)}</b><span>${esc(b)}</span></div></div>`).join("");
+  const hu=holoUrl(),mu=mapUrl();if(hu)h+=`<a class="more pri" href="${esc(hu)}">${esc(x.holo)}</a>`;else if(mu)h+=`<a class="more" href="${esc(mu)}" target="_blank" rel="noopener">${esc(x.map)}</a>`}
+ if(id==="fl"){const d=S.drop||{},fa=d.flightAt?Date.parse(d.flightAt):NaN;$("shT").textContent=x.fl;$("shS").textContent="KIX"+(d.terminal?" T"+d.terminal:"");
+  const l=isFinite(fa)?Math.max(0,fa-now()):null;
+  h=`<div class="fl hud"><div><div class="no">${esc(d.flightNo||"✈")}</div><div class="to">${esc(x.flT)}</div></div><div class="tm"><b>${isFinite(fa)?hm(fa):"—"}</b><span>${l!=null?esc(x.fLeft)+" "+Math.floor(l/3600e3)+":"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):""}</span></div></div>
+   <div class="fg"><div class="hud"><small>${esc(x.ck)}</small><b>${isFinite(fa)?hm(fa-3600e3):"—"}</b></div><div class="hud"><small>${esc(x.tm)}</small><b>${d.terminal?"T"+esc(d.terminal):"—"}</b></div><div class="hud"><small>${esc(x.fLeft)}</small><b>${l!=null?Math.floor(l/3600e3)+"h"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):"—"}</b></div></div>
+   <div class="tip hud">${esc(x.ckN)}</div>`}
+ $("shB").innerHTML=h;if(!re)$("sh").classList.add("on");
+}
+$("back").onclick=()=>{SFX.play("tap",.6);openId=null;$("sh").classList.remove("on")};
+
+/* ---------- お別れ (到着したとき 1 回) ---------- */
+function bye(){const k="dep-bye-"+(S&&S.started);if(store.get(k))return;store.set(k,"1");$("bye").classList.add("on");SFX.play("ok",.7)}
+$("byeX").onclick=()=>{SFX.play("tap",.6);$("bye").classList.remove("on")};
+$("bye").onclick=e=>{if(e.target===$("bye"))$("bye").classList.remove("on")};
+$("byeGo").onclick=()=>{$("bye").classList.remove("on");SFX.play("open");sheet("way")};
+
+/* ---------- 言語 ---------- */
+$("lgB").onclick=()=>{SFX.play("tap",.6);L=LANGS[(LANGS.indexOf(L)+1)%4];store.set("dep-lang",L);syncDev();render()};
+{const sv=store.get("dep-lang");if(LANGS.includes(sv))L=sv}
+
+/* ---------- サーバーから ---------- */
+function apply(d){
+ if(!d||!d.on){if(S||DEMO){finish()}else goConcierge();return}
+ skew=(d.now||Date.now())-Date.now();
+ if(d.track){track=d.track;lrc=parseLrc(track.lrc);lastLi=-2}
+ if(!d.np){track=null;lrc=[]}
+ else if(track&&track.id!==d.np.id){track=null;lrc=[]}
+ S=d;
+ if(wasRide===true&&d.phase==="after")bye();
+ if(wasRide===null&&d.phase==="after")bye();
+ wasRide=d.phase==="ride";
+ render();
+}
+function goConcierge(){location.replace(ROOM?`/g/${encodeURIComponent(ROOM)}?k=${encodeURIComponent(KEY)}&classic=1`:"/")}
+function finish(){if(ended)return;ended=true;clearTimeout(pollT);$("endA").href=ROOM?`/g/${encodeURIComponent(ROOM)}?k=${encodeURIComponent(KEY)}&classic=1`:"/";render();$("endv").classList.add("on")}
+async function poll(){
+ clearTimeout(pollT);if(ended||DEMO)return;
+ try{const q=new URLSearchParams({k:KEY});if(track)q.set("np",track.id);
+  const r=await fetch("/api/depart?"+q,{cache:"no-store"});
+  if(r.status===401){goConcierge();return}
+  const d=await r.json();apply(d);
+ }catch(e){}
+ pollT=setTimeout(poll,S&&S.phase==="after"?60000:8000);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
+
+/* ---------- スタッフの確認用 (仮のデータ) ---------- */
+let demoK=DEMO,demoAfter=false,demoT0=Date.now();
+const DEMO_LRC="[00:00.00]♪\n[00:04.00]Morning light across the water\n[00:09.00]A quiet road, an open sky\n[00:14.00]Every mile a little closer\n[00:19.00]To the place where we said goodbye\n[00:24.00]Keep the window down a moment\n[00:29.00]Let the sea air say your name\n[00:34.00]Every road leads somewhere new\n[00:39.00]And I will come this way again\n";
+function demoState(){
+ const n=Date.now(),el=(n-demoT0)/1000,P={rinku:{tot:6400,base:10},kix:{tot:21800,base:19},hineno:{tot:2600,base:7}}[demoK];
+ const f=Math.min(.97,el/(P.base*60/6)),rem=P.tot*(1-f);
+ const st={on:true,phase:demoAfter?"after":"ride",until:n+(demoAfter?3*3600e3:15*60e3),ended:demoAfter?n-60e3:null,started:demoT0,place:demoK,placeName:null,lang:L,roomSlug:"demo",
+  eta:demoAfter?null:{remM:Math.round(rem),totalM:P.tot,min:Math.max(1,Math.ceil(P.base*rem/P.tot)),kmh:38+Math.round(Math.abs(Math.sin(el/7))*22),stale:false},
+  np:demoAfter?null:{id:"demo",pos:el%44,dur:44,on:true,at:n},track:null,
+  drop:demoK==="kix"?{terminal:"1",flightAt:new Date(n+3*3600e3).toISOString(),flightNo:"CI 153",intent:null,pax:2}:{terminal:"1",flightAt:new Date(n+4*3600e3).toISOString(),flightNo:"CX 507",intent:"airport",pax:2},
+  train:demoK==="rinku"?{st:"rinku",dir:"ap",op:null}:demoK==="hineno"?{st:"hineno",dir:"ap",op:null}:null,now:n};
+ if(!track&&!demoAfter){st.track={id:"demo",title:"Morning Light (sample)",artist:"Crane Nest",cover:null,lrc:DEMO_LRC}}
+ return st;
+}
+function syncDev(){document.querySelectorAll("[data-l]").forEach(y=>y.classList.toggle("on",y.dataset.l===L));document.querySelectorAll("[data-k]").forEach(y=>y.classList.toggle("on",y.dataset.k===demoK))}
+if(DEMO){
+ document.documentElement.classList.add("demo");
+ $("devB").onclick=()=>$("dev").classList.add("on");$("devX").onclick=()=>$("dev").classList.remove("on");
+ document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{demoK=b.dataset.k;demoT0=Date.now();demoAfter=false;track=null;wasRide=null;syncDev();apply(demoState())});
+ document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{L=b.dataset.l;syncDev();render()});
+ $("dArr").onclick=()=>{$("dev").classList.remove("on");demoAfter=true;try{localStorage.removeItem("dep-bye-"+demoT0)}catch(e){}apply(demoState())};
+ $("dRide").onclick=()=>{demoAfter=false;track=null;wasRide=null;apply(demoState())};
+ syncDev();apply(demoState());
+ setInterval(()=>{if(!ended)apply(demoState())},6000);
+}else if(!KEY){goConcierge()}else poll();
+
+/* 歌詞・時間は 0.5 秒ごと (サーバーには 8 秒ごと) */
+$("wave").innerHTML=Array.from({length:24},(_,i)=>`<i style="animation-delay:${(i*37%100)/100}s;animation-duration:${.7+(i*53%60)/100}s"></i>`).join("");
+setInterval(()=>{if(S&&S.phase==="ride")lyr(false)},500);
+setInterval(()=>{if(S&&!openId)tiles();if(S&&S.phase==="after")renderNext()},30000);
+setTimeout(()=>$("app").classList.remove("boot"),1500);
+})();
+
+</script>
+</body></html>
