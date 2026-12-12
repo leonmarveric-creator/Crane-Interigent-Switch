@@ -809,20 +809,21 @@ const RK2=(()=>{
   const ell=(A,cx,cy,cz,r,n=40)=>{for(let k=0;k<n;k++){const a=k/n*Math.PI*2,b=(k+1)/n*Math.PI*2;A.push(cx+Math.cos(a)*r,cy,cz+Math.sin(a)*r,cx+Math.cos(b)*r,cy,cz+Math.sin(b)*r)}};
   /* road + sidewalk; hotel tower at the corner */
   {const L=[];for(let x=100;x<240;x+=6)L.push(x,.03,24,x+3,.03,24);L.push(100,.03,20,240,.03,20,100,.05,27.2,240,.05,27.2);g.add(segs(L,0xffffff,.35));
-   const S=[];for(let x=176;x<=200;x+=1.2)S.push(x,.02,27.2,x,.02,33);for(let z=27.2;z<=33;z+=1.2)S.push(176,.02,z,200,.02,z);g.add(segs(S,0xc9a27a,.12))}
+   const S=[];for(let x=176;x<=200;x+=1.2)S.push(x,.02,14.2,x,.02,20);for(let z=14.2;z<=20;z+=1.2)S.push(176,.02,z,200,.02,z);g.add(segs(S,0xc9a27a,.12))}
   box(28,90,30,214,0,49,C_BRICK,.02,.3);{const L=[];for(let y=4;y<90;y+=3)L.push(200,y,34,200,y,64);g.add(segs(L,C_BRICK,.16))}
   const htS=sign(t=>[[t.r2_hotel,44,"#ffd8c4"]],{c:"#d08a6a",w:420,h:100,sx:4.4});htS.position.set(199.6,24,49);g.add(htS);
   /* round white elevator shaft; glass booth on its −X side (door faces −X) at 1F and 2F */
-  const EV=V(198,0,36);
+  const EV=V(198,0,11.2); /* 道路の反対側 (Crane Nest へ戻る車線の左側) */
   {const L=[];for(const y of[0,2,4,6,8,10.4])ell(L,EV.x,y,EV.z,2.3);for(let k=0;k<12;k++){const a=k/12*Math.PI*2;L.push(EV.x+Math.cos(a)*2.3,0,EV.z+Math.sin(a)*2.3,EV.x+Math.cos(a)*2.3,10.4,EV.z+Math.sin(a)*2.3)}g.add(segs(L,0xffffff,.75));
    const cyl=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,10.4,32,1,true),fmat(0xffffff,.06));cyl.position.set(EV.x,5.2,EV.z);g.add(cyl);
    box(2.8,2.6,2.6,EV.x-3,0,EV.z,C_GLASS,.07,.9);box(2.8,2.7,2.6,EV.x-3,F,EV.z,C_GLASS,.07,.9)}
   const cab=box(1.6,2.2,1.6,EV.x-3,0,EV.z,C_TRAIN,.12,1);
-  const evS=sign(t=>[["EV",90,"#ffffff"],[t.r2_ev,34,"#9fdcf0"]],{c:"#5fd8ff",w:300,h:200,sx:2});evS.position.set(EV.x-3,3.6,EV.z-2.4);g.add(evS);
-  /* 2F deck by the elevator + walkway (+Z) to the building; stairs down to the road side */
-  {const L=[];for(let x=186;x<=200;x+=2)L.push(x,F,30,x,F,42);for(let z=30;z<=42;z+=2)L.push(186,F,z,200,F,z);for(let z=42;z<=68;z+=2)L.push(188.5,F,z,195.5,F,z);L.push(188.5,F,42,188.5,F,68,195.5,F,42,195.5,F,68);g.add(segs(L,C_HOLO,.22));
-   g.add(segs([188.5,F+1.1,42,188.5,F+1.1,68,195.5,F+1.1,42,195.5,F+1.1,68,186,F+1.1,30,186,F+1.1,42,186,F+1.1,30,200,F+1.1,30],0xffffff,.7));
-   const T=[];for(let k=0;k<=12;k++){const f=k/12;T.push(184-f*10,F-F*f,31,184-f*10,F-F*f,34)}T.push(184,F+1,31,174,1,31,184,F+1,34,174,1,34);g.add(segs(T,0xffffff,.6))}
+  const evS=sign(t=>[["EV",90,"#ffffff"],[t.r2_ev,34,"#9fdcf0"]],{c:"#5fd8ff",w:300,h:200,sx:2});evS.position.set(EV.x-3,3.6,EV.z+2.4);g.add(evS);
+  /* 2F deck by the elevator + bridge over the road (+Z) to the building; stairs down to the pavement */
+  {const L=[];for(let x=186;x<=200;x+=2)L.push(x,F,5.2,x,F,17.2);for(let z=5.2;z<=17.2;z+=2)L.push(186,F,z,200,F,z);for(let z=17.2;z<=68;z+=2)L.push(188.5,F,z,195.5,F,z);L.push(188.5,F,17.2,188.5,F,68,195.5,F,17.2,195.5,F,68);g.add(segs(L,C_HOLO,.22));
+   g.add(segs([188.5,F+1.1,17.2,188.5,F+1.1,68,195.5,F+1.1,17.2,195.5,F+1.1,68,186,F+1.1,5.2,186,F+1.1,17.2,186,F+1.1,5.2,200,F+1.1,5.2],0xffffff,.7));
+   const B=[];for(let z=18;z<=30;z+=3)B.push(188.5,F,z,188.5,F-.6,z,195.5,F,z,195.5,F-.6,z);B.push(188.5,F-.6,17.2,188.5,F-.6,30,195.5,F-.6,17.2,195.5,F-.6,30);g.add(segs(B,C_GLASS,.5));
+   const T=[];for(let k=0;k<=12;k++){const f=k/12;T.push(202+f*10,F-F*f,13.2,202+f*10,F-F*f,16.2)}T.push(202,F+1,13.2,212,1,13.2,202,F+1,16.2,212,1,16.2);g.add(segs(T,0xffffff,.6))}
   /* the same 2F corridor, continued toward this end (X 48 → 198) */
   box(150,9,12,123,F,74,C_HOLO,.01,.4);
   {const L=[];for(let x=54;x<=194;x+=14){L.push(x,0,68.5,x,F,68.5,x,0,79.5,x,F,79.5)}g.add(segs(L,C_HOLO,.3));
@@ -833,16 +834,16 @@ const RK2=(()=>{
    for(const x of[120,121.2,122.4])box(1.1,1.9,.75,x,F,79.3,0xff9a7a,.14,.8)}
   for(const [x,m] of[[142,100],[92,50]]){const sp=sign(t=>[[t.rk_m2.replace("{m}",m),56,"#e3f6ff"]],{c:"#5fd8ff",w:460,h:100,sx:2.6});sp.position.set(x,F+3.4,78.6);g.add(sp)}
   g.updateMatrixWorld(true);const W=(x,y,z)=>g.localToWorld(V(x,y,z));
-  /* car: Crane Nest side -> past the elevator on the far lane -> U-turn -> back, stop by the Exit 5 elevator heading -X (guests step out to the left onto the pavement) */
-  const P0=STN.stop.clone(),P1=W(140,0,20.5),P2=W(200,0,20.5),P3=W(222,0,20.5);P0.y=0;
-  const ext=[];for(let k=0;k<=30;k++){const f=k/30,a=(1-f)**3,b=3*(1-f)**2*f,c=3*(1-f)*f*f,d=f**3;ext.push(P0.clone().multiplyScalar(a).addScaledVector(P1,b).addScaledVector(P2,c).addScaledVector(P3,d))}for(let k=1;k<=16;k++){const an=-Math.PI/2+Math.PI*k/16;ext.push(W(222+2.5*Math.cos(an),0,23+2.5*Math.sin(an)))}for(let k=1;k<=14;k++){const f=k/14;ext.push(W(222-34*f,0,25.5-1*f))}
+  /* car (left-hand traffic): Crane Nest -> toward the Gate Tower (passes Exit 5 on the far lane) -> U-turn just before the Gate Tower -> back toward Crane Nest, stop with the elevator on the left */
+  const P0=STN.stop.clone(),P1=W(40,0,25.6),P2=W(0,0,25.6),P3=W(-25,0,25.6);P0.y=0;
+  const ext=[];for(let k=0;k<=30;k++){const f=k/30,a=(1-f)**3,b=3*(1-f)**2*f,c=3*(1-f)*f*f,d=f**3;ext.push(P0.clone().multiplyScalar(a).addScaledVector(P1,b).addScaledVector(P2,c).addScaledVector(P3,d))}for(let k=1;k<=16;k++){const an=Math.PI/2+Math.PI*k/16;ext.push(W(-25+1.95*Math.cos(an),0,23.65+1.95*Math.sin(an)))}for(let k=1;k<=30;k++){const f=k/30,e=1-Math.pow(1-f,1.6);ext.push(W(-25+213*e,0,21.7))}
   let extL=0;for(let k=1;k<ext.length;k++)extL+=ext[k].distanceTo(ext[k-1]);
-  const w2=[[188,0,27],[190,0,32.5],[193,0,36],[195,0,36],[195,F,36],[192,F,36],[192,F,40],[192,F,66],[192,F,71]].map(q=>W(...q));
+  const w2=[[188,0,20.2],[190,0,14.7],[193,0,11.2],[195,0,11.2],[195,F,11.2],[192,F,11.2],[192,F,40],[192,F,66],[192,F,71]].map(q=>W(...q));
   const w3=[[192,F,71],[44,F,71],[42.5,F,70]].map(q=>W(...q));
   const ch=mkChev([...w2,...w3.slice(1),...RK1.w4.slice(1)],C_TRAIN);ch.l.visible=false;
   let el=0,et=0;for(let k=1;k<w2.length;k++){const l=w2[k].distanceTo(w2[k-1]);et+=l;if(k<=4)el+=l}
   return Object.assign({},RK1,{r:2,evF:el/et,g,ext,extL,w2,w3,ch,cab,EV:W(EV.x-3,0,EV.z),
-    est:{A:W(194,3,34),O:W(176,4.5,18).sub(W(194,3,34))},ov:W(188,2,24.5),esc:W(196,F+3,36),land:W(192,F+1,38),ent:W(192,F+1,68),gtE:W(192,F+1,68)});
+    est:{A:W(194,3,13.2),O:W(176,4.5,29.2).sub(W(194,3,13.2))},ov:W(188,2,21.7),esc:W(196,F+3,11.2),land:W(192,F+1,17.2),ent:W(192,F+1,68),gtE:W(192,F+1,68)});
 })();
 let RK=RK1;RK2.g.visible=false;
 const setRoute=()=>{RK=st.r==="2"?RK2:RK1;RK1.g.visible=true;RK2.g.visible=RK===RK2;RK1.ch.l.visible=RK2.ch.l.visible=false};setRoute();
