@@ -337,7 +337,7 @@ const mmss=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+String
 const minHM=m=>{m=Math.round(m);return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
 
 /* ---------- 効果音 (マナーモードでも鳴る) ---------- */
-const SFX=(()=>{let ac=null;const buf={},SRC={};["tap","open","ok","tick","part","lock","stamp","fold","hum"].forEach(k=>SRC[k]="/depart/sfx/"+k+".mp3");["open","openk","tr","way","fl"].forEach(k=>SRC["v_"+k]="/depart/vo/"+k+".mp3");let vo=null;
+const SFX=(()=>{let ac=null,bus=null;const SC=.5,DUCK=.3,VG=1.7;const busOf=a=>{if(!bus){bus=a.createGain();bus.gain.value=SC;bus.connect(a.destination)}return bus};const duck=(a,on)=>{try{busOf(a).gain.setTargetAtTime(on?SC*DUCK:SC,a.currentTime,on?.04:.25)}catch(e){}};const buf={},SRC={};["tap","open","ok","tick","part","lock","stamp","fold","hum"].forEach(k=>SRC[k]="/depart/sfx/"+k+".mp3");["open","openk","tr","way","fl"].forEach(k=>SRC["v_"+k]="/depart/vo/"+k+".mp3");let vo=null;
  const ctx=()=>{try{const S=navigator.audioSession;if(S&&S.type!=="playback")S.type="playback"}catch(e){}
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume()}catch(e){}return ac};
  const load=async k=>{if(buf[k])return buf[k];const a=ctx();if(!a)return null;const r=await fetch(SRC[k]);const b=await r.arrayBuffer();buf[k]=await new Promise((ok,ng)=>a.decodeAudioData(b,ok,ng));return buf[k]};
@@ -348,8 +348,8 @@ const SFX=(()=>{let ac=null;const buf={},SRC={};["tap","open","ok","tick","part"
   if(!pre){pre=true;Object.keys(SRC).forEach(k=>load(k).catch(()=>{}))}
   if(a.state==="running")["touchend","click","pointerup","keydown"].forEach(ev=>document.removeEventListener(ev,unlock,true))};
  ["touchend","click","pointerup","keydown"].forEach(ev=>document.addEventListener(ev,unlock,true));
- const voice=(k,v)=>new Promise(res=>{if(window.__depMute)return res(false);const a=ctx();if(!a)return res(false);load(k).then(b=>{if(!b)return res(false);try{vo&&vo.stop()}catch(e){}const s=a.createBufferSource(),g=a.createGain();g.gain.value=v||.9;s.buffer=b;s.connect(g);g.connect(a.destination);s.onended=()=>{if(vo===s)vo=null;res(true)};vo=s;s.start()}).catch(()=>res(false))});
- return{voice,busy:()=>!!vo,stopVoice(){try{vo&&vo.stop()}catch(e){}vo=null},play(k,v){if(window.__depMute)return;const a=ctx();if(!a)return;load(k).then(b=>{if(!b)return;const s=a.createBufferSource(),g=a.createGain();g.gain.value=v||.8;s.buffer=b;s.connect(g);g.connect(a.destination);s.start()}).catch(()=>{})}}})();
+ const voice=(k,v)=>new Promise(res=>{if(window.__depMute)return res(false);const a=ctx();if(!a)return res(false);load(k).then(b=>{if(!b)return res(false);try{vo&&vo.stop()}catch(e){}const s=a.createBufferSource(),g=a.createGain();g.gain.value=(v||1)*VG;s.buffer=b;s.connect(g);g.connect(a.destination);s.onended=()=>{if(vo===s){vo=null;duck(a,false)}res(true)};vo=s;duck(a,true);s.start()}).catch(()=>res(false))});
+ return{voice,busy:()=>!!vo,stopVoice(){try{vo&&vo.stop()}catch(e){}vo=null;if(ac)duck(ac,false)},play(k,v){if(window.__depMute)return;const a=ctx();if(!a)return;load(k).then(b=>{if(!b)return;const s=a.createBufferSource(),g=a.createGain();g.gain.value=v||.8;s.buffer=b;s.connect(g);g.connect(busOf(a));s.start()}).catch(()=>{})}}})();
 
 /* ---------- 状態 ---------- */
 let S=null,skew=0,track=null,lrc=[],openId=null,wasRide=null,ended=false,pollT=0;
