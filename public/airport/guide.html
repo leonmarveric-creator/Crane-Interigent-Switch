@@ -719,7 +719,7 @@ function mkChev(pts,col,sp=3.2){const C2=[],DD=[];let acc2=0;
   const m2=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:ADD,uniforms:{t:{value:0},c:{value:new THREE.Color(col)}},vertexShader:"attribute float d;varying float vD;void main(){vD=d;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform float t;uniform vec3 c;varying float vD;void main(){float p=fract(vD/16.-t*.7);gl_FragColor=vec4(c*(.25+1.6*smoothstep(.6,1.,p)),1.);}"});
   const cl=new THREE.LineSegments(g2,m2);cl.frustumCulled=false;scene.add(cl);return{l:cl,m:m2}}
 const RK1=(()=>{
-  const s=STN.sg,g=new THREE.Group();g.rotation.y=s<0?Math.PI:0;g.scale.z=-1;g.position.z=s<0?14:-14;STN.g.add(g);const F=6;     // design frame: tracks along X (|Z|<15), road Z=24, corridor parallel to the tracks at Z 68..80
+  const s=STN.sg,g=new THREE.Group();g.rotation.y=s<0?Math.PI:0;STN.g.add(g);const F=6;     // design frame: tracks along X (|Z|<15), road Z=24, corridor parallel to the tracks at Z 68..80
   const C_BLUE=0x3f8cff,C_TEAL=0x6fd6c8,C_GLASS=0xbfefff,C_TILE=0x9aa8b0;
   const box=(w,h,dd,x,y,z,c,o,eo)=>{const bg=new THREE.BoxGeometry(w,h,dd);const m=new THREE.Mesh(bg,fmat(c,o));m.position.set(x,y+h/2,z);g.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(bg),lmat(c,eo??.8));e.position.copy(m.position);g.add(e);return m};
   const ell=(A,cx,cy,cz,rx,rz,n=56)=>{for(let k=0;k<n;k++){const a=k/n*Math.PI*2,b=(k+1)/n*Math.PI*2;A.push(cx+Math.cos(a)*rx,cy,cz+Math.sin(a)*rz,cx+Math.cos(b)*rx,cy,cz+Math.sin(b)*rz)}};
@@ -759,9 +759,9 @@ const RK1=(()=>{
    for(const x of[-96,-87])for(const z of[48,57,66])P.push(x,F,z,x,F+5,z);g.add(segs(P,C_BLUE,.95));
    const D=[];for(let x=-97;x<=-86;x+=1.5)D.push(x,F+.02,58,x,F+.02,68);g.add(segs(D,C_HOLO,.2))}
   /* corridor building on pilotis (2F): Z 68..80, X -96 → 48 */
-  box(144,6.5,12,-24,F,74,C_HOLO,.01,.4);
+  box(144,9,12,-24,F,74,C_HOLO,.01,.4);
   {const L=[];for(let x=-90;x<=44;x+=14){L.push(x,0,68.5,x,F,68.5,x,0,79.5,x,F,79.5)}g.add(segs(L,C_HOLO,.3));
-   const D=[];for(let x=-95;x<=47;x+=4){if(!(x>-94&&x<-84)&&!(x>23&&x<38))D.push(x,F,68,x,F+6.5,68);if(!(x>22&&x<40))D.push(x,F,80,x,F+6.5,80)}D.push(-93,F,67.95,-93,F+3.2,67.95,-85,F,67.95,-85,F+3.2,67.95,-93,F+3.2,67.95,-85,F+3.2,67.95);g.add(segs(D,C_GLASS,.45));
+   const D=[];for(let x=-95;x<=47;x+=4){if(!(x>-94&&x<-84)&&!(x>23&&x<38))D.push(x,F,68,x,F+9,68);if(!(x>22&&x<40))D.push(x,F,80,x,F+9,80)}D.push(-93,F,67.95,-93,F+3.2,67.95,-85,F,67.95,-85,F+3.2,67.95,-93,F+3.2,67.95,-85,F+3.2,67.95);g.add(segs(D,C_GLASS,.45));
    const W=[];for(let z=68.6;z<=79.5;z+=.8){for(let x=-96;x<48;x+=1){const y1=F+4.4+.32*Math.sin(x*.42+z*.9),y2=F+4.4+.32*Math.sin((x+1)*.42+z*.9);W.push(x,y1,z,x+1,y2,z)}}g.add(segs(W,C_BLUE,.85));
    const FL=[];for(let x=-96;x<48;x+=3)FL.push(x,F+.02,68.2,x,F+.02,79.8);g.add(segs(FL,C_HOLO,.16));
    for(let x=-80;x<=16;x+=14)for(const z of[69,79]){box(.9,4.3,.9,x,F,z,C_TEAL,.1,.55);const T=[];for(let y=F+.4;y<F+4.3;y+=.45)T.push(x-.46,y,z-.46,x+.46,y,z-.46,x-.46,y,z+.46,x+.46,y,z+.46,x-.46,y,z-.46,x-.46,y,z+.46,x+.46,y,z-.46,x+.46,y,z+.46);g.add(segs(T,C_TILE,.35))}
@@ -786,24 +786,24 @@ const RK1=(()=>{
   const lwS=sign(t=>[[t.rk_lw,58,"#9fd0ff"]],{c:"#4aa8ff",w:360,h:100,sx:2.4});lwS.position.set(LW.cx,F+4.3,80);g.add(lwS);
   const rdS=sign(t=>[[t.rk_rd,48,"#7dffc4"],[t.rk_lug,30,"#ffd27a"]],{c:"#7dffc4",w:440,h:150,sx:3});rdS.position.set(RD.cx,F+4.6,80);g.add(rdS);
   /* paid concourse under the tracks → stairs to platforms 1·2 */
-  box(3.2,8.8,3.2,27.5,F,28.5,0xffffff,.06,.85);box(26,4.6,10,35,F,25,C_HOLO,.008,.35);
-  {const L=[];for(let x=22;x<=48;x+=3)L.push(x,F+.02,20,x,F+.02,30);g.add(segs(L,C_HOLO,.14))}
-  {const L=[];const st1=(x1,z1,y1,x2,z2,y2)=>{for(let k=0;k<=12;k++){const f=k/12;L.push(x1+(x2-x1)*f,y1+(y2-y1)*f,z1-1.5,x1+(x2-x1)*f,y1+(y2-y1)*f,z1+1.5)}};st1(34,27,F,46,27,13.1);L.push(34,F+1,25.4,46,14.1,25.4,34,F+1,28.6,46,14.1,28.6);for(let z=27;z>=-7;z-=2)L.push(44.5,13.1,z,47.5,13.1,z);L.push(44.5,14.2,27,44.5,14.2,-7,47.5,14.2,27,47.5,14.2,-7,44.5,13.1,27,44.5,13.1,-7,47.5,13.1,27,47.5,13.1,-7);g.add(segs(L,C_TRAIN,.8))}
-  {const zr=z=>z>=64.5&&z<=95?88-z:z;g.children.forEach(o=>{if(o.isSprite||o.position.z!==0){o.position.z=zr(o.position.z)}else if(o.geometry&&o.geometry.attributes.position){const p=o.geometry.attributes.position;for(let k=0;k<p.count;k++)p.setZ(k,zr(p.getZ(k)));p.needsUpdate=true;o.geometry.computeBoundingSphere()}})}g.updateMatrixWorld(true);const W=(x,y,z)=>g.localToWorld(V(x,y,z));
+  box(26,4.6,84,35,F,24,C_HOLO,.008,.35);
+  {const L=[];for(let x=22;x<=48;x+=3)L.push(x,F+.02,-18,x,F+.02,66);g.add(segs(L,C_HOLO,.14))}
+  {const L=[];const st1=(x1,z1,y1,x2,z2,y2)=>{for(let k=0;k<=12;k++){const f=k/12;L.push(x1+(x2-x1)*f,y1+(y2-y1)*f,z1-1.5,x1+(x2-x1)*f,y1+(y2-y1)*f,z1+1.5)}};st1(36,-7,F,20,-7,13.1);L.push(36,F+1,-8.6,20,14.1,-8.6,36,F+1,-5.4,20,14.1,-5.4);g.add(segs(L,C_TRAIN,.8))}
+  g.updateMatrixWorld(true);const W=(x,y,z)=>g.localToWorld(V(x,y,z));
   /* car: along the road beside the tracks to the overhang (stops heading -X, guests step out to the left onto the pavement) */
   const P0=STN.stop.clone(),P1=W(55,0,24),P2=W(-60,0,24.5),P3=W(-96,0,24.5);P0.y=0;
   const ext=[];for(let k=0;k<=48;k++){const f=k/48,a=(1-f)**3,b=3*(1-f)**2*f,c=3*(1-f)*f*f,d=f**3;ext.push(P0.clone().multiplyScalar(a).addScaledVector(P1,b).addScaledVector(P2,c).addScaledVector(P3,d))}
   let extL=0;for(let k=1;k<ext.length;k++)extL+=ext[k].distanceTo(ext[k-1]);
-  const w2=[[-96,0,27],[-99,0,29.5],[-108,0,38],[-108,0,44],E0.toArray(),E1.toArray(),[-89,F,44],[-89,F,22],[-89,F,15]].map(q=>W(...q));
-  const w3=[[-89,F,15],[31,F,15],[42.5,F,18]].map(q=>W(...q));
-  const w4=[[42.5,F,18],[31,F,17],[31,F,19.5],[31,F,23.4],[31,F,27],[34,F,27],[46,13.1,27],[46,13.1,-7],[40,13.1,-4.4]].map(q=>W(...q));
+  const w2=[[-96,0,27],[-99,0,29.5],[-108,0,38],[-108,0,44],E0.toArray(),E1.toArray(),[-89,F,44],[-89,F,66],[-89,F,73]].map(q=>W(...q));
+  const w3=[[-89,F,73],[31,F,73],[42.5,F,70]].map(q=>W(...q));
+  const w4=[[42.5,F,70],[31,F,71],[31,F,68.5],[31,F,64.6],[31,F,0],[37,F,-7],[36,F,-7],[20,13.1,-7],[17,13.1,-4.4]].map(q=>W(...q));
   const ch=mkChev([...w2,...w3.slice(1),...w4.slice(1)],C_TRAIN);ch.l.visible=false;
   let gl=0,gt=0;for(let k=1;k<w4.length;k++){const l=w4[k].distanceTo(w4[k-1]);gt+=l;if(k<=3)gl+=l}
-  return{r:1,est:{A:W(-101,2.4,42),O:W(-80,3.4,21).sub(W(-101,2.4,42))},gateF:gl/gt,shopC:W(31.2,F+1.6,5),shopCam:W(15,F+2.3,17),shopLk:W(32,F+2.2,5),g,W,tm,ext,extL,w2,w3,w4,ch,ov:W(-96,6.4,32),esc:W(-100,F+2,44),land:W(-89,F+1,44),gtE:W(-86,F+1,44),ent:W(-89,F+1,20),gate:W(31,F+1,21),mach:W(42.5,F,19.8),stand:W(42.5,F,18),back:W(42.5,F,11),shop:W(31,F+1,7),gateIn:W(31,F,23.4)};
+  return{r:1,est:{A:W(-101,2.4,42),O:W(-80,3.4,21).sub(W(-101,2.4,42))},gateF:gl/gt,shopC:W(31.2,F+1.6,83),shopCam:W(15,F+2.3,71),shopLk:W(32,F+2.2,83),g,W,tm,ext,extL,w2,w3,w4,ch,ov:W(-96,6.4,32),esc:W(-100,F+2,44),land:W(-89,F+1,44),gtE:W(-86,F+1,44),ent:W(-89,F+1,68),gate:W(31,F+1,67),mach:W(42.5,F,68.2),stand:W(42.5,F,70),back:W(42.5,F,77),shop:W(31,F+1,81),gateIn:W(31,F,64.6)};
 })();
 /* ---------- Rinku Town: route 2 — Exit 5 side: drop-off on the road by the tracks, round elevator to 2F, left, into the building, RIGHT, ~140 m along the same corridor from the other end ---------- */
 const RK2=(()=>{
-  const s=STN.sg,g=new THREE.Group();g.rotation.y=s<0?Math.PI:0;g.scale.z=-1;g.position.z=s<0?14:-14;STN.g.add(g);const F=6;
+  const s=STN.sg,g=new THREE.Group();g.rotation.y=s<0?Math.PI:0;STN.g.add(g);const F=6;
   const C_BLUE=0x3f8cff,C_TEAL=0x6fd6c8,C_GLASS=0xbfefff,C_TILE=0x9aa8b0,C_BRICK=0xd08a6a;
   const box=(w,h,dd,x,y,z,c,o,eo)=>{const bg=new THREE.BoxGeometry(w,h,dd);const m=new THREE.Mesh(bg,fmat(c,o));m.position.set(x,y+h/2,z);g.add(m);const e=new THREE.LineSegments(new THREE.EdgesGeometry(bg),lmat(c,eo??.8));e.position.copy(m.position);g.add(e);return m};
   const ell=(A,cx,cy,cz,r,n=40)=>{for(let k=0;k<n;k++){const a=k/n*Math.PI*2,b=(k+1)/n*Math.PI*2;A.push(cx+Math.cos(a)*r,cy,cz+Math.sin(a)*r,cx+Math.cos(b)*r,cy,cz+Math.sin(b)*r)}};
@@ -824,23 +824,24 @@ const RK2=(()=>{
    g.add(segs([188.5,F+1.1,42,188.5,F+1.1,68,195.5,F+1.1,42,195.5,F+1.1,68,186,F+1.1,30,186,F+1.1,42,186,F+1.1,30,200,F+1.1,30],0xffffff,.7));
    const T=[];for(let k=0;k<=12;k++){const f=k/12;T.push(184-f*10,F-F*f,31,184-f*10,F-F*f,34)}T.push(184,F+1,31,174,1,31,184,F+1,34,174,1,34);g.add(segs(T,0xffffff,.6))}
   /* the same 2F corridor, continued toward this end (X 48 → 198) */
-  box(150,6.5,12,123,F,74,C_HOLO,.01,.4);
+  box(150,9,12,123,F,74,C_HOLO,.01,.4);
   {const L=[];for(let x=54;x<=194;x+=14){L.push(x,0,68.5,x,F,68.5,x,0,79.5,x,F,79.5)}g.add(segs(L,C_HOLO,.3));
-   const D=[];for(let x=50;x<=197;x+=4){if(!(x>187&&x<197))D.push(x,F,68,x,F+6.5,68);D.push(x,F,80,x,F+6.5,80)}D.push(188,F,67.95,188,F+3.2,67.95,196,F,67.95,196,F+3.2,67.95,188,F+3.2,67.95,196,F+3.2,67.95);g.add(segs(D,C_GLASS,.45));
+   const D=[];for(let x=50;x<=197;x+=4){if(!(x>187&&x<197))D.push(x,F,68,x,F+9,68);D.push(x,F,80,x,F+9,80)}D.push(188,F,67.95,188,F+3.2,67.95,196,F,67.95,196,F+3.2,67.95,188,F+3.2,67.95,196,F+3.2,67.95);g.add(segs(D,C_GLASS,.45));
    const W=[];for(let z=68.6;z<=79.5;z+=.8){for(let x=48;x<198;x+=1){const y1=F+4.4+.32*Math.sin(x*.42+z*.9),y2=F+4.4+.32*Math.sin((x+1)*.42+z*.9);W.push(x,y1,z,x+1,y2,z)}}g.add(segs(W,C_BLUE,.85));
    const FL=[];for(let x=48;x<198;x+=3)FL.push(x,F+.02,68.2,x,F+.02,79.8);g.add(segs(FL,C_HOLO,.16));
    for(let x=60;x<=186;x+=14)for(const z of[69,79]){box(.9,4.3,.9,x,F,z,C_TEAL,.1,.55)}
    for(const x of[120,121.2,122.4])box(1.1,1.9,.75,x,F,79.3,0xff9a7a,.14,.8)}
   for(const [x,m] of[[142,100],[92,50]]){const sp=sign(t=>[[t.rk_m2.replace("{m}",m),56,"#e3f6ff"]],{c:"#5fd8ff",w:460,h:100,sx:2.6});sp.position.set(x,F+3.4,78.6);g.add(sp)}
-  {const zr=z=>z>=64.5&&z<=95?88-z:z;g.children.forEach(o=>{if(o.isSprite||o.position.z!==0){o.position.z=zr(o.position.z)}else if(o.geometry&&o.geometry.attributes.position){const p=o.geometry.attributes.position;for(let k=0;k<p.count;k++)p.setZ(k,zr(p.getZ(k)));p.needsUpdate=true;o.geometry.computeBoundingSphere()}})}g.updateMatrixWorld(true);const W=(x,y,z)=>g.localToWorld(V(x,y,z));
-  const P0=STN.stop.clone();P0.y=0;const ext=new THREE.CatmullRomCurve3([P0,W(94,0,-6),W(86,0,20.6),W(62,0,21),W(48,0,21.2),W(43.4,0,22.4),W(42.2,0,24),W(43.4,0,25.6),W(48,0,26.2),W(70,0,26.2),W(130,0,25.8),W(170,0,25.2),W(188,0,24.8)],false,"centripetal").getPoints(90);
+  g.updateMatrixWorld(true);const W=(x,y,z)=>g.localToWorld(V(x,y,z));
+  const P0=STN.stop.clone(),P1=W(130,0,23),P2=W(165,0,24.5),P3=W(188,0,24.5);P0.y=0;
+  const ext=[];for(let k=0;k<=40;k++){const f=k/40,a=(1-f)**3,b=3*(1-f)**2*f,c=3*(1-f)*f*f,d=f**3;ext.push(P0.clone().multiplyScalar(a).addScaledVector(P1,b).addScaledVector(P2,c).addScaledVector(P3,d))}
   let extL=0;for(let k=1;k<ext.length;k++)extL+=ext[k].distanceTo(ext[k-1]);
-  const w2=[[188,0,27],[190,0,32.5],[193,0,36],[195,0,36],[195,F,36],[192,F,36],[192,F,32],[192,F,22],[192,F,17]].map(q=>W(...q));
-  const w3=[[192,F,17],[44,F,17],[42.5,F,18]].map(q=>W(...q));
+  const w2=[[188,0,27],[190,0,32.5],[193,0,36],[195,0,36],[195,F,36],[192,F,36],[192,F,40],[192,F,66],[192,F,71]].map(q=>W(...q));
+  const w3=[[192,F,71],[44,F,71],[42.5,F,70]].map(q=>W(...q));
   const ch=mkChev([...w2,...w3.slice(1),...RK1.w4.slice(1)],C_TRAIN);ch.l.visible=false;
   let el=0,et=0;for(let k=1;k<w2.length;k++){const l=w2[k].distanceTo(w2[k-1]);et+=l;if(k<=4)el+=l}
   return Object.assign({},RK1,{r:2,evF:el/et,g,ext,extL,w2,w3,ch,cab,EV:W(EV.x-3,0,EV.z),
-    est:{A:W(194,3,34),O:W(176,4.5,18).sub(W(194,3,34))},ov:W(188,2,24.5),esc:W(196,F+3,36),land:W(192,F+1,38),ent:W(192,F+1,20),gtE:W(192,F+1,20)});
+    est:{A:W(194,3,34),O:W(176,4.5,18).sub(W(194,3,34))},ov:W(188,2,24.5),esc:W(196,F+3,36),land:W(192,F+1,38),ent:W(192,F+1,68),gtE:W(192,F+1,68)});
 })();
 let RK=RK1;RK2.g.visible=false;
 const setRoute=()=>{RK=st.r==="2"?RK2:RK1;RK1.g.visible=true;RK2.g.visible=RK===RK2;RK1.ch.l.visible=RK2.ch.l.visible=false};setRoute();
