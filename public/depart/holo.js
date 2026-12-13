@@ -109,6 +109,65 @@ const MODEL={
   const PT=[["4F CURB · DEPARTURES",[40,-80,60,18,20,30],"STOP   4F LANE\nSIDE   INTL DEP"],["DEPARTURE HALL",[0,-40,260,40,20,34],"FLOOR  4F\nGATES  INTL"],["CHECK-IN COUNTERS",[-20,-15,50,28,20,30],"ZONES  A–H\nFIND   YOUR FLIGHT"],["SECURITY",[0,40,90,26,18,30],"WAIT   ~15 min\nTHEN   IMMIGRATION"]];
   return{K:Kt,mode:1,org:P[0],spin:.05,cam:[-1.7,2.3,-2.7,.15,.05,.25],parts:PT.map(([n,b,sp])=>{const[a,c]=bx(...b);return{n,a,b:c,sp}}),path:P,showPath:1,co:[["4F <b>CURB</b>",P[0]],["DEPARTURES",P[1]],["CHECK-IN <b>A–H</b>",P[2]],["SECURITY",P[3]]]}}};
 const GL="uniform float uT,uBy,uMode,uHS,uO;uniform vec3 uOrg,uH0,uH1;varying vec3 vP;float rev(){float r=uMode<.5?vP.y:length(vP.xz-uOrg.xz);return uBy-r;}float hil(){vec3 h=step(uH0,vP)*step(vP,uH1);return h.x*h.y*h.z;}float hly(){return(vP.y-uH0.y)/max(uH1.y-uH0.y,1e-4);}";
+/* 投影機 (下から照らす光): レンズ・光の円すい (縁と筋が光る)・中心の芯・上る光の粒・レーザーの線・走査の輪・床の照り返し・点灯の閃光
+ *   big (街・空港の地図): 円すいの代わりに、台のふちから立ち上る光の幕 */
+function projector(base,big,RS,add){
+ const T=THREE,G=new T.Group();base.add(G);const H=2.6,R0=.22,R1=2.0;
+ const NZ="float hs(float n){return fract(sin(n)*43758.5453);}float ns(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(hs(i),hs(i+1.),f);}";
+ const volM=(k,col)=>new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,side:T.DoubleSide,uniforms:{u:{value:0},uT:{value:0},uC:{value:new T.Color(col)},uK:{value:k},uH:{value:big?.95:H}},
+  vertexShader:"uniform float uH;varying float h,vA;varying vec3 vN,vV;void main(){h=clamp(position.y/uH,0.,1.);vA=atan(position.z,position.x)/6.2832+.5;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}",
+  fragmentShader:NZ+"uniform float u,uT,uK;uniform vec3 uC;varying float h,vA;varying vec3 vN,vV;void main(){float ed=1.-abs(dot(normalize(vN),normalize(vV)));float ry=ns(vA*31.+uT*.7)*ns(vA*83.-uT*1.1);float st=pow(ns(vA*140.+floor(uT*9.)*.37),6.);float sc=fract(h*2.6-uT*.55);sc=smoothstep(0.,.03,sc)*smoothstep(.09,.03,sc);float fl=.9+.1*sin(uT*47.)*sin(uT*13.);float fall=pow(1.-h,"+(big?"1.2":"1.7")+");float a=(.06+pow(ed,2.6)*.8+ry*.22+st*.4+sc*.3)*fall*u*uK*fl;vec3 c=mix(vec3(1.),uC,smoothstep(0.,.28,h));gl_FragColor=vec4(c*a,a);}"});
+ const parts=[];
+ // 床の照り返し
+ const gl=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,uniforms:{u:{value:0},uT:{value:0}},
+  vertexShader:"varying vec2 vU;void main(){vU=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:"uniform float u,uT;varying vec2 vU;void main(){float r=length(vU)*2.;float a=exp(-r*r*5.)*.55+exp(-r*r*60.)*.6;float ca=.5+.5*sin(r*40.-uT*4.);a+=smoothstep(1.,.2,r)*ca*.05;gl_FragColor=vec4(vec3(.35,.8,1.)*a*u,a*u);}"}));
+ gl.scale.setScalar((big?6.4:5.2)*RS);gl.position.y=-.012;G.add(gl);parts.push(gl.material);
+ // 光の円すい (外・芯) / 光の幕
+ let cone=null,core=null,cur=null;
+ if(!big){cone=new T.Mesh(new T.CylinderGeometry(R1,R0,H,96,24,true).translate(0,H/2,0),volM(1,0x7ff6ff));G.add(cone);parts.push(cone.material);
+  core=new T.Mesh(new T.CylinderGeometry(.42,.07,H,48,12,true).translate(0,H/2,0),volM(1.6,0xbff9ff));G.add(core);parts.push(core.material)}
+ else{cur=new T.Mesh(new T.CylinderGeometry(2.86*RS,2.86*RS,.95,160,8,true).translate(0,.475,0),volM(1.4,0x7ff6ff));G.add(cur);parts.push(cur.material)}
+ // 上る光の粒 (位置はシェーダーで計算)
+ const NP=big?420:300,pa=new Float32Array(NP*3),pp=new Float32Array(NP*3);for(let i=0;i<NP;i++){pa[i*3]=Math.random()*6.2832;pa[i*3+1]=big?.94+Math.random()*.08:Math.sqrt(Math.random());pa[i*3+2]=Math.random()}
+ const pg=new T.BufferGeometry();pg.setAttribute("position",new T.BufferAttribute(pp,3));pg.setAttribute("aP",new T.BufferAttribute(pa,3));
+ const dM=new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,uniforms:{u:{value:0},uT:{value:0},uPR:{value:Math.min(devicePixelRatio||1,2)}},
+  vertexShader:"attribute vec3 aP;uniform float uT,uPR;varying float vH;void main(){float H="+(big?"1.1":H.toFixed(2))+";float y=fract(aP.z+uT*(.08+aP.z*.07))*H;vH=y/H;float r="+(big?(2.86*RS).toFixed(3)+"*aP.y":"("+R0.toFixed(3)+"+("+R1.toFixed(3)+"-"+R0.toFixed(3)+")*vH)*aP.y*.92")+";float a=aP.x+uT*.25;vec3 p=vec3(cos(a)*r,y,sin(a)*r);vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(1.6+aP.z*2.2)*uPR*(4./-mv.z);gl_Position=projectionMatrix*mv;}",
+  fragmentShader:"uniform float u;varying float vH;void main(){vec2 c=gl_PointCoord-.5;float d=dot(c,c);if(d>.25)discard;float a=(1.-d*4.)*(1.-vH)*smoothstep(0.,.08,vH)*u;gl_FragColor=vec4(vec3(.75,.97,1.)*a,a);}"});
+ const dust=new T.Points(pg,dM);dust.frustumCulled=false;G.add(dust);parts.push(dM);
+ // レーザーの線 (レンズから上の輪へ)
+ const LZ=new T.Group();if(!big){const v=[];for(let i=0;i<18;i++){const a=i/18*Math.PI*2;v.push(0,0,0,Math.cos(a)*R1,H,Math.sin(a)*R1)}const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(v,3));
+  const lzM=new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,uniforms:{u:{value:0},uT:{value:0}},vertexShader:"varying float h;void main(){h=position.y/"+H.toFixed(2)+";gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+   fragmentShader:"uniform float u,uT;varying float h;void main(){float p=fract(h*1.5-uT*1.2);float a=(pow(1.-h,1.5)*.22+smoothstep(.08,0.,abs(p-.5)-.0)*.0+exp(-pow((p-.5)/.04,2.))*.5*(1.-h))*u;gl_FragColor=vec4(vec3(.6,.95,1.)*a,a);}"});
+  LZ.add(new T.LineSegments(g,lzM));parts.push(lzM)}G.add(LZ);
+ // レンズ (六角の絞り・熱い中心)
+ const LN=new T.Group();if(!big){
+  const lens=new T.Mesh(new T.CircleGeometry(.5,64).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,uniforms:{u:{value:0},uT:{value:0}},
+   vertexShader:"varying vec2 vU;void main(){vU=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+   fragmentShader:"uniform float u,uT;varying vec2 vU;void main(){float r=length(vU)*2.;float an=atan(vU.y,vU.x);float hx=cos(floor(.5+an/1.0472)*1.0472-an)*r;float ring=smoothstep(.02,0.,abs(hx-.62))*.9+smoothstep(.015,0.,abs(r-.86))*.7;float blades=step(.5,fract(an/1.0472*1.+uT*.3))*smoothstep(.62,.58,hx)*smoothstep(.3,.34,hx)*.18;float hot=exp(-r*r*14.)*1.6;float a=(ring+blades+hot)*u;gl_FragColor=vec4(mix(vec3(.45,.9,1.),vec3(1.),hot/1.6)*a,a);}"}));
+  lens.position.y=.004;LN.add(lens);parts.push(lens.material);
+  const hexR=new T.Mesh(new T.RingGeometry(.56,.6,6,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffc35a,transparent:true,opacity:.0,blending:add,depthWrite:false,side:T.DoubleSide}));hexR.position.y=.006;LN.add(hexR);LN.userData.hex=hexR}
+ G.add(LN);
+ // 閃光 (横に伸びる光)
+ const fc=document.createElement("canvas");fc.width=512;fc.height=128;{const g=fc.getContext("2d");let gr=g.createRadialGradient(256,64,0,256,64,64);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.25,"rgba(160,240,255,.7)");gr.addColorStop(1,"rgba(60,180,255,0)");g.fillStyle=gr;g.fillRect(0,0,512,128);
+  gr=g.createLinearGradient(0,0,512,0);gr.addColorStop(0,"rgba(80,200,255,0)");gr.addColorStop(.5,"rgba(200,250,255,.9)");gr.addColorStop(1,"rgba(80,200,255,0)");g.fillStyle=gr;g.fillRect(0,61,512,6)}
+ const flare=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(fc),transparent:true,blending:add,depthWrite:false,depthTest:false,opacity:0}));flare.position.y=.05;flare.scale.set(3,.75,1);if(!big)G.add(flare);
+ // 走査の輪 (組み上がりの高さで、円すいを横切る)
+ const sR=new T.Mesh(new T.TorusGeometry(1,.012,6,160).rotateX(Math.PI/2),new T.MeshBasicMaterial({color:0xdffdff,transparent:true,opacity:0,blending:add,depthWrite:false}));
+ const sD=new T.Mesh(new T.CircleGeometry(1,96).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,side:T.DoubleSide,uniforms:{u:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform float u;varying vec2 vU;void main(){float r=length(vU)*2.;float a=(smoothstep(.6,1.,r)*.22+step(.5,fract(r*14.))*.02)*u;gl_FragColor=vec4(vec3(.5,.9,1.)*a,a);}"}));
+ if(!big){G.add(sR,sD)}
+ let fo=1;
+ return{up(t,n,by,done){const ig=Math.min(1,t/.5),e=1-Math.pow(1-ig,3),fl=.88+.12*Math.sin(n*.031)*Math.sin(n*.0137);
+   parts.forEach(m=>{if(m.uniforms){if(m.uniforms.uT)m.uniforms.uT.value=t;if(m.uniforms.u)m.uniforms.u.value=e*fo}});
+   if(cone){cone.scale.set(1,Math.max(.001,e),1);core.scale.set(1,Math.max(.001,e),1);LZ.scale.set(1,Math.max(.001,e),1);LZ.rotation.y=t*.18}
+   if(cur)cur.scale.set(1,Math.max(.001,e),1);
+   if(LN.userData.hex){LN.userData.hex.rotation.y=-t*.6;LN.userData.hex.material.opacity=.7*e*fo}
+   flare.material.opacity=(Math.exp(-t*3.5)*1.4+.35*fl)*fo*Math.min(1,t*8);const fs=1+Math.exp(-t*4)*2.2;flare.scale.set(3.2*fs,.8*fs,1);
+   // 走査の輪: 組み上がり中は先端の高さ、終わったらゆっくり上下
+   if(!big){const yb=base.position.y;let y=done?(.5+.45*Math.sin(t*.9))*H*.8:Math.min(H,Math.max(0,by-yb));const r=R0+(R1-R0)*(y/H);sR.position.y=sD.position.y=y;sR.scale.set(r,r,r);sD.scale.set(r,1,r);
+    const o=(done?.35:.95)*e*fo;sR.material.opacity=o;sD.material.uniforms.u.value=o}},
+  fold(f){fo=1-f}};
+}
 let H=null;
 function holo(id,st){
  if(!window.THREE)return null;
@@ -117,7 +176,7 @@ function holo(id,st){
  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,W/Hh,.05,60),M=MODEL[id](),Kt=M.K;
  cam.position.set(M.cam[0],M.cam[1],M.cam[2]);const LK0=V(M.cam[3],M.cam[4],M.cam[5]);cam.lookAt(LK0);
  // 光のにじみ (ブルーム)。読み込めない端末では無し
- let comp=null;try{if(THREE.EffectComposer&&THREE.UnrealBloomPass){comp=new THREE.EffectComposer(R);comp.addPass(new THREE.RenderPass(sc,cam));comp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(256,144),.6,.5,.1))}}catch(e){comp=null}
+ let comp=null;try{if(THREE.EffectComposer&&THREE.UnrealBloomPass){comp=new THREE.EffectComposer(R);comp.addPass(new THREE.RenderPass(sc,cam));comp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(W,Hh),.85,.55,.12))}}catch(e){comp=null}
  const add=THREE.AdditiveBlending,CY=0x7ff6ff,GD=0xffc35a,root=new THREE.Group();sc.add(root);
  const lm=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o,blending:add,depthWrite:false});
  const U={uWv:{value:-9},uWa:{value:0},uWo:{value:(M.org||V(0,.5,0)).clone()},uGs:{value:M.mode===1?.045:id==="fl"?.05:.055},uT:{value:0},uBy:{value:-9},uMode:{value:M.mode},uHS:{value:0},uO:{value:1},uOrg:{value:(M.org||V(0,0,0)).clone()},uH0:{value:V(9,9,9)},uH1:{value:V(9,9,9)},uPR:{value:R.getPixelRatio()}};
@@ -133,8 +192,7 @@ function holo(id,st){
  const tor=new THREE.Mesh(new THREE.TorusGeometry(2.05*RS,.004,6,256),new THREE.MeshBasicMaterial({color:0x6fd3ff,transparent:true,opacity:.6,blending:add,depthWrite:false}));tor.rotation.x=Math.PI/2-.25;base.add(tor);
  base.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(circ(V(0,0,0),1.5*RS,"y",128)),lm(GD,.35)));
  const sw=new THREE.Mesh(new THREE.RingGeometry(.3,big?2.86:2.2,64,1,0,.9).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:CY,transparent:true,opacity:.1,blending:add,depthWrite:false,side:THREE.DoubleSide}));base.add(sw);
- let beam=null;if(!big){beam=new THREE.Mesh(new THREE.CylinderGeometry(2.0,.25,2.6,64,1,true).translate(0,1.3,0),new THREE.ShaderMaterial({transparent:true,blending:add,depthWrite:false,side:THREE.DoubleSide,uniforms:{u:{value:0}},
-  vertexShader:"varying float h;void main(){h=position.y/2.6;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform float u;varying float h;void main(){gl_FragColor=vec4(.35,.85,1.,(1.-h)*.1*u);}"}));base.add(beam)}
+ let beam=null;const PJ=projector(base,big,RS,add);
  const obj=new THREE.Group();root.add(obj);
  // 面: ふちほど光るガラス + 細い走査線。組み上がる先端は白く光る
  const shell=new THREE.ShaderMaterial({transparent:false,depthWrite:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,uniforms:U,
@@ -184,7 +242,7 @@ function holo(id,st){
   const a=ease(Math.min(1,t/T1));U.uBy.value=M.mode===1?a*6.5:y0-.02+(y1-y0+.06)*a;
   U.uL.value=Math.min(1,Math.max(0,(t-T1*.6)/.5));if(wv0){const w=(n-wv0)/1000;U.uWv.value=w*4.2;U.uWa.value=Math.max(0,1-w/.75)}
   if(ring){ring.scale.set(Math.max(.01,U.uBy.value),1,Math.max(.01,U.uBy.value));ring.material.opacity=a<.98?.8:Math.max(0,ring.material.opacity-.05)}
-  if(beam)beam.material.uniforms.u.value=Math.min(1,t*3)*(.85+.15*Math.sin(n*.03));
+  PJ.up(t,n,U.uBy.value,a>=1);
   // ゆっくり回る (解析中は遅く)
   yaw+=dt*M.spin*(pi>=0?.25:1);root.rotation.y=yaw+(id==="fl"?-.45:id==="tr"?-.15:0);obj.position.y=M.mode===1?0:.05*Math.sin(t*1.8);
   sw.rotation.y=-t*2.4;base.rotation.y=t*.15;rB.rotation.z=-t*.4;tor.rotation.z=t*.3;
@@ -198,7 +256,7 @@ function holo(id,st){
    const s2=1+(1-Math.min(1,u*5))*.25;hb.scale.set((q.b.x-q.a.x)*1.04*s2,(q.b.y-q.a.y)*1.04*s2,(q.b.z-q.a.z)*1.04*s2);
    const m=q.a.clone().add(q.b).multiplyScalar(.5).applyMatrix4(obj.matrixWorld);camT=m;camP=m.clone().add(C0.clone().sub(m).multiplyScalar(.7))}else{camT=LK0;camP=C0}
   cam.position.lerp(camP,.12);lt.lerp(camT,.12);cam.lookAt(lt);
-  if(fold){const f=Math.min(1,(n-fold)/280);root.scale.set(1-f*f,Math.max(.02,1-f*3),1-f*f);base.scale.setScalar(1-f);if(beam)beam.material.uniforms.u.value*=1-f}
+  if(fold){const f=Math.min(1,(n-fold)/280);root.scale.set(1-f*f,Math.max(.02,1-f*3),1-f*f);base.scale.setScalar(1-f);PJ.fold(f)}
   comp?comp.render():R.render(sc,cam);
   const rc=cv.getBoundingClientRect(),L=ld.children;
   if(pi>=0){const q=PR[pi],m=q.a.clone().add(q.b).multiplyScalar(.5).applyMatrix4(obj.matrixWorld).project(cam),x=(m.x*.5+.5)*rc.width,y=(-m.y*.5+.5)*rc.height;ret.style.left=x+"px";ret.style.top=y+"px";ret.classList.toggle("flip",x>rc.width*.55)}
