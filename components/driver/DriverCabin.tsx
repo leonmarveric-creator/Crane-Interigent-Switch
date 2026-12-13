@@ -587,6 +587,9 @@ function MusicCard({ m, t, onClose }: { m: Music; t: T; onClose: () => void }) {
         <button className={`shuf ${m.shuffle ? "on" : ""}`} onClick={() => { sfx.blip(); m.setShuffle(!m.shuffle); }}>🔀<small>{m.shuffle ? t("ランダム") : t("順番")}</small></button>
       </div>
       <div className="muslg">{LG.map(([k, n]) => <button key={k} className={m.cur.l === k ? "on" : ""} onClick={() => { sfx.blip(); m.setPlaylist(m.cur.p, k as any, m.playing); }}>{n}</button>)}</div>
+      <div className="muslg">{(["in", "out"] as const).map((p) => <button key={p} className={m.cur.p === p ? "on" : ""} onClick={() => { sfx.blip(); m.setPlaylist(p, m.cur.l, m.playing); }}>{p === "in" ? "🛬 " + t("お迎え") : "🛫 " + t("お見送り")}</button>)}</div>
+      {/* 曲を選ぶ: 押すとその曲をすぐ流す */}
+      <div className="muslist">{m.list.length ? m.list.map((tr, i) => <button key={tr.id} className={i === m.cur.i ? "on" : ""} onClick={() => { sfx.blip(); m.pick(i); }}><span>{i === m.cur.i ? (m.playing ? "▶" : "Ⅱ") : String(i + 1)}</span><b>{tr.title}</b><small>{tr.artist || "Crane Nest"}</small></button>) : <p>{t("この言語の曲はまだありません。設定から追加できます。")}</p>}</div>
     </div>
   );
 }
