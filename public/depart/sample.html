@@ -163,8 +163,19 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
 .step .n{background:var(--cy)}
 @media (max-height:700px){#eta{padding:6px 12px}#ring{width:86px;height:86px}#ring b{font-size:28px}.dl{margin-top:2px}.tile{min-height:84px}.tile .s{-webkit-line-clamp:1}}
 @media (prefers-reduced-motion:reduce){#scan,#wave i,.tile.hot,#ring svg,.hud>.sh2,#cv{animation:none!important}}
-
 /* ===== 本番用の追加 ===== */
+.cdw{flex:none;display:flex;align-items:center;gap:12px;padding:12px 14px;border-color:rgba(255,195,90,.5)!important}
+.cdR{position:relative;width:62px;height:62px;flex:none}.cdR svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px rgba(127,246,255,.6))}
+.cdR .op{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:700 10px Rajdhani,sans-serif;padding:2px 5px;border-radius:2px;color:#02101a}
+.cdI{flex:1;min-width:0}.cdI small{display:block;font:700 9px Orbitron,Rajdhani,sans-serif;letter-spacing:.16em;color:var(--gd)}
+.cdI b{display:block;font-size:16px;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cdI b em{font-style:normal;font-family:Orbitron,sans-serif;color:var(--cy)}
+.cdI span{font-size:12px;color:var(--mut);line-height:1.3;display:block}
+.cdC{flex:none;font:900 30px/1 Orbitron,sans-serif;color:#fff;text-shadow:0 0 14px var(--cy),0 0 2px #fff;letter-spacing:.02em;min-width:92px;text-align:right}
+.cdw.hot{animation:cdHot 1s ease-in-out infinite}.cdw.hot .cdC{color:#ffd27a;text-shadow:0 0 16px var(--gd)}
+@keyframes cdHot{50%{box-shadow:inset 0 0 0 1px var(--gd),0 0 24px rgba(255,195,90,.45)}}
+.ltdN{display:block;font-size:11.5px;color:var(--gd);line-height:1.3;margin-top:2px}
+.row.ltd .tt{opacity:.85}
+.pill.fee{border:1px solid var(--gd);color:var(--gd);background:rgba(255,195,90,.1)}
 #cv{overflow:hidden}#cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:1}
 #lines .wait{font-size:16px;color:var(--mut)}
 #nx{flex:1;min-height:0;display:none;flex-direction:column;justify-content:center;gap:10px;padding:14px 16px}
@@ -381,7 +392,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 
 /* ---------- 文言 ---------- */
 const T={
- ja:{tipBar:"空港の裏技",tHolo:"▶ ホログラムで見る",tNext:"次の裏技 ›",nvDone:"できた ✓ 次へ",nvLast:"到着 ✓ よい旅を",nvRe:"↻ もう一度",fG:"🔎 Google で便の状況を見る",fIn:"便名を入れてください（例: CI153）",fGo:"Google で調べる",fCh:"便名を変える",fAdd:"便名を入れる",fNote:"Google の検索結果に、出発時刻・ゲート・遅れが出ます",hd:"移動中",hdA:"到着",min:"分",left:"残り",eta:"到着",spd:"速度",drop:"降車",open:"〜",rm:"お部屋の操作は終了しました（チェックアウト済み）",back:"← もどる",tap:"ひらく",
+ ja:{tipBar:"空港の裏技",cdK:"乗れる電車まで",cdS:"着いてから約 %m 分の余裕",cdS0:"今から行けば間に合います",cdGo:"まもなく発車",ltd2:"時間も行き先も同じ。特急券（追加料金）が必要",fee:"＋料金",tHolo:"▶ ホログラムで見る",tNext:"次の裏技 ›",nvDone:"できた ✓ 次へ",nvLast:"到着 ✓ よい旅を",nvRe:"↻ もう一度",fG:"🔎 Google で便の状況を見る",fIn:"便名を入れてください（例: CI153）",fGo:"Google で調べる",fCh:"便名を変える",fAdd:"便名を入れる",fNote:"Google の検索結果に、出発時刻・ゲート・遅れが出ます",hd:"移動中",hdA:"到着",min:"分",left:"残り",eta:"到着",spd:"速度",drop:"降車",open:"〜",rm:"お部屋の操作は終了しました（チェックアウト済み）",back:"← もどる",tap:"ひらく",
   tr:"次の電車",way:"降りたら",fl:"フライト",steps:"ステップ",live:"● LIVE · 車内",noSong:"車内の音楽を待っています…",noLrc:"この曲の歌詞はありません",
   inMin:"%m 分後",now:"まもなく",best:"おすすめ",ok:"間に合う",no:"間に合わない",ltd:"特急券が別に必要",more:"全部の時刻表・運賃を見る",noTr:"このあとの電車は見つかりませんでした",
   holo:"🛰 ホログラムで道順を見る",map:"🗺 地図で見る",flT:"出発",ck:"チェックインの目安",tm:"ターミナル",fLeft:"出発まで",ckN:"国際線は出発の 1 時間前までにチェックインを（目安）",
@@ -398,7 +409,7 @@ const T={
    kix:[["4 階 出発ロビーで降車","降りて中に入ると、すぐ国際線の出発ロビー"],["航空会社のカウンターへ","案内板で、便名のカウンター（A〜H）を確認"],["保安検査 · 出国","チェックインが終わったら、早めに中へ"]],
    kix2:[["第 2 ターミナルで降車","降りて中に入ると、すぐチェックインカウンター"],["航空会社のカウンターへ","案内板で便名を確認"],["保安検査 · 出国","チェックインが終わったら、早めに中へ"]],
    other:[["降りた場所","まわりの案内板を見てください"]]}},
- en:{tipBar:"Airport hacks",tHolo:"▶ Watch the hologram",tNext:"Next hack ›",nvDone:"Done ✓ Next",nvLast:"Arrived ✓ Have a great trip",nvRe:"↻ Replay",fG:"🔎 Check flight status on Google",fIn:"Enter your flight number (e.g. CI153)",fGo:"Search on Google",fCh:"Change flight number",fAdd:"Add flight no.",fNote:"Google shows the departure time, gate and delays",hd:"EN ROUTE",hdA:"ARRIVED",min:"MIN",left:"DIST",eta:"ETA",spd:"SPD",drop:"DROP",open:"UNTIL",rm:"Room controls closed (checked out)",back:"← Back",tap:"OPEN",
+ en:{tipBar:"Airport hacks",cdK:"NEXT TRAIN YOU CAN CATCH",cdS:"about %m min to spare after you arrive",cdS0:"You can make it if you go now",cdGo:"Departing",ltd2:"Same route & time · extra ticket (fee) needed",fee:"+FEE",tHolo:"▶ Watch the hologram",tNext:"Next hack ›",nvDone:"Done ✓ Next",nvLast:"Arrived ✓ Have a great trip",nvRe:"↻ Replay",fG:"🔎 Check flight status on Google",fIn:"Enter your flight number (e.g. CI153)",fGo:"Search on Google",fCh:"Change flight number",fAdd:"Add flight no.",fNote:"Google shows the departure time, gate and delays",hd:"EN ROUTE",hdA:"ARRIVED",min:"MIN",left:"DIST",eta:"ETA",spd:"SPD",drop:"DROP",open:"UNTIL",rm:"Room controls closed (checked out)",back:"← Back",tap:"OPEN",
   tr:"Next train",way:"After drop-off",fl:"Flight",steps:"STEPS",live:"● LIVE · CAR",noSong:"Waiting for the music in the car…",noLrc:"No lyrics for this song",
   inMin:"in %m min",now:"now",best:"Best",ok:"OK",no:"Too soon",ltd:"Limited express ticket needed",more:"Full timetable & fares",noTr:"No more trains found",
   holo:"🛰 See the route in hologram",map:"🗺 Open the map",flT:"Departure",ck:"Check-in by",tm:"Terminal",fLeft:"Departs in",ckN:"For international flights, check in at least 1 hour before departure (guide)",
@@ -415,7 +426,7 @@ const T={
    kix:[["Drop-off at 4F Departures","Step inside — you're in the international departure lobby"],["Go to your airline's counter","Find your flight's counter (A–H) on the boards"],["Security · Immigration","After check-in, go through early"]],
    kix2:[["Drop-off at Terminal 2","Step inside — the check-in counters are right there"],["Go to your airline's counter","Find your flight on the boards"],["Security · Immigration","After check-in, go through early"]],
    other:[["Drop-off point","Please follow the local signs"]]}},
- zh:{tipBar:"机场小窍门",tHolo:"▶ 看全息影像",tNext:"下一个窍门 ›",nvDone:"完成 ✓ 下一步",nvLast:"到达 ✓ 一路平安",nvRe:"↻ 再看一次",fG:"🔎 在 Google 查看航班状态",fIn:"请输入航班号（例：CI153）",fGo:"在 Google 查询",fCh:"更改航班号",fAdd:"输入航班号",fNote:"Google 的搜索结果会显示起飞时间、登机口和延误",hd:"前往中",hdA:"已到达",min:"分钟",left:"剩余",eta:"到达",spd:"速度",drop:"下车",open:"截至",rm:"房间操作已结束（已退房）",back:"← 返回",tap:"点开",
+ zh:{tipBar:"机场小窍门",cdK:"可搭乘的电车",cdS:"到站后约有 %m 分钟余裕",cdS0:"现在出发来得及",cdGo:"即将发车",ltd2:"时间路线相同 · 需加购特急券",fee:"加价",tHolo:"▶ 看全息影像",tNext:"下一个窍门 ›",nvDone:"完成 ✓ 下一步",nvLast:"到达 ✓ 一路平安",nvRe:"↻ 再看一次",fG:"🔎 在 Google 查看航班状态",fIn:"请输入航班号（例：CI153）",fGo:"在 Google 查询",fCh:"更改航班号",fAdd:"输入航班号",fNote:"Google 的搜索结果会显示起飞时间、登机口和延误",hd:"前往中",hdA:"已到达",min:"分钟",left:"剩余",eta:"到达",spd:"速度",drop:"下车",open:"截至",rm:"房间操作已结束（已退房）",back:"← 返回",tap:"点开",
   tr:"下一班电车",way:"下车后",fl:"航班",steps:"步骤",live:"● LIVE · 车内",noSong:"等待车内音乐…",noLrc:"这首歌没有歌词",
   inMin:"%m 分钟后",now:"即将发车",best:"推荐",ok:"来得及",no:"来不及",ltd:"需另购特急券",more:"查看全部时刻表和票价",noTr:"没有找到之后的电车",
   holo:"🛰 用全息影像看路线",map:"🗺 打开地图",flT:"起飞",ck:"建议值机时间",tm:"航站楼",fLeft:"距离起飞",ckN:"国际航班请在起飞前 1 小时以前办理值机（参考）",
@@ -432,7 +443,7 @@ const T={
    kix:[["在 4 楼出发层下车","进门就是国际线出发大厅"],["前往航空公司柜台","在指示牌上确认航班的柜台（A〜H）"],["安检 · 出境","值机后请尽早进入"]],
    kix2:[["在第 2 航站楼下车","进门就是值机柜台"],["前往航空公司柜台","在指示牌上确认航班"],["安检 · 出境","值机后请尽早进入"]],
    other:[["下车地点","请看周围的指示牌"]]}},
- ko:{tipBar:"공항 꿀팁",tHolo:"▶ 홀로그램으로 보기",tNext:"다음 꿀팁 ›",nvDone:"완료 ✓ 다음",nvLast:"도착 ✓ 좋은 여행 되세요",nvRe:"↻ 다시 보기",fG:"🔎 Google에서 항공편 상태 보기",fIn:"항공편명을 입력하세요 (예: CI153)",fGo:"Google에서 검색",fCh:"항공편명 변경",fAdd:"항공편명 입력",fNote:"Google 검색 결과에 출발 시각·게이트·지연이 나와요",hd:"이동 중",hdA:"도착",min:"분",left:"남음",eta:"도착",spd:"속도",drop:"하차",open:"까지",rm:"객실 조작 종료 (체크아웃 완료)",back:"← 돌아가기",tap:"열기",
+ ko:{tipBar:"공항 꿀팁",cdK:"탈 수 있는 열차까지",cdS:"도착 후 약 %m분 여유",cdS0:"지금 가면 탈 수 있어요",cdGo:"곧 출발",ltd2:"시간·경로 동일 · 특급권 추가 요금",fee:"추가요금",tHolo:"▶ 홀로그램으로 보기",tNext:"다음 꿀팁 ›",nvDone:"완료 ✓ 다음",nvLast:"도착 ✓ 좋은 여행 되세요",nvRe:"↻ 다시 보기",fG:"🔎 Google에서 항공편 상태 보기",fIn:"항공편명을 입력하세요 (예: CI153)",fGo:"Google에서 검색",fCh:"항공편명 변경",fAdd:"항공편명 입력",fNote:"Google 검색 결과에 출발 시각·게이트·지연이 나와요",hd:"이동 중",hdA:"도착",min:"분",left:"남음",eta:"도착",spd:"속도",drop:"하차",open:"까지",rm:"객실 조작 종료 (체크아웃 완료)",back:"← 돌아가기",tap:"열기",
   tr:"다음 열차",way:"하차 후",fl:"항공편",steps:"단계",live:"● LIVE · 차내",noSong:"차 안 음악을 기다리는 중…",noLrc:"이 노래는 가사가 없어요",
   inMin:"%m분 후",now:"곧 출발",best:"추천",ok:"가능",no:"어려움",ltd:"특급권 별도 필요",more:"전체 시간표·요금 보기",noTr:"이후 열차를 찾지 못했어요",
   holo:"🛰 홀로그램으로 길 보기",map:"🗺 지도 열기",flT:"출발",ck:"체크인 권장",tm:"터미널",fLeft:"출발까지",ckN:"국제선은 출발 1시간 전까지 체크인하세요 (참고)",
@@ -590,6 +601,17 @@ function npPos(){const np=S&&S.np;if(!np)return 0;let p=np.pos+(np.on?Math.max(0
 
 /* ---------- 電車 ---------- */
 const WALK={rinku:7,r833:7,hineno:5};
+/* 乗れる電車までのカウントダウン (1 秒ごと)。cdDep = その電車の発車 (日本時間の分) */
+let cdDep=null,cdSpan=0;
+function cdReady(){const j=TL.jstNow(now());return S.phase==="ride"&&S.eta?j.min+S.eta.min+(WALK[S.place]||6):S.phase==="after"&&S.ended?Math.max(j.min,TL.jstNow(S.ended).min+(WALK[S.place]||6)):j.min}
+function cdHtml(t,x){const j=TL.jstNow(now()),spare=Math.round(t.dep-cdReady());cdSpan=Math.max(60,Math.min(45*60,(t.dep-j.min)*60));
+ return `<div class="cdw hud" id="cdW"><div class="cdR"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(127,246,255,.14)" stroke-width="5"/><circle id="cdA" cx="50" cy="50" r="44" fill="none" stroke="#7ff6ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="0" transform="rotate(-90 50 50)"/></svg><span class="op" style="background:${esc(typeColor(t.type))}">${esc(TL.OP_NAME[t.st.op][L])}</span></div>
+ <div class="cdI"><small>${esc(x.cdK)}</small><b>${esc(typeName(t.type))} <em>${minHM(t.dep)}</em></b><span>${esc(spare>0&&S.phase==="ride"?x.cdS.replace("%m",spare):x.cdS0)}</span></div><div class="cdC num" id="cdC">--:--</div></div>`}
+function cdTick(){const c=$("cdC");if(!c||cdDep==null||!TL)return;const j=TL.jstNow(now());let sec=Math.round((cdDep-j.min)*60);
+ if(sec<=-30){cdDep=null;if(openId==="tr")sheet("tr",true);return}
+ const x=T[L],w=$("cdW");if(sec<=60){c.textContent=sec>0?"0:"+String(sec).padStart(2,"0"):x.cdGo;w&&w.classList.add("hot")}else{const m=Math.floor(sec/60),ss=sec%60;c.textContent=(m>=60?Math.floor(m/60)+":"+String(m%60).padStart(2,"0"):m)+":"+String(ss).padStart(2,"0");w&&w.classList.remove("hot")}
+ const a=$("cdA");if(a)a.style.strokeDashoffset=276.5*(1-Math.max(0,Math.min(1,sec/cdSpan)))}
+setInterval(cdTick,1000);
 function trains(n){
  if(!TL||!S||!S.train)return[];
  const tr=S.train,sts=(TL.TRAIN_TIMETABLE[tr.st]||[]).filter(s=>!tr.op||s.op===tr.op);
@@ -690,8 +712,9 @@ function sheet(id,re,force){
  openId=id;const x=T[L];let h="";
  if(id==="tips"){$("shT").textContent="💡 "+x.tipBar;$("shS").textContent=destName();h=tipHtml()}
  if(id==="tr"){$("shT").textContent=x.tr;const tr=S.train;$("shS").textContent=TL&&tr?(stName(TL.TRAIN_TIMETABLE[tr.st]?.[0]?.name||"")):"";
-  const L5=trains(5);
-  h=L5.length?L5.map(t=>`<div class="row hud ${t.can?"":"past"}"><div class="tt">${minHM(t.dep)}<small>${esc(t.inMin<1?x.now:x.inMin.replace("%m",Math.round(t.inMin)))}</small></div><div class="mm"><b><span class="op" style="background:${esc(typeColor(t.type))}">${esc(TL.OP_NAME[t.st.op][L])}</span>${esc(typeName(t.type))}</b>→ ${esc(stName(t.to))}${t.ltd?" · "+esc(x.ltd):""}</div><span class="pill ${!t.can?"no":t.best?"best":"ok"}">${esc(!t.can?x.no:t.best?x.best:x.ok)}</span></div>`).join(""):`<div class="empty">${esc(x.noTr)}</div>`;
+  const L5=trains(5),bt=L5.find(t=>t.best);cdDep=bt?bt.dep:null;
+  h=bt?cdHtml(bt,x):"";
+  h+=L5.length?L5.map(t=>`<div class="row hud ${t.can?"":"past"} ${t.ltd?"ltd":""}"><div class="tt">${minHM(t.dep)}<small>${esc(t.inMin<1?x.now:x.inMin.replace("%m",Math.round(t.inMin)))}</small></div><div class="mm"><b><span class="op" style="background:${esc(typeColor(t.type))}">${esc(TL.OP_NAME[t.st.op][L])}</span>${esc(typeName(t.type))}</b>→ ${esc(stName(t.to))}${t.ltd?`<small class="ltdN">💴 ${esc(x.ltd2||x.ltd)}</small>`:""}</div><span class="pill ${!t.can?"no":t.ltd?"fee":t.best?"best":"ok"}">${esc(!t.can?x.no:t.ltd?(x.fee||x.ok):t.best?x.best:x.ok)}</span></div>`).join(""):`<div class="empty">${esc(x.noTr)}</div>`;
   const u=transitUrl();if(u)h+=`<a class="more" href="${esc(u)}">${esc(x.more)} ›</a>`}
  if(id==="way"&&navCfg()){$("shT").textContent=x.way;$("shS").textContent=destName();const c=navCfg();navKey=L+"|"+c.d;h=navHtml(c)}
  else if(id==="way"){$("shT").textContent=x.way;$("shS").textContent=destName();
@@ -704,7 +727,7 @@ function sheet(id,re,force){
    <a class="more pri" href="${esc(gUrl(fno))}" target="_blank" rel="noopener">${esc(x.fG)}</a>
    ${!isFinite(fa)?"":`<div class="fg"><div class="hud"><small>${esc(x.ck)}</small><b>${isFinite(fa)?hm(fa-3600e3):"—"}</b></div><div class="hud"><small>${esc(x.tm)}</small><b>${tm?"T"+esc(tm):"—"}</b></div><div class="hud"><small>${esc(x.fLeft)}</small><b>${l!=null?Math.floor(l/3600e3)+"h"+String(Math.floor(l%3600e3/60e3)).padStart(2,"0"):"—"}</b></div></div>`}
    <div class="tip hud">${esc(x.ckN)}</div>${d.flightNo?"":`<a class="more" href="#" id="fnoCh">${esc(x.fCh)}</a>`}`}}
- $("shB").innerHTML=h;if(!re){$("sh").classList.add("on");void runAn(id)}
+ $("shB").innerHTML=h;cdTick();if(!re){$("sh").classList.add("on");void runAn(id)}
  if(id==="way"&&$("nvF"))navBind();
  if(id==="tips")tipBind();
  if(id==="fl"){const go=$("fnoGo"),inp=$("fnoIn"),ch=$("fnoCh");
