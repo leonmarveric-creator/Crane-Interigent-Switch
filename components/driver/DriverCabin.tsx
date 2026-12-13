@@ -510,13 +510,13 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
 }
 
 /* ================= 送迎中のバー ================= */
-export function CabinBar({ cab, data, t, ui }: { cab: Cabin; data: DriverData; t: T; ui: "zh" | "ja" }) {
+export function CabinBar({ cab, data, t, ui, music }: { cab: Cabin; data: DriverData; t: T; ui: "zh" | "ja"; music?: Music }) {
   const tr = cab.trip; if (!tr) return null;
   const dev = data.cabin.devices.find((d) => d.id === tr.deviceId);
   const pn = tr.placeKey === "other" ? tr.placeName || t("その他") : (PLACES as any)[tr.placeKey]?.name[ui] ?? tr.placeKey;
-  return <CabinBarIn key={tr.id} tr={tr} dev={dev?.name ?? t("全部の iPad")} pn={pn} cab={cab} t={t} ui={ui} humor0={data.cabin.humor} />;
+  return <CabinBarIn key={tr.id} tr={tr} dev={dev?.name ?? t("全部の iPad")} pn={pn} cab={cab} t={t} ui={ui} humor0={data.cabin.humor} music={music} />;
 }
-function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0 }: { tr: CabinTrip; dev: string; pn: string; cab: Cabin; t: T; ui: "zh" | "ja"; humor0: boolean }) {
+function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0, music }: { tr: CabinTrip; dev: string; pn: string; cab: Cabin; t: T; ui: "zh" | "ja"; humor0: boolean; music?: Music }) {
   // 😂 ユーモアモード: ASTRAEA が映画・アニメ・ゲームのオマージュも話す (全部の送迎で共通・AGENT KAKU と同じ設定)
   const [humor, setHumor] = useState(humorNow ?? humor0);
   const toggleHumor = async () => {
@@ -547,6 +547,7 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0 }: { tr: CabinTrip; dev: s
   };
   const [talk, setTalk] = useState(false);
   const [air, setAir] = useState(false); // ✈ 空港までの案内 (押すと選ぶ画面)
+  const [mus, setMus] = useState(false); // 🎵 曲の切り替え (iPad と一緒のとき、ホームのプレイヤーが隠れているので)
   return (
     <div className="cabbar">
       <span className="live" />
@@ -555,10 +556,12 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0 }: { tr: CabinTrip; dev: s
       <button className="abtn" onClick={() => { sfx.tick(); setTalk(true); }}>🎙<small>ASTRAEA</small></button>
       {/* ✈ 空港への行き方: いつでも押せる (5 番出口などで着く前に「帰り道」に切り替わっても、着いてから流せるように) */}
       <button className={`airbtn ${air ? "on" : ""}`} onClick={() => { sfx.tick(); setAir((v) => !v); }}>✈<small>{t("空港")}</small></button>
+      {music && <button className={`qbtn ${mus ? "on" : ""}`} onClick={() => { sfx.tick(); setMus((v) => !v); setAir(false); }}>🎵<small>{t("曲")}</small></button>}
       <button className={`qbtn ${humor ? "on" : ""}`} title={t("ユーモアモード")} onClick={() => void toggleHumor()}>{humor ? "😂" : "🙂"}<small>{humor ? t("ユーモア") : t("ふつう")}</small></button>
       <button className={`qbtn ${quiet ? "on" : ""}`} title={t("静かモード")} onClick={() => void toggleQuiet()}>{quiet ? "🤫" : "✦"}<small>{quiet ? t("静か") : "AI"}</small></button>
       {cab.phoneEng && <button className={`qbtn ${!cab.phoneHide ? "on" : ""}`} onClick={() => { sfx.tick(); cab.setPhoneHide(!cab.phoneHide); }}>📱<small>{cab.phoneHide ? t("画面") : t("小さく")}</small></button>}
       <button onClick={() => { if (confirm(t("送迎を終わりにしますか？（iPad は待機画面に戻ります）"))) void cab.end(); }}>■ {t("終了")}</button>
+      {mus && music && <MusicCard m={music} t={t} onClose={() => setMus(false)} />}
       {air && <AirportCard tr={tr} t={t} toast={toastQ} phone={!!cab.phoneEng} onClose={() => setAir(false)} />}
       {cab.phoneEng && <PhoneCabin hidden={cab.phoneHide} cab={cab} t={t} />}
       {cab.soundOff && <SoundBtn cab={cab} t={t} />}
@@ -566,6 +569,24 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0 }: { tr: CabinTrip; dev: s
       {cab.prep && <PrepNote p={cab.prep} cab={cab} t={t} />}
       {qMsg ? <em className="qmsg" onClick={() => toastQ("")}>{qMsg}</em> : null}
       {talk && <AstraeaSheet tr={tr} cab={cab} t={t} ui={ui} onClose={() => setTalk(false)} toast={toastQ} />}
+    </div>
+  );
+}
+
+/* ================= 🎵 曲の切り替え (送迎バーから。⏮ ⏯ ⏭ と 🔀 ランダム、お迎え/お見送りの言語) ================= */
+function MusicCard({ m, t, onClose }: { m: Music; t: T; onClose: () => void }) {
+  const LG: [string, string][] = [["ja", "日本語"], ["en", "EN"], ["zh", "中文"], ["ko", "한국어"]];
+  return (
+    <div className="muscard">
+      <div className="mushd"><b>🎵 {m.track?.title ?? t("曲がありません")}</b><button onClick={onClose}>✕</button></div>
+      <small className="musmeta">{m.track ? `${m.track.artist || "Crane Nest"}・${m.cur.i + 1} / ${m.list.length}` : ""}{m.nextTrack() ? `　⏭ ${t("次")}: ${m.nextTrack()!.title}` : ""}</small>
+      <div className="musctl">
+        <button onClick={() => { sfx.blip(); m.prev(); }}>⏮</button>
+        <button className="pp" onClick={() => { sfx.blip(); m.toggle(); }}>{m.playing ? "⏸" : "▶"}</button>
+        <button onClick={() => { sfx.blip(); m.next(); }}>⏭</button>
+        <button className={`shuf ${m.shuffle ? "on" : ""}`} onClick={() => { sfx.blip(); m.setShuffle(!m.shuffle); }}>🔀<small>{m.shuffle ? t("ランダム") : t("順番")}</small></button>
+      </div>
+      <div className="muslg">{LG.map(([k, n]) => <button key={k} className={m.cur.l === k ? "on" : ""} onClick={() => { sfx.blip(); m.setPlaylist(m.cur.p, k as any, m.playing); }}>{n}</button>)}</div>
     </div>
   );
 }

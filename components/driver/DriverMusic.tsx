@@ -58,6 +58,11 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   const duckWanted = useRef(false); // 声が流れている (音楽を小さくしたい)
   /** 「次に流す」の予約 (曲の id。今のプレイリストの中だけ) */
   const [queue, setQueue] = useState<string[]>([]);
+  /** 🔀 ランダム (曲順をシャッフル)。最初の曲もその言語の中からランダム。この端末に覚える */
+  const [shuf, setShufS] = useState(false);
+  useEffect(() => { try { setShufS(localStorage.getItem("drvShuffle") === "1"); } catch { /* ignore */ } }, []);
+  const bag = useRef<string[]>([]);   // ランダムのとき、このあと流す順番 (曲の id)
+  const hist = useRef<string[]>([]);  // ランダムのとき、流した順番 (⏮ で戻る)
   /** 曲の入れ替えが終わったら、今の声の状態に合わせた音量へ */
   const settle = () => { switching.current = false; if (!el().paused) fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 900); };
   /** 手で曲を選んだときなど: 高速モードをやめる (次の橋でまた BOOST の曲が流れるように) */
@@ -182,16 +187,29 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
   }, []);
 
   // 曲が終わったら次へ
+  /** ランダムの順番 (無くなったら、今の曲以外をシャッフルして作り直す)。同じ順番のまま使うので「次」の表示も変わらない */
+  const shufBag = (): string[] => {
+    let b = bag.current.filter((id) => id !== track?.id && list.some((x) => x.id === id));
+    if (!b.length) { b = list.map((x) => x.id).filter((id) => id !== track?.id); for (let k = b.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [b[k], b[j]] = [b[j], b[k]]; } }
+    bag.current = b; return b;
+  };
   const nextIndex = (): { i: number; q: string[] } => {
     const q = queue.filter((id) => list.some((x) => x.id === id));
     if (q.length) { const i = list.findIndex((x) => x.id === q[0]); return { i, q: q.slice(1) }; }
+    if (shuf && list.length > 1) { const b = shufBag(); const i = list.findIndex((x) => x.id === b[0]); if (i >= 0) return { i, q }; }
     return { i: list.length ? (cur.i + 1) % list.length : 0, q };
   };
+  /** 次の曲へ進むとき (ランダムの順番を 1 つ進めて、戻れるように覚える) */
+  const advanced = (i: number) => {
+    if (track?.id) { hist.current.push(track.id); if (hist.current.length > 50) hist.current.shift(); }
+    const id = list[i]?.id; if (shuf && id) bag.current = bag.current.filter((x) => x !== id);
+  };
+  const randStart = (n: number) => (shuf && n > 1 ? Math.floor(Math.random() * n) : 0);
   /* 曲が終わったら次の曲を流す。終わるときブラウザは「一時停止」も知らせる (playing が false になる) ので、
      「止めた」と区別するために autoNext で覚えておく (以前はここで止まってしまっていた) */
   const autoNext = useRef(false);
   listeners.current.ended = () => {
-    const n = nextIndex(); setQueue(n.q);
+    const n = nextIndex(); setQueue(n.q); advanced(n.i);
     if (n.i === cur.i || list[n.i]?.id === track?.id) { const a = el(); try { a.currentTime = 0; } catch { /* */ } route(); void a.play().catch(() => {}); return; } // 1 曲だけ: もう一度
     autoNext.current = true; setCur((c) => ({ ...c, i: n.i }));
   };
@@ -324,15 +342,22 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
     play() { sfx.prime(); prime(); const a = el(); if (!track) { toast(t("この言語の曲はまだありません。設定から追加できます。")); return; } if (!a.src) void load(track, true); else { route(); setLevel(0.05); a.play().then(() => fadeTo(duckWanted.current ? vol.current * 0.2 : vol.current, 1500)).catch(() => {}); } },
     pause() { el().pause(); },
     toggle() { playing ? api.pause() : api.play(); },
-    next() { const n = nextIndex(); setQueue(n.q); if (boost.current) return api.pick(n.i); setCur((c) => ({ ...c, i: n.i })); },
-    prev() { if (boost.current) return api.pick(cur.i); const a = el(); if (a.currentTime > 3) a.currentTime = 0; else setCur((c) => ({ ...c, i: list.length ? (c.i - 1 + list.length) % list.length : 0 })); },
+    next() { const n = nextIndex(); setQueue(n.q); advanced(n.i); if (boost.current) return api.pick(n.i); setCur((c) => ({ ...c, i: n.i })); },
+    prev() {
+      if (boost.current) return api.pick(cur.i); const a = el(); if (a.currentTime > 3) { a.currentTime = 0; return; }
+      if (shuf) { while (hist.current.length) { const id = hist.current.pop()!; const i = list.findIndex((x) => x.id === id); if (i >= 0) { if (track?.id) bag.current = [track.id, ...bag.current.filter((x) => x !== track.id)]; setCur((c) => ({ ...c, i })); return; } } }
+      setCur((c) => ({ ...c, i: list.length ? (c.i - 1 + list.length) % list.length : 0 }));
+    },
+    /** 🔀 ランダムの オン / オフ */
+    shuffle: shuf,
+    setShuffle(v: boolean) { setShufS(v); bag.current = []; hist.current = []; try { localStorage.setItem("drvShuffle", v ? "1" : "0"); } catch { /* ignore */ } },
     pick(i: number) {
       prime();
       const pid = list[i]?.id; if (pid) setQueue((q) => q.filter((x) => x !== pid));
       // BOOST の曲の最中に手で選んだ → 高速モードをやめて、選んだ曲をすぐ流す (同じ曲でも読み込み直す)
       if (boost.current) { dropBoost(); const tr = list[i] ?? null; lastId.current = tr?.id ?? null; setCur((c) => ({ ...c, i })); void load(tr, true); return; }
       setCur((c) => ({ ...c, i })); if (!playing) setTimeout(() => api.play(), 50); },
-    setPlaylist(p: "in" | "out", l: MLang, play = false) { if (play) prime(); dropBoost(); setQueue([]); lastId.current = null; setCur({ p, l, i: 0 }); if (play) setTimeout(() => { route(); el().play().catch(() => {}); }, 120); },
+    setPlaylist(p: "in" | "out", l: MLang, play = false) { if (play) prime(); dropBoost(); setQueue([]); lastId.current = null; bag.current = []; hist.current = []; setCur({ p, l, i: randStart(tracks.filter((x) => x.purpose === p && x.lang === l).length) }); if (play) setTimeout(() => { route(); el().play().catch(() => {}); }, 120); },
     /** 読み直したあと: 覚えておいた曲の続きから (見つからなければ false) */
     resumeSaved(maxAgeMs = 20 * 60e3): boolean {
       let s: { id: string; pos: number; at: number } | null = null; try { s = JSON.parse(localStorage.getItem("drvMusicAt") || "null"); } catch { /* */ }
@@ -352,7 +377,8 @@ export function useDriverMusic(initial: DriverTrack[], t: T, toast: (s: string) 
       const has = (pp: string, ll?: string) => tracks.some((x) => x.purpose === pp && (!ll || x.lang === ll));
       if (!has(p, l)) { const alt = has(p, "en") ? "en" : (tracks.find((x) => x.purpose === p)?.lang as MLang | undefined); if (alt) l = alt; }
       dropBoost(); setQueue([]); lastId.current = null; const L = tracks.filter((x) => x.purpose === p && x.lang === l);
-      setCur({ p, l, i: 0 }); if (L.length) { const tr = L.sort((a, b) => a.sort - b.sort)[0]; lastId.current = tr.id; void load(tr, true); } },
+      bag.current = []; hist.current = []; const i0 = randStart(L.length);
+      setCur({ p, l, i: i0 }); if (L.length) { const tr = L.sort((a, b) => a.sort - b.sort)[i0]; lastId.current = tr.id; void load(tr, true); } },
     /** アンドロイドの声の間は音楽を 20% に (声が終わったらゆっくり戻す) */
     /** タップの中で呼ぶ (あとで自動で流すときのため) */
     prime,
@@ -608,6 +634,7 @@ export function MusicFull({ m, t, full }: { m: Music; t: T; full: ReturnType<typ
           <button className="pp" onClick={() => { sfx.blip(); m.toggle(); }}>{m.playing ? "⏸" : "▶"}</button>
           <button onClick={() => m.skip(10)}>↻<small>10</small></button>
           <button onClick={() => { sfx.blip(); m.next(); }}>⏭</button>
+          <button className={`shuf ${m.shuffle ? "on" : ""}`} aria-pressed={m.shuffle} onClick={() => { sfx.blip(); m.setShuffle(!m.shuffle); }}>🔀</button>
         </div>
       </div>
     </div></div>
@@ -621,6 +648,7 @@ export function MusicPlayer({ m, t, onOpen, onArrive, onFull }: { m: Music; t: T
     <div className={`mplayer ${m.playing ? "on" : ""}`}>
       <div className="mpl-top">
         <button className="mchip" onClick={() => { sfx.blip(); onOpen(); }}>{m.cur.p === "in" ? "🛬 " + t("お迎え") : "🛫 " + t("お見送り")}・{MLANGS[m.cur.l]} ›</button>
+        <button className={`mbtn shuf ${m.shuffle ? "on" : ""}`} aria-pressed={m.shuffle} onClick={() => { sfx.blip(); m.setShuffle(!m.shuffle); }}>🔀 {m.shuffle ? t("ランダム") : t("順番")}</button>
         <button className="mbtn" onClick={onArrive} title="arrive">🏁</button>
         <button className="mbtn fs" onClick={() => { sfx.blip(); onFull(); }}>⛶ {t("全画面")}</button>
       </div>

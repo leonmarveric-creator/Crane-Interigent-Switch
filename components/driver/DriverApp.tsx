@@ -637,7 +637,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
           <a className="sg-full" href="/driver">{t("いつもの画面（HIROSHI DRIVE）へ")} ›</a>
         </div>
         <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
-        <CabinBar cab={cab} data={data} t={t} ui={lang} />
+        <CabinBar cab={cab} data={data} t={t} ui={lang} music={music} />
         <MusicFull m={music} t={t} full={full} />
         {nearEl}{liveEl}
         <div className={`toast ${toastMsg ? "show" : ""}`}>{toastMsg}</div>
@@ -1031,7 +1031,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
       <MusicSheet m={music} t={t} open={musicOpen} onClose={() => setMusicOpen(false)} autoLang={autoLang} autoWho={autoWho} onAdmin={() => { setMusicOpen(false); setPage("set"); setTimeout(() => document.getElementById("musicAdmin")?.scrollIntoView({ behavior: "smooth" }), 100); }} />
       <MusicFull m={music} t={t} full={full} />
       <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
-      <CabinBar cab={cab} data={data} t={t} ui={lang} />
+      <CabinBar cab={cab} data={data} t={t} ui={lang} music={music} />
       {nearEl}{liveEl}
       <div className={`toast ${toastMsg ? "show" : ""}`}>{toastMsg}</div>
     </div>
