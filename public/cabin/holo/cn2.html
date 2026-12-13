@@ -1,0 +1,457 @@
+<!doctype html>
+<!-- 車内 iPad (HIROSHI DRIVE) の部屋紹介ホログラム・Crane Nest 2 版 (約 46 秒)。1 号館 (index.html + holo.js) と同じ流れ・同じ受け渡し。
+     音はこのページでは鳴らさず、親に「この声 / この効果音」と知らせて iPhone から流す (声 = /cabin/audio/holo/c2_*.mp3 ほか、効果音 = sfx-c2*.mp3)。
+     建物の形は public/holo/building2.html と同じ。単体で開くと確認用 (?room=matsu|take|hayashi|ume|ni&lang=ja&ac=cool|heat|none、タップで音つき) --><html lang="ja"><head><script>/* ホログラムの画質: q=std (そのまま) / lite (画質 1 倍) / ul (画質 0.6 倍・30 コマ・光のにじみ無し)。window.__Q か URL の q */
+(function(){var s=(window.__Q||location.search||"")+"",m=s.match(/[?&]q=(std|lite|ul)/),q=m?m[1]:(/[?&](lite|lt)=?1?/.test(s)?"lite":"std");window.__HQ=q;
+ var X=/[?&]xs=1/.test(s);if(q!=="std"){var pr=X?0.7:q==="ul"?0.6:1;try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return pr},configurable:true})}catch(e){}
+  var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t)){o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"})}return gc.call(this,t,o)}}
+ if(q==="ul"||X){var raf=window.requestAnimationFrame.bind(window),P=X?1000/24:1000/30,last=new WeakMap();window.requestAnimationFrame=function(cb){return raf(function f(t){var frame=Math.floor(t/P);if(last.get(cb)===frame)return raf(f);last.set(cb,frame);cb(t)})}}
+ var n=0,t0=0;(function c(t){window.requestAnimationFrame(c);n++;if(t-t0>1000){window.__fps=n;n=0;t0=t}})(0)})();
+</script>
+<script>/* 落ちないための見張り: xs=1 は大きな画像を半分の大きさで読む / safe=1 (前に落ちた演出) はさらに軽く / 3D が止まったら親に知らせてすぐ閉じる */
+(function(){var s=(window.__Q||location.search||"")+"",X=/[?&]xs=1/.test(s),SF=/[?&]safe=1/.test(s);window.__XS=X;window.__SAFE=SF;
+ if(X||SF){var S="fbb4b1920f733fdb db54b3b1e7d2e359 f22b932799d2262a 8ba4ba4742e44fd1 26ffe35a16e72a8d e176ce2dc8fde243 94f63cb6be0bb4c4 9c440e2031376f96 9b4ac8d8c7a0aa80 654db7a98b0e82a3 ec9925878e81cc68 1cfb322df217a683",d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");
+  if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{get:d.get,set:function(u){u=String(u);var m=/\/cabin\/air\/a\/([0-9a-f]{16})\.jpg$/.exec(u);if(m&&S.indexOf(m[1])>=0)u=u.replace(/\.jpg$/,".s.jpg");d.set.call(this,u)},configurable:true})}
+ if(SF){window.__HQ="ul";try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return .65},configurable:true})}catch(e){}
+  var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t))o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"});return gc.call(this,t,o)}}
+ var tell=function(){try{parent.__cabAirLost&&parent.__cabAirLost()}catch(e){}try{parent.postMessage({holo:1,lost:1},location.origin)}catch(e){}};
+ addEventListener("webglcontextlost",function(){setTimeout(tell,200)},true);
+ window.__cabFree=function(){try{window.__cabFreeAudio&&window.__cabFreeAudio()}catch(e){}try{document.querySelectorAll("audio,video").forEach(function(a){try{a.pause();a.removeAttribute("src");a.load()}catch(e){}})}catch(e){}
+  try{document.querySelectorAll("canvas").forEach(function(c){try{var g=c.getContext("webgl2")||c.getContext("webgl");var x=g&&g.getExtension("WEBGL_lose_context");x&&x.loseContext();c.width=c.height=1}catch(e){}})}catch(e){}};
+})();</script>
+<script>/* スマホだけのとき: 演出の声・効果音を、HIROSHI DRIVE の画面 (いちばん外) で出発のときに指で準備した音 (Web Audio) で鳴らす。
+   iPhone は枠の中 (iframe) の音を、指で押していないと鳴らさないため。消音スイッチでも鳴る。iPad では何もしない */
+(function(){var AC=null;try{var T=window.top;if(T&&T!==window&&T!==window.parent&&T.__topAC&&T.__topAC.state!=="closed")AC=T.__topAC}catch(e){}if(!AC)return;
+ window.__FXAC=AC;try{AC.resume()}catch(e){}
+ var C={};function ld(u){if(C[u])return C[u];var p=(u.indexOf("data:")===0?new Promise(function(r){var b=atob(u.slice(u.indexOf(",")+1)),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);r(a.buffer)}):fetch(u).then(function(r){return r.arrayBuffer()}))
+  .then(function(b){return new Promise(function(ok){try{var q=AC.decodeAudioData(b,ok,function(){ok(null)});if(q&&q.then)q.then(ok,function(){ok(null)})}catch(e){ok(null)}})}).catch(function(){return null});C[u]=p;p.then(function(b){if(!b)delete C[u]});return p}
+ function FA(src){this._v=1;this._loop=false;this.paused=true;this._ct=0;this.duration=NaN;this._l={};this._m=false;this.preload="auto";this.crossOrigin=null;if(src)this.src=src}
+ var P=FA.prototype;P._emit=function(t){var f=this["on"+t];try{f&&f.call(this,{type:t,target:this})}catch(e){}(this._l[t]||[]).slice().forEach(function(h){try{h.call(this,{type:t,target:this})}catch(e){}},this)};
+ P.addEventListener=function(t,h){(this._l[t]=this._l[t]||[]).push(h)};P.removeEventListener=function(t,h){var a=this._l[t];if(a){var i=a.indexOf(h);if(i>=0)a.splice(i,1)}};
+ Object.defineProperty(P,"src",{get:function(){return this._src||""},set:function(u){var s=this;s.pause();s._src=String(u||"");s._ct=0;s.duration=NaN;if(!s._src){s._p=null;return}var p=s._p=ld(s._src);p.then(function(b){if(s._p!==p)return;if(b){s.duration=b.duration;s._emit("loadedmetadata");s._emit("canplay");s._emit("canplaythrough")}else s._emit("error")})}});
+ Object.defineProperty(P,"volume",{get:function(){return this._v},set:function(v){this._v=Math.max(0,Math.min(1,+v||0));if(this._g)this._g.gain.value=this._m?0:this._v}});
+ Object.defineProperty(P,"muted",{get:function(){return this._m},set:function(v){this._m=!!v;if(this._g)this._g.gain.value=this._m?0:this._v}});
+ Object.defineProperty(P,"loop",{get:function(){return this._loop},set:function(v){this._loop=!!v;if(this._n)this._n.loop=this._loop}});
+ Object.defineProperty(P,"currentTime",{get:function(){return this._n?Math.max(0,AC.currentTime-this._t0):this._ct},set:function(v){var on=!!this._n;this.pause();this._ct=+v||0;if(on)this.play()}});
+ Object.defineProperty(P,"ended",{get:function(){return this.paused&&this._done}});
+ P.play=function(){var s=this;if(s._n)return Promise.resolve();s.paused=false;s._done=false;try{AC.resume()}catch(e){}var p=s._p;if(!p)return Promise.reject(new Error("no src"));
+  return p.then(function(b){if(!b)throw new Error("decode");if(s.paused||s._p!==p)return;var g=AC.createGain();g.gain.value=s._m?0:s._v;var n=AC.createBufferSource();n.buffer=b;n.loop=s._loop;n.connect(g);g.connect(AC.destination);var off=Math.min(s._ct||0,Math.max(0,b.duration-.02));n.start(0,off);s._n=n;s._g=g;s._t0=AC.currentTime-off;
+   n.onended=function(){if(s._n!==n)return;s._n=null;s._g=null;s.paused=true;s._ct=0;s._done=true;s._emit("ended")};s._emit("play");s._emit("playing")})};
+ P.pause=function(){if(this._n){var n=this._n;this._n=null;this._ct=Math.max(0,AC.currentTime-this._t0);try{n.onended=null;n.stop()}catch(e){}try{this._g.disconnect()}catch(e){}this._g=null;this._emit("pause")}this.paused=true};
+ P.load=function(){};P.canPlayType=function(){return"probably"};P.setAttribute=function(k,v){if(k==="src")this.src=v};P.removeAttribute=function(k){if(k==="src")this.src=""};
+ var all=[];window.__FA=function(src){var a=new FA(src);all.push(a);return a};window.Audio=window.__FA;
+ window.addEventListener("pagehide",function(){all.forEach(function(a){try{a.pause()}catch(e){}})});
+ var f0=window.__cabFree;window.__cabFreeAudio=function(){all.forEach(function(a){try{a.pause()}catch(e){}});all=[];C={}};
+})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crane Nest 2 Hologram</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* layout: 全画面の投影。左上に投影の状態、右上に時計と到着、選んだ部屋の設備は吹き出しで。暗い単一ルック (車内 iPad 用) */
+:root{
+  --void:#02060c; --holo:#48c8ff; --holo2:#8fe6ff; --gold:#ffb347; --green:#7dffb2; --ink:#dff6ff; --mute:#6f97ad; --panel:rgba(4,16,28,.55); --line:rgba(72,200,255,.4);
+  --hud:"Chakra Petch",ui-monospace,monospace; --jp:"Zen Kaku Gothic New","Hiragino Sans",sans-serif; color-scheme:dark;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--void);color:var(--ink);font-family:var(--jp)}
+#app{position:fixed;inset:0}
+.fx{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(120,210,255,.035) 0 1px,transparent 1px 3px),radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%);mix-blend-mode:screen}
+.fx::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 100% at 50% 50%,transparent 60%,rgba(0,0,0,.7) 100%)}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}
+.tl{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));left:max(22px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px}
+.tl small{font-family:var(--hud);font-size:11px;letter-spacing:.32em;color:var(--holo)}
+.tl b{font-family:var(--hud);font-weight:600;font-size:clamp(22px,3.4vw,34px);letter-spacing:.14em;color:var(--ink);text-shadow:0 0 18px rgba(72,200,255,.55)}
+.st{display:flex;align-items:center;gap:10px;font-family:var(--hud);font-size:12px;letter-spacing:.2em;color:var(--holo2)}
+.st i{width:8px;height:8px;border-radius:50%;background:var(--holo2);box-shadow:0 0 10px var(--holo2);animation:bl 1s infinite}
+.st em{font-style:normal;font-size:22px;letter-spacing:.06em;color:var(--ink);font-variant-numeric:tabular-nums}
+@keyframes bl{50%{opacity:.25}}
+.tr{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));right:max(22px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:14px;font-family:var(--hud)}
+.gauge{position:relative;width:92px;height:92px}
+.gauge svg{position:absolute;inset:0;animation:spin 14s linear infinite}.gauge svg.b{animation-duration:9s;animation-direction:reverse}
+.gauge div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge small{font-size:9px;letter-spacing:.2em;color:var(--mute)}.gauge b{font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tr .txt{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.tr .txt small{font-size:10px;letter-spacing:.24em;color:var(--mute)}.tr .txt b{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+#ticker{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-family:var(--hud);font-size:11px;letter-spacing:.24em;color:var(--holo);white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis}
+#leaders{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#leaders path{fill:none;stroke:var(--holo2);stroke-width:1.3;stroke-dasharray:1;filter:drop-shadow(0 0 4px var(--holo))}
+#leaders circle{fill:var(--holo2);filter:drop-shadow(0 0 6px var(--holo))}#leaders circle.ring{fill:none;stroke:var(--holo2);stroke-width:1;opacity:.7}
+#callouts{position:fixed;inset:0;pointer-events:none}
+.co{position:absolute;left:0;top:0;width:210px;padding:8px 12px 9px;border:1px solid var(--line);border-left:2px solid var(--holo2);background:var(--panel);backdrop-filter:blur(3px);display:flex;flex-direction:column;gap:1px;opacity:0;transition:opacity .5s calc(var(--i)*.18s)}
+#callouts.on .co{opacity:1}
+.co small{font-family:var(--hud);font-size:10px;letter-spacing:.24em;color:var(--mute)}.co b{font-family:var(--hud);font-size:20px;font-weight:600;letter-spacing:.04em}.co span{font-size:11.5px;color:var(--holo2)}
+.co.au{border-left-color:var(--gold)}.co.au b{color:#ffd59a}.co.gr{border-left-color:var(--green)}.co.gr b{color:var(--green)}
+#reticle{position:fixed;left:0;top:0;width:300px;height:300px;pointer-events:none;opacity:0}
+#reticle svg{width:100%;height:100%;animation:spin 18s linear infinite}
+#roomCard{position:fixed;left:max(22px,env(safe-area-inset-left,0px));bottom:calc(46px + env(safe-area-inset-bottom,0px));width:min(300px,40vw);border:1px solid var(--line);background:var(--panel);opacity:0;transform:translateX(-14px);transition:opacity .6s,transform .6s;pointer-events:none}
+#roomCard.on{opacity:1;transform:none}
+#roomCard svg{display:block;width:100%;height:auto;padding:10px 10px 0;box-sizing:border-box;font-family:var(--jp)}
+#roomCard .in{padding:9px 12px 11px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#roomCard small{width:100%;font-family:var(--hud);font-size:10px;letter-spacing:.26em;color:var(--gold)}
+#roomCard b{font-size:30px;font-weight:700;line-height:1}#roomCard em{font-style:normal;font-family:var(--hud);font-size:13px;letter-spacing:.22em;color:var(--holo2)}#roomCard span{width:100%;font-family:var(--hud);font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#big{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;opacity:0;transition:opacity 1s}
+#big.on{opacity:1}#big small{font-family:var(--hud);font-size:13px;letter-spacing:.5em;color:var(--holo)}
+#big b{font-family:var(--hud);font-weight:600;font-size:clamp(30px,6vw,64px);letter-spacing:.2em;text-shadow:0 0 28px rgba(72,200,255,.8)}#big span{font-size:15px;color:var(--holo2);letter-spacing:.12em}
+.ctl{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;padding:4px;border:1px solid var(--line);background:var(--panel)}
+.ctl button{font-family:var(--jp);font-size:13px;color:var(--mute);background:none;border:1px solid transparent;padding:5px 9px;cursor:pointer}
+.ctl button[aria-pressed="true"]{color:var(--void);background:var(--holo2)}
+.ctl button:focus-visible{outline:2px solid var(--holo2)}
+@media (max-width:640px){.gauge{display:none}.co{width:170px}.co b{font-size:16px}#ticker{display:none}#roomCard{width:min(240px,60vw)}}
+@media (prefers-reduced-motion:reduce){.gauge svg,#reticle svg,.st i{animation:none}}
+
+/* 起動チェック */
+#sys{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;opacity:0;transition:opacity .6s;width:300px}
+#sys.on{opacity:1}
+#sys li{display:flex;align-items:center;gap:8px;font-family:var(--hud);font-size:11px;letter-spacing:.14em;color:var(--holo2);animation:typein .25s steps(6) both}
+#sys li i{flex:1;border-bottom:1px dotted rgba(143,230,255,.35);min-width:20px}
+#sys li b{font-family:var(--hud);font-size:11px;letter-spacing:.14em;font-weight:600;color:var(--mute);text-shadow:none}#sys li.ok b{color:var(--green);text-shadow:0 0 8px rgba(125,255,178,.6)}
+@keyframes typein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+/* 字幕と声のリング */
+#sub{position:fixed;left:50%;bottom:calc(46px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);width:min(540px,calc(100vw - 44px));display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border:1px solid var(--line);background:rgba(2,10,18,.62);backdrop-filter:blur(4px);opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}
+#sub.on{opacity:1;transform:translate(-50%,0)}
+#sub canvas{width:58px;height:58px;flex:none}
+#sub div{display:flex;flex-direction:column;gap:3px;min-width:0}
+#sub small{font-family:var(--hud);font-size:9.5px;letter-spacing:.3em;color:var(--holo)}
+#subJa{font-size:15px;line-height:1.45;color:var(--ink)}#subEn{font-family:var(--hud);font-size:11px;letter-spacing:.04em;color:var(--mute)}
+/* 画面のノイズ */
+#glitch{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen}
+#glitch.on{animation:gl .7s steps(2) both}
+#glitch::before,#glitch::after{content:"";position:absolute;left:0;right:0;height:9%;background:rgba(143,230,255,.22);box-shadow:0 0 30px rgba(72,200,255,.6)}
+#glitch.on::before{animation:gb .7s steps(5) both}#glitch.on::after{animation:gb2 .7s steps(4) both}
+@keyframes gl{0%{opacity:1;background:rgba(143,230,255,.28)}20%{opacity:.4;background:transparent}35%{opacity:1;background:rgba(72,200,255,.1)}100%{opacity:0}}
+@keyframes gb{0%{top:12%;transform:translateX(-4%)}25%{top:58%;transform:translateX(5%)}50%{top:31%}75%{top:77%;transform:translateX(-2%)}100%{top:44%}}
+@keyframes gb2{0%{top:70%;height:3%}33%{top:20%;height:6%}66%{top:88%;height:2%}100%{top:5%;height:4%}}
+/* 照準のロック */
+#reticle .lbl{position:absolute;left:50%;top:calc(100% - 22px);transform:translateX(-50%);white-space:nowrap;font-family:var(--hud);font-size:12px;letter-spacing:.3em;color:var(--gold);opacity:0;transition:opacity .3s}
+#reticle.lock .lbl{opacity:1}#reticle.lock svg{filter:drop-shadow(0 0 8px rgba(255,179,71,.9))}
+/* 四隅の枠 */
+.frame{position:fixed;inset:10px;pointer-events:none;background:
+ linear-gradient(var(--holo),var(--holo)) top left/34px 1.5px,linear-gradient(var(--holo),var(--holo)) top left/1.5px 34px,
+ linear-gradient(var(--holo),var(--holo)) top right/34px 1.5px,linear-gradient(var(--holo),var(--holo)) top right/1.5px 34px,
+ linear-gradient(var(--holo),var(--holo)) bottom left/34px 1.5px,linear-gradient(var(--holo),var(--holo)) bottom left/1.5px 34px,
+ linear-gradient(var(--holo),var(--holo)) bottom right/34px 1.5px,linear-gradient(var(--holo),var(--holo)) bottom right/1.5px 34px;background-repeat:no-repeat;opacity:.6}
+#fps{font-size:10px;letter-spacing:.2em;color:var(--mute)}
+/* タップで開始 */
+#tap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(60% 60% at 50% 50%,rgba(4,20,34,.55),rgba(2,6,12,.92));cursor:pointer;z-index:5;transition:opacity .6s,transform .6s;border:0;width:100%;color:var(--ink);font:inherit}
+#tap.go{opacity:0;transform:scale(1.06)}
+#tap .emb{position:relative;width:150px;height:150px}
+#tap .emb svg{position:absolute;inset:0;animation:spin 10s linear infinite}#tap .emb svg.b{animation-duration:6s;animation-direction:reverse}
+#tap .emb b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--hud);font-size:15px;letter-spacing:.3em;color:var(--holo2);text-shadow:0 0 14px var(--holo)}
+#tap strong{font-family:var(--hud);font-weight:500;font-size:20px;letter-spacing:.42em;color:var(--ink)}
+#tap span{font-size:13px;color:var(--mute)}
+#tap:focus-visible{outline:2px solid var(--holo2);outline-offset:-6px}
+@media (max-width:640px){#sys{display:none}#subJa{font-size:13.5px}}
+#roomCard{bottom:calc(120px + env(safe-area-inset-bottom,0px))}#sub{bottom:24px}#ticker{display:none}
+#reticle .lbl{top:calc(100% - 34px)}
+</style></head><body>
+<div id="app"></div>
+<div class="fx"></div>
+<svg id="leaders"></svg>
+<div id="reticle"><svg viewBox="-150 -150 300 300" fill="none" stroke="#ffb347" stroke-width="1.4">
+  <circle r="128" stroke-dasharray="40 14" opacity=".8"/><circle r="112" stroke="#8fe6ff" stroke-dasharray="2 6" opacity=".7"/>
+  <path d="M-140 0h22M118 0h22M0 -140v22M0 118v22" stroke-width="2"/><path d="M-96 -96l14 14M96 96l-14 -14M96 -96l-14 14M-96 96l14 -14" stroke="#8fe6ff"/></svg><div class="lbl">TARGET LOCKED · <span id="lockName"></span></div></div>
+<div id="callouts"></div>
+<div id="hud">
+  <div class="tl"><small>ASTRAEA · ARCHITECTURAL PROJECTION</small><b>CRANE NEST 2</b><div class="st"><i></i><span id="stage">INITIALIZING</span><em id="pct">000</em></div><ul id="sys"></ul></div>
+  <div class="tr">
+    <div class="txt"><small>LOCAL TIME</small><b id="clock">--:--:--</b><small>IZUMISANO · OSAKA</small></div>
+    <div class="gauge"><svg viewBox="0 0 92 92" fill="none" stroke="#48c8ff"><circle cx="46" cy="46" r="43" stroke-dasharray="60 10 4 10" stroke-width="2"/></svg><svg class="b" viewBox="0 0 92 92" fill="none" stroke="#8fe6ff" opacity=".6"><circle cx="46" cy="46" r="36" stroke-dasharray="3 5"/></svg><div><small>ETA</small><b id="eta">--</b><small>MIN</small></div></div>
+  </div>
+  <div id="ticker"></div>
+</div>
+<div id="roomCard"><svg id="roomPlan" viewBox="-.3 -.3 11.6 6.6" aria-hidden="true"></svg><div class="in"><small>YOUR ROOM · FLOOR PLAN</small><b id="roomName"></b><em id="roomEn"></em><span id="roomMeta"></span></div></div>
+<div id="big"><small>ARRIVAL SEQUENCE COMPLETE</small><b>WELCOME TO CRANE NEST 2</b><span>お部屋の準備ができています</span></div>
+
+<div class="frame"></div>
+<div id="glitch"></div>
+<div id="sub"><canvas id="vring" width="116" height="116"></canvas><div><small>ASTRAEA</small><span id="subJa"></span><span id="subEn"></span></div></div>
+
+<script src="/depart/three/three.min.js"></script>
+<script src="/depart/three/CopyShader.js"></script><script src="/depart/three/LuminosityHighPassShader.js"></script><script src="/depart/three/EffectComposer.js"></script><script src="/depart/three/RenderPass.js"></script><script src="/depart/three/ShaderPass.js"></script><script src="/depart/three/UnrealBloomPass.js"></script>
+<script>
+(function(){
+"use strict";
+const T=THREE,C=.91,FH=2.86,CH=2.4,GAP=2.3; // 1 マス 91cm / 階高 / 天井高 / 階のすき間 (見やすく少し離す)
+// ---- 間取り (マス。x = 西 → 東、z = 北 → 南) ----
+const F1={poly:[[0,0],[11,0],[11,4],[8.2,4],[8.2,5],[6,5],[6,6],[0,6]],
+ rooms:[{k:"matsu",n:"松",r:[0,0,4,3],ws:1,ac:2.25,wa:"sw",win:[["n",1.35,3.1],["w",.7,2.3]],niche:["n",3.2,3.95],closet:["e",.05,1.6],door:[["s",1.9,4]],scroll:1},{k:"take",n:"竹",r:[5,0,9,3],ws:1,ac:7.75,wa:"sw",win:[["n",.95,3.45]],niche:["n",.05,.8],door:[["s",.9,3.0]],scroll:1,gx:"se"},{k:"lounge",n:"LOUNGE",r:[0,3,4,6],lg:1,win:[["s",.5,2.6],["w",1.4,2.1]],door:[["n",1.9,4],["w",.25,.95],["e",.05,1.3]],furn:[[0,2.25,.65,2.95,.85,"洗濯機"],[0,1.45,.65,2.15,.85,"乾燥機"],[3.35,1.35,4,2.95,.85,"キッチン"]]}],
+ front:[4.45,5.75,5.99],winx:[[10.99,2.85,3.65],[10.99,1.65,2.45],[10.99,.4,1.25]],furn:[[9.96,.02,10.04,.09,1.95],[9.82,.02,10.18,.12,.9],[10.78,1.72,10.98,2.38,.95],[10.25,1.84,10.78,2.26,.42],[10.12,2.66,10.88,2.86,.95],[10.3,2.86,10.7,3.4,.42],[6.12,4.45,7.08,4.98,.85],[7.15,4.45,8.12,4.98,.85],[4.05,4.1,4.45,5.6,1.0]],mirror:[[6.2,7.0,4.99],[7.25,8.05,4.99]],
+ parts:[["stair",[4,1.05,5,3]],["wet",[9,0,11,1.5]],["wet",[9,1.5,11,2.6]],["wet",[10,2.6,11,3.9]],["wet",[6,4,8.2,5]],["ent",[4,4,6,6]]],
+ ext:[["terr",[8.2,4.1,11.3,5.6]]]};
+const F2={poly:[[0,0],[11,0],[11,4],[4,4],[4,5],[0,5]],
+ rooms:[{k:"hayashi",n:"林",r:[0,1.1,4,5],ws:1,toko:[0,0,1,1.1],osh:[1,0,3,1.1],acw:.45,wa:"sw",win:[["w",.75,2.35],["s",.6,2.3]],niche:["s",2.95,3.75],scroll:1,door:[["n",3.05,3.95]]},{k:"ume",n:"梅",r:[4,1.05,8,4],ws:1,ac:7.0,acS:1,wa:"ne",win:[["s",1.6,3.6]],niche:["w",.15,.9],scroll:1,closet:["w",1.1,2.9],door:[["n",1.5,2.6]]},{k:"ni",n:"荷",r:[8,0,11,4],ac:10.3,wa:"sw",win:[["n",1.0,2.45],["s",.95,2.35]],door:[["w",.1,.95]]}],
+ parts:[["stair",[4,1.05,5,2.1]],["hall",[3,0,8,1.05]]],ext:[]};
+const W=11*C,D=6*C,ox=-W/2,oz=-D/2,X=x=>ox+x*C,Z=z=>oz+z*C;
+// ---- three ----
+const app=document.getElementById("app"),R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(window.__HQ==="std"?Math.min(devicePixelRatio||1,1.5):devicePixelRatio);R.setClearColor(0x02060c,1);R.localClippingEnabled=true;app.appendChild(R.domElement);
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,200);sc.fog=new T.Fog(0x02060c,38,90);
+let comp=null,bloom=null;if(!window.__XS&&T.EffectComposer&&T.UnrealBloomPass){comp=new T.EffectComposer(R);comp.addPass(new T.RenderPass(sc,cam));if(window.__HQ!=="ul"){bloom=new T.UnrealBloomPass(new T.Vector2(512,512),.45,.45,.2);comp.addPass(bloom)}}
+const add=T.AdditiveBlending,HC=0x48c8ff,HC2=0x8fe6ff,GD=0xffb347;
+const lm=(c,o)=>new T.LineBasicMaterial({color:c,transparent:true,opacity:o,blending:add,depthWrite:false});
+const seg=(pts,c,o)=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pts,3));return new T.LineSegments(g,lm(c,o))};
+const root=new T.Group();sc.add(root);
+// Crane Nest (1号館) と同じ「光のカーテン」の壁: 下ほど光って上に消え、上端だけ明るい + 走査線
+const CUR=[];function curtain(c,amp){const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:add,clipping:true,uniforms:{c:{value:new T.Color(c)},a:{value:amp==null?1:amp},t:{value:0}},
+ vertexShader:"#include <clipping_planes_pars_vertex>\nvarying vec2 vU;varying vec3 vW;void main(){vU=uv;vW=(modelMatrix*vec4(position,1.)).xyz;vec4 mvPosition=modelViewMatrix*vec4(position,1.);\n#include <clipping_planes_vertex>\ngl_Position=projectionMatrix*mvPosition;}",
+ fragmentShader:"#include <clipping_planes_pars_fragment>\nuniform vec3 c;uniform float a,t;varying vec2 vU;varying vec3 vW;void main(){\n#include <clipping_planes_fragment>\nfloat y=vU.y;float scan=.5+.5*sin(vW.y*42.-t*3.);float al=(.02+.12*pow(1.-y,3.)+smoothstep(.96,1.,y)*.25)*(.75+.25*scan);gl_FragColor=vec4(c,al*a);}"});CUR.push(m);return m}
+function wallsFor(g,r,doors,c,amp,lo){const[x0,z0,x1,z1]=r,mat=curtain(c,amp),L=[];
+ const put=(sd,a,b)=>{if(b-a<.02)return;const len=(b-a)*C,p=new T.Mesh(new T.PlaneGeometry(len,CH),mat);let ax,az,bx,bz;
+  if(sd==="n"||sd==="s"){const z=sd==="n"?Z(z0):Z(z1);ax=X(x0+a);bx=X(x0+b);az=bz=z;p.position.set((ax+bx)/2,CH/2,z)}else{const x=sd==="w"?X(x0):X(x1);az=Z(z0+a);bz=Z(z0+b);ax=bx=x;p.rotation.y=Math.PI/2;p.position.set(x,CH/2,(az+bz)/2)}g.add(p);
+  L.push(ax,.01,az,bx,.01,bz, ax,CH,az,bx,CH,bz, ax,0,az,ax,CH,az, bx,0,bz,bx,CH,bz)};
+ ["n","s","w","e"].forEach(sd=>{const len=sd==="n"||sd==="s"?x1-x0:z1-z0;let c0=0;(doors||[]).filter(d=>d[0]===sd).map(d=>[Math.min(d[1],d[2]),Math.max(d[1],d[2])]).sort((p,q)=>p[0]-q[0]).forEach(([a,b])=>{put(sd,c0,a);c0=b});put(sd,c0,len)});
+ const ls=seg(L,c,lo==null?.55:lo);g.add(ls);return {mat,ls}}
+// 台座 (輪・目盛り・走査)
+const base=new T.Group();root.add(base);base.position.y=-.05;
+{const ring=(r,w,o,c)=>{const m=new T.Mesh(new T.RingGeometry(r,r+w,160),new T.MeshBasicMaterial({color:c||HC,transparent:true,opacity:o,blending:add,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;return m};
+ [[7.4,.05,.55],[7.9,.02,.35],[6.6,.015,.3],[8.6,.012,.22]].forEach(q=>base.add(ring(...q)));
+ const disc=new T.Mesh(new T.CircleGeometry(7.4,96),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,uniforms:{uT:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:"uniform float uT;varying vec2 vU;void main(){float r=length(vU)*2.;float a=atan(vU.y,vU.x);float g=smoothstep(.02,0.,abs(fract(r*9.)-.5)-.47)*.12+smoothstep(.01,0.,abs(fract(a*12./6.2832)-.5)-.49)*.08;float sw=smoothstep(.9,1.,fract((a/6.2832)+uT*.08));float v=(.03+g*.8+sw*.12)*(1.-smoothstep(.8,1.,r));gl_FragColor=vec4(vec3(.28,.78,1.)*v,v);}"}));
+ disc.rotation.x=-Math.PI/2;base.add(disc);base.userData.disc=disc;
+ const fill=new T.Mesh(new T.CircleGeometry(7.2,128),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,side:T.DoubleSide,uniforms:{uT:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:"uniform float uT;varying vec2 vU;void main(){float r=length(vU)*2.;float a=atan(vU.y,vU.x);float ring=smoothstep(.012,0.,abs(fract(r*6.)-.5)-.48);float rad=smoothstep(.006,0.,abs(fract(a*36./6.2832)-.5)-.494)*step(.55,r);float band=smoothstep(.6,.62,r)*(1.-smoothstep(.97,.99,r));float core=smoothstep(.36,.34,r)*.5;float pulse=.5+.5*sin(r*14.-uT*1.6);float v=.07+band*.10+ring*.32+rad*.16+core*.06+pulse*.03*band;v*=.6*(1.-smoothstep(.97,1.,r));gl_FragColor=vec4(vec3(.32,.8,1.)*v,v);}"}));
+ fill.rotation.x=-Math.PI/2;fill.position.y=-.01;base.add(fill);base.userData.fill=fill;
+ [[5.4,.12,1.6,.5,.35],[6.3,.06,2.4,-.3,.4],[4.2,.05,1.1,.8,.3]].forEach(([r,w,th,sp,o])=>{const m=new T.Mesh(new T.RingGeometry(r,r+w,96,1,0,th),new T.MeshBasicMaterial({color:HC2,transparent:true,opacity:o*.6,blending:add,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=.01;m.userData.sp=sp;base.add(m)});
+ const beam=new T.Mesh(new T.CylinderGeometry(6.4,7.2,9,128,1,true),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,side:T.DoubleSide,uniforms:{t:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:"uniform float t;varying vec2 vU;void main(){float s=.5+.5*sin(vU.x*80.+t*2.);gl_FragColor=vec4(.3,.8,1.,pow(1.-vU.y,3.)*(.03+.035*s));}"}));beam.position.y=4.5;base.add(beam);base.userData.beam=beam;
+ {const N=900,pp=new Float32Array(N*3),sp=new Float32Array(N);for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=2+Math.random()*5.2;pp[i*3]=Math.cos(a)*r;pp[i*3+1]=Math.random()*9;pp[i*3+2]=Math.sin(a)*r;sp[i]=.3+Math.random()*.9}
+  const gg=new T.BufferGeometry();gg.setAttribute("position",new T.BufferAttribute(pp,3));const pts=new T.Points(gg,new T.PointsMaterial({color:HC2,size:.04,transparent:true,opacity:.3,blending:add,depthWrite:false}));pts.userData.sp=sp;base.add(pts);base.userData.pts=pts}
+ const t=[];for(let i=0;i<180;i++){const a=i/180*Math.PI*2,l=i%15===0?.45:i%5===0?.25:.12;t.push(Math.cos(a)*7.95,0,Math.sin(a)*7.95,Math.cos(a)*(7.95+l),0,Math.sin(a)*(7.95+l))}base.add(seg(t,HC,.5))}
+// 床・壁・部屋
+const RM={};
+function floorMesh(f,y){const g=new T.Group();g.position.y=y;root.add(g);
+ // 外形の床 (面 + ふち)
+ const sh=new T.Shape(f.poly.map(([x,z])=>new T.Vector2(X(x),-Z(z))));const fm=new T.Mesh(new T.ShapeGeometry(sh),new T.MeshBasicMaterial({color:0x1d6f9c,transparent:true,opacity:.07,blending:add,depthWrite:false,side:T.DoubleSide}));fm.rotation.x=-Math.PI/2;g.add(fm);
+ const ol=[],wl=[];for(let i=0;i<f.poly.length;i++){const a=f.poly[i],b=f.poly[(i+1)%f.poly.length];ol.push(X(a[0]),0,Z(a[1]),X(b[0]),0,Z(b[1]));wl.push(X(a[0]),CH,Z(a[1]),X(b[0]),CH,Z(b[1]),X(a[0]),0,Z(a[1]),X(a[0]),CH,Z(a[1]))}
+ g.add(seg(ol,HC,.45));g.add(seg(wl,HC,.18));
+ // 外壁のガラス
+ for(let i=0;i<f.poly.length;i++){const a=f.poly[i],b=f.poly[(i+1)%f.poly.length],len=Math.hypot(b[0]-a[0],b[1]-a[1])*C;if(len<.01)continue;
+  const p=new T.Mesh(new T.PlaneGeometry(len,CH),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,side:T.DoubleSide,uniforms:{uT:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+   fragmentShader:"uniform float uT;varying vec2 vU;void main(){float s=smoothstep(.0,.004,abs(fract(vU.y*28.-uT*.4)-.5)-.46);float a=.012+(1.-vU.y)*.025+s*.015;gl_FragColor=vec4(vec3(.25,.75,1.)*a,a);}"}));
+  p.position.set((X(a[0])+X(b[0]))/2,CH/2,(Z(a[1])+Z(b[1]))/2);p.rotation.y=-Math.atan2(Z(b[1])-Z(a[1]),X(b[0])-X(a[0]));g.add(p);g.userData.glass=(g.userData.glass||[]).concat(p)}
+ const box=(r,c,o,h)=>{const[x0,z0,x1,z1]=r,H=h||CH,v=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],p=[];for(let i=0;i<4;i++){const a=v[i],b=v[(i+1)%4];p.push(X(a[0]),.01,Z(a[1]),X(b[0]),.01,Z(b[1]),X(a[0]),H,Z(a[1]),X(b[0]),H,Z(b[1]),X(a[0]),0,Z(a[1]),X(a[0]),H,Z(a[1]))}return seg(p,c,o)};
+ // 家具 (洗面台 2 つ・靴箱) と鏡 (写真から)
+ (f.furn||[]).forEach(q=>g.add(box(q.slice(0,4),HC2,.22,q[4])));
+ // 玄関ドア (親子ドア・スマートロック) と、その上の誘導灯
+ if(f.front){const[a,b2,z]=f.front;g.add(seg([X(a),0,Z(z),X(a),2.05,Z(z),X(a),2.05,Z(z),X(b2),2.05,Z(z),X(b2),2.05,Z(z),X(b2),0,Z(z),X(a+(b2-a)*.68),0,Z(z),X(a+(b2-a)*.68),2.05,Z(z)],0xffd28a,.8));
+  const ex=new T.Mesh(new T.PlaneGeometry(.32,.16),new T.MeshBasicMaterial({color:0x3dff8a,transparent:true,opacity:.85,blending:add,depthWrite:false,side:T.DoubleSide}));ex.position.set(X((a+b2)/2),2.25,Z(z)-.03);g.add(ex)}
+ (f.winx||[]).forEach(([x,z0,z1])=>g.add(seg([X(x),1.0,Z(z0),X(x),1.0,Z(z1),X(x),1.0,Z(z1),X(x),1.7,Z(z1),X(x),1.7,Z(z1),X(x),1.7,Z(z0),X(x),1.7,Z(z0),X(x),1.0,Z(z0),X(x),1.0,Z((z0+z1)/2),X(x),1.7,Z((z0+z1)/2)],HC2,.35)));
+ (f.mirror||[]).forEach(([a,b,z])=>g.add(seg([X(a),1.1,Z(z),X(b),1.1,Z(z),X(b),1.1,Z(z),X(b),1.85,Z(z),X(b),1.85,Z(z),X(a),1.85,Z(z),X(a),1.85,Z(z),X(a),1.1,Z(z)],HC2,.4)));
+ // 水まわり・玄関・階段・廊下
+ f.parts.forEach(([t,r])=>{if(t!=="stair")wallsFor(g,r,null,0x2f8fd0,t==="hall"?.3:.55,.25);
+  if(t==="stair"){const[x0,z0,x1,z1]=r;g.add(seg([X(x0),.02,Z(z0),X(x1),.02,Z(z0),X(x1),.02,Z(z0),X(x1),.02,Z(z1),X(x1),.02,Z(z1),X(x0),.02,Z(z1),X(x0),.02,Z(z1),X(x0),.02,Z(z0)],GD,.55))}
+  if(t==="ent"){const m=new T.Mesh(new T.PlaneGeometry((r[2]-r[0])*C,(r[3]-r[1])*C),new T.MeshBasicMaterial({color:GD,transparent:true,opacity:.05,blending:add,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(X((r[0]+r[2])/2),.02,Z((r[1]+r[3])/2));g.add(m)}});
+ f.ext.forEach(([t,r])=>{const[x0,z0,x1,z1]=r,p=[];const dash=(ax,az,bx,bz)=>{const n=12;for(let i=0;i<n;i+=2){const u=i/n,w=(i+1)/n;p.push(X(ax+(bx-ax)*u),0,Z(az+(bz-az)*u),X(ax+(bx-ax)*w),0,Z(az+(bz-az)*w))}};dash(x0,z0,x1,z0);dash(x1,z0,x1,z1);dash(x1,z1,x0,z1);dash(x0,z1,x0,z0);g.add(seg(p,HC,.35))});
+ // 部屋
+ f.rooms.forEach(rm=>{const[x0,z0,x1,z1]=rm.r,cx=X((x0+x1)/2),cz=Z((z0+z1)/2),w=(x1-x0)*C,d=(z1-z0)*C,o={...rm,g:new T.Group(),cx,cz,w,d,y};g.add(o.g);
+  o.wall=wallsFor(o.g,rm.r,rm.door,rm.lg?0x2f8fd0:HC,rm.lg?.6:1,rm.lg?.25:.4);
+  // 畳 (和室)
+  if(rm.ws){const p=[],tw=.91,tl=1.82;for(let x=X(x0)+tw;x<X(x1)-.05;x+=tw)p.push(x,.015,Z(z0),x,.015,Z(z1));for(let z=Z(z0)+tl;z<Z(z1)-.05;z+=tl)p.push(X(x0),.015,z,X(x1),.015,z);o.g.add(seg(p,0x7ad8a0,.13))}
+  else if(!rm.lg){const p=[];for(let x=X(x0)+.3;x<X(x1);x+=.3)p.push(x,.015,Z(z0),x,.015,Z(z1));o.g.add(seg(p,HC,.12))}
+  if(rm.lg){const p=[];const tb=[cx-.45,cz-.4,cx+.45,cz+.4];p.push(tb[0],.72,tb[1],tb[2],.72,tb[1],tb[2],.72,tb[1],tb[2],.72,tb[3],tb[2],.72,tb[3],tb[0],.72,tb[3],tb[0],.72,tb[3],tb[0],.72,tb[1]);[[tb[0],tb[1]],[tb[2],tb[1]],[tb[2],tb[3]],[tb[0],tb[3]]].forEach(([a,b])=>p.push(a,0,b,a,.72,b));o.g.add(seg(p,HC2,.5))}
+  (rm.furn||[]).forEach(q=>{const[a0,b0,a1,b1,h]=q;o.g.add(box([x0+a0,z0+b0,x0+a1,z0+b1],HC2,.22,h))});
+  if(rm.toko)o.g.add(box(rm.toko,GD,.55,2.0));if(rm.osh)o.g.add(box(rm.osh,HC,.4));
+  // 窓・床の間・押入れ・戸 (写真から)
+  {const wp=(side,a,y)=>side==="n"?[X(x0+a),y,Z(z0)+.01]:side==="s"?[X(x0+a),y,Z(z1)-.01]:side==="w"?[X(x0)+.01,y,Z(z0+a)]:[X(x1)-.01,y,Z(z0+a)];
+   const rect=(side,a,b,y0,y1,c,o2,grid)=>{const p=[],A0=wp(side,a,y0),B0=wp(side,b,y0),A1=wp(side,a,y1),B1=wp(side,b,y1);p.push(...A0,...B0,...B0,...B1,...B1,...A1,...A1,...A0);
+    if(grid){const nx=Math.max(2,Math.round((b-a)*4)),ny=4;for(let i=1;i<nx;i++){const u=a+(b-a)*i/nx;p.push(...wp(side,u,y0),...wp(side,u,y1))}for(let j=1;j<ny;j++){const y=y0+(y1-y0)*j/ny;p.push(...wp(side,a,y),...wp(side,b,y))}}o.g.add(seg(p,c,o2))};
+   (rm.win||[]).forEach(([sd,a,b])=>rect(sd,a,b,.9,1.8,HC2,.4,0));
+   if(rm.niche){const[sd,a,b]=rm.niche;rect(sd,a,b,.05,1.95,GD,.4);if(rm.scroll){rect(sd,a+.12,b-.12,.55,1.7,0xb8ffd0,.3)}}
+   if(rm.closet){const[sd,a,b]=rm.closet;rect(sd,a,b,.05,1.8,HC2,.3);const p=[...wp(sd,a,1.8),...wp(sd,b,1.05)];p.push(...wp(sd,a,.85),...wp(sd,b,.85));o.g.add(seg(p,HC2,.22))}
+   (rm.door||[]).forEach(([sd,a,b])=>{rect(sd,a,b,.02,1.8,HC2,.25)})}
+  // 明かり (天井の光の板 + 下に落ちる光)
+  const lp=new T.Mesh(new T.PlaneGeometry(w*.92,d*.92),new T.MeshBasicMaterial({color:0xfff0c8,transparent:true,opacity:0,blending:add,depthWrite:false,side:T.DoubleSide}));lp.rotation.x=Math.PI/2;lp.position.set(cx,CH-.02,cz);o.g.add(lp);o.lp=lp;
+  const vol=new T.Mesh(new T.BoxGeometry(w*.96,CH*.98,d*.96),new T.ShaderMaterial({transparent:true,blending:add,depthWrite:false,side:T.BackSide,uniforms:{uC:{value:new T.Color(0xffd890)},u:{value:0}},vertexShader:"varying float h;void main(){h=position.y/"+CH.toFixed(2)+"+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform vec3 uC;uniform float u;varying float h;void main(){float a=(.02+h*.07)*u;gl_FragColor=vec4(uC*a,a);}"}));vol.position.set(cx,CH/2,cz);o.g.add(vol);o.vol=vol;
+  // 和の灯り (角の行灯)
+  const wa=new T.Mesh(new T.CylinderGeometry(.13,.13,.42,12,1,true),new T.MeshBasicMaterial({color:GD,transparent:true,opacity:0,blending:add,depthWrite:false,side:T.DoubleSide}));wa.position.set(rm.wa==="ne"?X(x1)-.35:rm.wa==="nw"||rm.wa==="sw"||!rm.wa?X(x0)+.35:X(x1)-.35,.21,rm.wa==="ne"||rm.wa==="nw"?Z(z0)+.35:Z(z1)-.35);o.g.add(wa);o.wa=wa;
+  const waG=new T.Sprite(new T.SpriteMaterial({map:glowTex(),color:GD,transparent:true,opacity:0,blending:add,depthWrite:false}));waG.scale.set(.8,.8,1);waG.position.copy(wa.position);o.g.add(waG);o.waG=waG;
+  // エアコン (北の壁) + 風の粒
+  if(rm.lg){const pd=new T.LineSegments(new T.EdgesGeometry(new T.CylinderGeometry(.22,.22,.2,10)),lm(GD,.6));pd.position.set(cx,CH-.15,cz);o.g.add(pd)}
+  const acB=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(.8,.28,.22)),lm(HC2,.7));if(rm.acw!=null){acB.rotation.y=Math.PI/2;acB.position.set(X(x0)+.13,CH-.3,Z(z0+rm.acw))}else acB.position.set(rm.ac!=null?X(rm.ac):cx,CH-.3,rm.acS?Z(z1)-.13:Z(z0)+.13);o.acS=!!rm.acS;if(!rm.lg)o.g.add(acB);o.acB=acB;o.acW=rm.acw!=null;
+  const ap=new Float32Array(60*3),ag=new T.BufferGeometry();ag.setAttribute("position",new T.BufferAttribute(ap,3));const am=new T.PointsMaterial({color:0x7fd8ff,size:.07,transparent:true,opacity:0,blending:add,depthWrite:false});o.air=new T.Points(ag,am);o.acX=rm.ac!=null?X(rm.ac):cx;o.air.userData.seed=Array.from({length:60},()=>[Math.random(),Math.random()-.5]);o.g.add(o.air);
+  if(rm.gx){const gp=new T.LineSegments(new T.EdgesGeometry(new T.IcosahedronGeometry(.11,0)),lm(0xc9a2ff,.8));gp.position.set(rm.gx==="se"||rm.gx==="ne"?X(x1)-.3:X(x0)+.3,1.05,rm.gx==="se"||rm.gx==="sw"?Z(z1)-.3:Z(z0)+.3);o.g.add(gp);o.g.add(seg([gp.position.x-.15,0,gp.position.z-.15,gp.position.x-.15,.95,gp.position.z-.15,gp.position.x+.15,0,gp.position.z+.15,gp.position.x+.15,.95,gp.position.z+.15],0xc9a2ff,.35))}
+  // ギャラクシー (天井の星)
+  const sp=[];for(let i=0;i<70;i++)sp.push(X(x0)+Math.random()*w,CH-.03,Z(z0)+Math.random()*d);const sg=new T.BufferGeometry();sg.setAttribute("position",new T.Float32BufferAttribute(sp,3));o.gal=new T.Points(sg,new T.PointsMaterial({color:0xc9a2ff,size:.06,transparent:true,opacity:0,blending:add,depthWrite:false}));o.g.add(o.gal);
+  // 部屋の床の光 (状態の色)
+  const fp=new T.Mesh(new T.PlaneGeometry(w*.98,d*.98),new T.MeshBasicMaterial({color:HC,transparent:true,opacity:.05,blending:add,depthWrite:false}));fp.rotation.x=-Math.PI/2;fp.position.set(cx,.02,cz);o.g.add(fp);o.fp=fp;
+  o.st={};RM[rm.k]=o});
+ return g}
+function glowTex(){if(glowTex.t)return glowTex.t;const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.3,"rgba(255,255,255,.4)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,64,64);return glowTex.t=new T.CanvasTexture(c)}
+const G1=floorMesh(F1,0),G2=floorMesh(F2,FH+GAP);
+// 階段: 1 階の廊下 (南・玄関側、UP) から北へ上がり、2 階の廊下 (北) に着く。1 本の直階段 (1 マス幅)
+{const x0=X(4)+.04,x1=X(5)-.04,zb=Z(3),zt=Z(1.05),top=FH,n=14,p=[],q=[];
+ for(let i=0;i<n;i++){const z=zb-(zb-zt)*i/n,z2=zb-(zb-zt)*(i+1)/n,y=top*i/n,y2=top*(i+1)/n;
+  p.push(x0,y,z,x1,y,z, x0,y,z,x0,y2,z, x1,y,z,x1,y2,z, x0,y2,z,x1,y2,z, x0,y2,z,x0,y2,z2, x1,y2,z,x1,y2,z2)}
+ p.push(x0,top,zt,x1,top,zt);
+ // 手すり (東側) と、下の斜めの梁
+ const hx=X(5)-.06;q.push(hx,.9,zb,hx,top+.9,zt, x0,0,zb,x0,top-.25,zt, x1,0,zb,x1,top-.25,zt);
+ for(let i=0;i<=n;i+=2){const z=zb-(zb-zt)*i/n,y=top*i/n;q.push(hx,y,z,hx,y+.9,z)}
+ const st=new T.Group();st.add(seg(p,HC2,.5));st.add(seg(q,GD,.6));
+ // 手すりの LED テープ (写真から) と、上の窓
+ const led=seg([hx-.02,.88,zb,hx-.02,top+.88,zt],0xfff3c0,.95);st.add(led);root.add(st)}
+root.position.y=-2.6;
+// ?focus=部屋 … その部屋に寄って見る (上の階は隠す)
+const FOC=(location.search.match(/[?&]focus=(\w+)/)||[])[1]||null;
+if(FOC&&RM[FOC]){const fo=RM[FOC];if(fo.y<1){G2.visible=false;root.children.forEach(c=>{if(c!==G1&&c!==base&&c.type==="LineSegments")c.visible=false})}else{G1.visible=false;root.children.forEach(c=>{if(c!==G1&&c!==G2&&c!==base)c.visible=false})}}
+// ================= 車内の部屋紹介 (Crane Nest 2 版・約 46 秒)。1 号館 (cabin/holo/holo.js) と同じ流れ・同じ受け渡し =================
+//  親 → {holo:1,start:1,room,lang,ac,eta} / {holo:1,eta}   ページ → {holo:1,ready:1} {holo:1,say:"holo/<声>"} {holo:1,sfx:"holo/sfx-<音>"} {holo:1,end:1}
+const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search);
+const PAR=window.parent!==window?window.parent:null,post=m=>{try{PAR&&PAR.postMessage({holo:1,...m},location.origin)}catch(_){}};
+const EN={matsu:"MATSU",take:"TAKE",hayashi:"HAYASHI",ume:"UME",ni:"NI"};
+const DT={boot:0,scan:3,orbit:10,explode:16,focus:21,route:24.5,room:30,welcome:38,end:46};
+let LANG="ja",ACM="cool",ETA=null,ROOM="matsu",TR=null,TF=1,run=false,t0=0;
+// ---- 字幕 (声は英語。字幕は選んだ言語 + 小さく英語) ----
+const ZG={boot:{ja:"ASTRAEA\u3001\u8D77\u52D5\u3002\u30DB\u30ED\u30B0\u30E9\u30E0\u306E\u6295\u5F71\u3092\u59CB\u3081\u307E\u3059\u3002",zh:"ASTRAEA \u542F\u52A8\u3002\u5F00\u59CB\u5168\u606F\u6295\u5F71\u3002",ko:"ASTRAEA \uAC00\uB3D9. \uD640\uB85C\uADF8\uB7A8 \uD22C\uC601\uC744 \uC2DC\uC791\uD569\uB2C8\uB2E4.",en:"ASTRAEA online. Initializing holographic projection."},scan:{ja:"Crane Nest \u3092\u6295\u5F71\u4E2D\u30022 \u968E\u5EFA\u3066\u3001\u30B2\u30B9\u30C8\u30EB\u30FC\u30E0\u306F 4 \u90E8\u5C4B\u3067\u3059\u3002",zh:"\u6B63\u5728\u6295\u5F71 Crane Nest\u3002\u4E24\u5C42\u697C\uFF0C\u5171\u56DB\u95F4\u5BA2\u623F\u3002",ko:"Crane Nest \uD22C\uC601 \uC911. 2\uCE35 \uAC74\uBB3C, \uAC1D\uC2E4\uC740 4\uAC1C\uC785\uB2C8\uB2E4.",en:"Projecting Crane Nest. Two floors. Four guest rooms."},orbit:{ja:"\u69CB\u9020\u3092\u56FA\u5B9A\u3002\u304A\u90E8\u5C4B\u306E\u8A2D\u5099\u3092\u30B9\u30AD\u30E3\u30F3\u3057\u3066\u3044\u307E\u3059\u3002",zh:"\u7ED3\u6784\u9501\u5B9A\u3002\u6B63\u5728\u626B\u63CF\u623F\u95F4\u8BBE\u5907\u3002",ko:"\uAD6C\uC870 \uACE0\uC815. \uAC1D\uC2E4 \uC124\uBE44\uB97C \uC2A4\uCE94\uD558\uACE0 \uC788\uC2B5\uB2C8\uB2E4.",en:"Structure locked. Scanning room systems."},explode:{ja:"\u30D5\u30ED\u30A2\u3092\u5206\u96E2\u3057\u307E\u3059\u3002",zh:"\u5206\u79BB\u697C\u5C42\u3002",ko:"\uCE35\uC744 \uBD84\uB9AC\uD569\uB2C8\uB2E4.",en:"Separating floors."},f_haru:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u6625\u300D\u30011 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u6625\u300D\uFF0C\u5728\u4E00\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u6625(\uD558\uB8E8)\u300D, 1\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Haru. First floor."},f_natsu:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u590F\u300D\u30012 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u590F\u300D\uFF0C\u5728\u4E8C\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u590F(\uB098\uCE20)\u300D, 2\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Natsu. Second floor."},f_aki:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u79CB\u300D\u30012 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u79CB\u300D\uFF0C\u5728\u4E8C\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u79CB(\uC544\uD0A4)\u300D, 2\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Aki. Second floor."},f_fuyu:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u51AC\u300D\u30012 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u51AC\u300D\uFF0C\u5728\u4E8C\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u51AC(\uD6C4\uC720)\u300D, 2\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Fuyu. Second floor."},r1:{ja:"\u30EB\u30FC\u30C8\u3092\u8868\u793A\u3002\u7384\u95A2\u3092\u5165\u3063\u3066\u3001\u5DE6\u304C\u304A\u90E8\u5C4B\u3067\u3059\u3002",zh:"\u663E\u793A\u8DEF\u7EBF\u3002\u8FDB\u95E8\u540E\uFF0C\u5DE6\u8FB9\u5C31\u662F\u60A8\u7684\u623F\u95F4\u3002",ko:"\uACBD\uB85C \uD45C\uC2DC. \uD604\uAD00\uC73C\uB85C \uB4E4\uC5B4\uAC00\uBA74 \uC67C\uCABD\uC774 \uAC1D\uC2E4\uC785\uB2C8\uB2E4.",en:"Plotting your route. Through the entrance, and your door is on the left."},r2:{ja:"\u30EB\u30FC\u30C8\u3092\u8868\u793A\u3002\u7384\u95A2\u304B\u3089\u968E\u6BB5\u3092\u4E0A\u304C\u3063\u3066\u3001\u307E\u3063\u3059\u3050\u304A\u90E8\u5C4B\u3078\u3002",zh:"\u663E\u793A\u8DEF\u7EBF\u3002\u4ECE\u7384\u5173\u4E0A\u697C\u68AF\uFF0C\u76F4\u8D70\u5230\u60A8\u7684\u623F\u95F4\u3002",ko:"\uACBD\uB85C \uD45C\uC2DC. \uD604\uAD00\uC5D0\uC11C \uACC4\uB2E8\uC744 \uC62C\uB77C \uACE7\uC7A5 \uAC1D\uC2E4\uB85C.",en:"Plotting your route. Entrance, up the stairs, then straight to your door."},room_cool:{ja:"\u30A8\u30A2\u30B3\u30F3\u304C 26\u2103 \u3067\u304A\u90E8\u5C4B\u3092\u51B7\u3084\u3057\u3066\u3044\u307E\u3059\u3002\u9375\u3092\u958B\u3051\u305F\u77AC\u9593\u306B\u660E\u304B\u308A\u304C\u3064\u304D\u307E\u3059\u3002",zh:"\u7A7A\u8C03\u6B63\u4EE5 26\u2103 \u4E3A\u623F\u95F4\u964D\u6E29\u3002\u5F00\u9501\u7684\u77AC\u95F4\uFF0C\u706F\u5C31\u4F1A\u4EAE\u3002",ko:"\uC5D0\uC5B4\uCEE8\uC774 26\u2103\uB85C \uAC1D\uC2E4\uC744 \uC2DD\uD788\uACE0 \uC788\uC2B5\uB2C8\uB2E4. \uBB38\uC744 \uC5EC\uB294 \uC21C\uAC04 \uBD88\uC774 \uCF1C\uC9D1\uB2C8\uB2E4.",en:"The air conditioning is already cooling your room to 26\xB0C. Your light will come on the moment you unlock the door."},room_heat:{ja:"\u30A8\u30A2\u30B3\u30F3\u304C 24\u2103 \u3067\u304A\u90E8\u5C4B\u3092\u6696\u3081\u3066\u3044\u307E\u3059\u3002\u9375\u3092\u958B\u3051\u305F\u77AC\u9593\u306B\u660E\u304B\u308A\u304C\u3064\u304D\u307E\u3059\u3002",zh:"\u7A7A\u8C03\u6B63\u4EE5 24\u2103 \u4E3A\u623F\u95F4\u4F9B\u6696\u3002\u5F00\u9501\u7684\u77AC\u95F4\uFF0C\u706F\u5C31\u4F1A\u4EAE\u3002",ko:"\uC5D0\uC5B4\uCEE8\uC774 24\u2103\uB85C \uAC1D\uC2E4\uC744 \uB370\uC6B0\uACE0 \uC788\uC2B5\uB2C8\uB2E4. \uBB38\uC744 \uC5EC\uB294 \uC21C\uAC04 \uBD88\uC774 \uCF1C\uC9D1\uB2C8\uB2E4.",en:"The air conditioning is already warming your room to 24\xB0C. Your light will come on the moment you unlock the door."},room_none:{ja:"\u304A\u90E8\u5C4B\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u3059\u3002\u9375\u3092\u958B\u3051\u305F\u77AC\u9593\u306B\u660E\u304B\u308A\u304C\u3064\u304D\u307E\u3059\u3002",zh:"\u623F\u95F4\u5DF2\u51C6\u5907\u597D\u3002\u5F00\u9501\u7684\u77AC\u95F4\uFF0C\u706F\u5C31\u4F1A\u4EAE\u3002",ko:"\uAC1D\uC2E4 \uC900\uBE44\uAC00 \uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uBB38\uC744 \uC5EC\uB294 \uC21C\uAC04 \uBD88\uC774 \uCF1C\uC9D1\uB2C8\uB2E4.",en:"Your room is ready. Your light will come on the moment you unlock the door."},welcome:{ja:"\u3059\u3079\u3066\u306E\u6E96\u5099\u304C\u6574\u3044\u307E\u3057\u305F\u3002Crane Nest \u3078\u3088\u3046\u3053\u305D\u3002",zh:"\u4E00\u5207\u51C6\u5907\u5C31\u7EEA\u3002\u6B22\u8FCE\u6765\u5230 Crane Nest\u3002",ko:"\uBAA8\uB4E0 \uC900\uBE44\uAC00 \uB05D\uB0AC\uC2B5\uB2C8\uB2E4. Crane Nest\uC5D0 \uC624\uC2E0 \uAC83\uC744 \uD658\uC601\uD569\uB2C8\uB2E4.",en:"All systems ready. Welcome to Crane Nest."}};
+const KO={matsu:"松(마츠)",take:"竹(다케)",hayashi:"林(하야시)",ume:"梅(우메)",ni:"荷(니)"};
+Object.assign(ZG,{c2_scan:{ja:"Crane Nest 2 を投影中。2 階建て、ゲストルームは 5 部屋、共用ラウンジがあります。",zh:"正在投影 Crane Nest 2。两层楼，五间客房，另有公共休息室。",ko:"Crane Nest 2 투영 중. 2층 건물, 객실 5개와 공용 라운지가 있습니다.",en:"Projecting Crane Nest Two. Two floors. Five guest rooms, and a shared lounge."},
+ c2_welcome:{ja:"すべての準備が整いました。Crane Nest 2 へようこそ。",zh:"一切准备就绪。欢迎来到 Crane Nest 2。",ko:"모든 준비가 끝났습니다. Crane Nest 2에 오신 것을 환영합니다.",en:"All systems ready. Welcome to Crane Nest Two."},
+ c2_r_matsu:{ja:"ルートを表示。玄関を入って、ラウンジを通った奥がお部屋です。",zh:"显示路线。进入玄关，穿过休息室，最里面就是您的房间。",ko:"경로를 표시합니다. 현관으로 들어와 라운지를 지나 안쪽이 객실입니다.",en:"Plotting your route. Through the entrance, across the lounge, and your door is at the far end."},
+ c2_r_take:{ja:"ルートを表示。玄関を入ってまっすぐ、右手がお部屋です。",zh:"显示路线。进入玄关后直走，右手边就是您的房间。",ko:"경로를 표시합니다. 현관으로 들어와 직진하면 오른쪽이 객실입니다.",en:"Plotting your route. Through the entrance, straight ahead, and your door is on the right."},
+ c2_r_hayashi:{ja:"ルートを表示。玄関から階段を上がって、左がお部屋です。",zh:"显示路线。从玄关上楼梯，左边就是您的房间。",ko:"경로를 표시합니다. 현관에서 계단을 올라 왼쪽이 객실입니다.",en:"Plotting your route. Entrance, up the stairs, then left to your door."},
+ c2_r_ume:{ja:"ルートを表示。玄関から階段を上がって右、すぐのお部屋です。",zh:"显示路线。从玄关上楼梯后右转，就在前面。",ko:"경로를 표시합니다. 현관에서 계단을 올라 오른쪽, 바로 앞이 객실입니다.",en:"Plotting your route. Entrance, up the stairs, then right. Your door is just ahead."},
+ c2_r_ni:{ja:"ルートを表示。玄関から階段を上がって右、突き当たりがお部屋です。",zh:"显示路线。从玄关上楼梯后右转，走到尽头就是您的房间。",ko:"경로를 표시합니다. 현관에서 계단을 올라 오른쪽, 막다른 곳이 객실입니다.",en:"Plotting your route. Entrance, up the stairs, then right, all the way to the end."}});
+[["matsu","松",1,"Matsu"],["take","竹",1,"Take"],["hayashi","林",2,"Hayashi"],["ume","梅",2,"Ume"],["ni","荷",2,"Ni"]].forEach(([k,j,f,e])=>ZG["c2_f_"+k]={ja:`見つけました。あなたのお部屋は「${j}」、${f} 階です。`,zh:`已锁定。您的房间是「${j}」，在${f===1?"一":"二"}楼。`,ko:`찾았습니다. 고객님의 객실은 「${KO[k]}」, ${f}층입니다.`,en:`Target acquired. Your room, ${e}. ${f===1?"First":"Second"} floor.`});
+const sub=$("sub");let subT=0;
+function say(k){post({say:"holo/"+k});const z=ZG[k]||{};const tx=z[LANG]||z.en||"";$("subJa").textContent=tx;$("subEn").textContent=LANG==="en"?"":(z.en||"");sub.classList.add("on");clearTimeout(subT);subT=setTimeout(()=>sub.classList.remove("on"),1200+tx.length*(LANG==="en"?70:190));local("holo/"+k)}
+function sfx(k){post({sfx:"holo/sfx-"+k});local("holo/sfx-"+k)}
+// 単体で開いたとき (確認用) だけ、このページで音を鳴らす
+let LOC=false;function local(k){if(!LOC)return;try{const a=new Audio("/cabin/audio/"+k+".mp3");a.volume=k.includes("sfx")?.8:1;a.play().catch(()=>{})}catch(_){}}
+// 声のリング
+const vr=$("vring"),vx=vr.getContext("2d"),vb=new Uint8Array(128);
+function ring(e){const w=vr.width,c=w/2;vx.clearRect(0,0,w,w);const on=sub.classList.contains("on");for(let r=0;r<vb.length;r++)vb[r]=on?Math.max(0,150+90*Math.sin(e*13+r*.7)*Math.sin(e*5.3+r*.21)-r*2):0;let s=0;for(let r=2;r<40;r++)s+=vb[r];s/=38*255;vx.lineCap="round";
+ for(let r=0;r<64;r++){const o=r/64*Math.PI*2-Math.PI/2,a=vb[2+(r<32?r:63-r)]/255,l=w*.3,cc=l+4+a*w*.17;vx.strokeStyle=`rgba(143,230,255,${.25+a*.75})`;vx.lineWidth=2;vx.beginPath();vx.moveTo(c+Math.cos(o)*l,c+Math.sin(o)*l);vx.lineTo(c+Math.cos(o)*cc,c+Math.sin(o)*cc);vx.stroke()}
+ vx.strokeStyle="rgba(72,200,255,.8)";vx.lineWidth=1.5;vx.beginPath();vx.arc(c,c,w*.24,e*1.4,e*1.4+Math.PI*1.4);vx.stroke();vx.fillStyle=`rgba(143,230,255,${.25+s*2.5})`;vx.beginPath();vx.arc(c,c,w*(.1+s*.3),0,Math.PI*2);vx.fill()}
+// ---- 文字のデコード ----
+const GL="ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+<>/\\";
+function decode(el,txt,dur){dur=dur||.55;const s0=performance.now(),n=txt.length;el.__dec=s0;(function step(){if(el.__dec!==s0)return;const k=Math.min(1,(performance.now()-s0)/1000/dur);let o="";for(let i=0;i<n;i++){const c=txt[i];o+=(c===" "||i<k*n*1.15-2)?c:GL[(Math.random()*GL.length)|0]}el.textContent=o;if(k<1)requestAnimationFrame(step);else el.textContent=txt})()}
+// ---- 起動チェック・下の流れる文字 ----
+const SYS=[["POWER CORE","OK"],["HOLO PROJECTOR ARRAY","OK"],["ELEVATION · FLOOR PLAN 1F/2F","LOADED"],["INTERIOR MODEL · CN2","LOADED"],["CLIMATE LINK · AC","ONLINE"],["LIGHT LINK · 和の灯り","ONLINE"],["SMART LOCK LINK","SECURE"]];
+const TICK=["ASTRAEA // ARCHITECTURAL PROJECTION","SOURCE: ELEVATION · FLOOR PLAN 1F/2F · INTERIOR MODEL","CRANE NEST 2 · 2 FLOORS · 5 GUEST ROOMS · LOUNGE","ROUTING GUEST PATH · ENTRANCE → ROOM","ROOM SYSTEMS ONLINE · AC / LIGHT / LOCK"];
+// ---- 画面効果 (色のにじみ・粒子・周辺減光)。軽量のときは無し ----
+let ab=0;
+if(comp&&T.ShaderPass&&window.__HQ==="std"){const fx=new T.ShaderPass({uniforms:{tDiffuse:{value:null},amt:{value:0},tm:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+ fragmentShader:"uniform sampler2D tDiffuse;uniform float amt,tm;varying vec2 vU;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec2 d=vU-.5;float r=length(d);vec2 o=d*amt*(1.+r*2.);vec4 c=texture2D(tDiffuse,vU);c.r=texture2D(tDiffuse,vU+o).r;c.b=texture2D(tDiffuse,vU-o).b;c.rgb+=(h(vU*vec2(1200.,800.)+tm)-.5)*.03;c.rgb*=1.-smoothstep(.5,.95,r)*.3;gl_FragColor=c;}"});comp.addPass(fx);window.__fx=fx}
+// ---- 走査線の火花 ----
+const SPN=window.__HQ==="std"?260:90,spP=new Float32Array(SPN*3),spG=new T.BufferGeometry();spG.setAttribute("position",new T.BufferAttribute(spP,3));const spM=new T.PointsMaterial({color:0xbff4ff,size:.06,transparent:true,opacity:0,blending:add,depthWrite:false});root.add(new T.Points(spG,spM));
+const PER=[];[F1,F2].forEach(F=>{for(let i=0;i<F.poly.length;i++){const a=F.poly[i],b=F.poly[(i+1)%F.poly.length];PER.push([X(a[0]),Z(a[1]),X(b[0]),Z(b[1])])}});
+if(window.__HQ!=="std")base.userData.pts.geometry.setDrawRange(0,300);
+// ---- 屋根 ----
+const roof=new T.Group();root.add(roof);
+function hip(x0,z0,x1,z1,hh){const ov=.35*C,a=X(x0)-ov,b=X(x1)+ov,c=Z(z0)-ov,d=Z(z1)+ov,y=CH+.02,w=b-a,dd=d-c,P=[],F=[];let r1,r2;
+ if(w>=dd){const m=(c+d)/2,k=dd/2;r1=[a+k,y+hh,m];r2=[b-k,y+hh,m]}else{const m=(a+b)/2,k=w/2;r1=[m,y+hh,c+k];r2=[m,y+hh,d-k]}
+ const A=[a,y,c],B=[b,y,c],Cc=[b,y,d],D=[a,y,d];
+ const faces=w>=dd?[[A,B,r2,r1],[Cc,D,r1,r2],[B,Cc,r2,r2],[D,A,r1,r1]]:[[A,B,r1,r1],[B,Cc,r2,r1],[Cc,D,r2,r2],[D,A,r1,r2]];
+ [[A,B],[B,Cc],[Cc,D],[D,A]].forEach(([p,q])=>P.push(...p,...q));P.push(...r1,...r2);[[A,r1],[D,r1],[B,r2],[Cc,r2]].forEach(([p,q])=>{if(w<dd&&(p===B))q=r1;if(w<dd&&p===D)q=r2;P.push(...p,...q)});
+ const G=[],L=(p,q,u)=>p.map((v,i)=>v+(q[i]-v)*u);for(let k=1;k<12;k++){const u=k/12;faces.forEach(([p,q,r,s])=>G.push(...L(p,s,u),...L(q,r,u)))}
+ faces.forEach(([p,q,r,s])=>F.push(...p,...q,...r,...p,...r,...s));
+ roof.add(seg(P,HC2,.9));roof.add(seg(G,HC,.16));const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(F,3));roof.add(new T.Mesh(g,new T.MeshBasicMaterial({color:HC,transparent:true,opacity:.035,blending:add,depthWrite:false,side:T.DoubleSide})))}
+hip(0,0,11,4,1.55);hip(0,0,4,5,1.55);
+
+roof.userData.o=[];roof.traverse(m=>{if(m.material)roof.userData.o.push([m.material,m.material.opacity])});
+// ---- 走査 (クリップ面 + 光る板) ----
+const clip=new T.Plane(new T.Vector3(0,-1,0),-.01);
+[G1,G2,roof].forEach(g=>g.traverse(m=>{if(m.material)m.material.clippingPlanes=[clip]}));root.children.forEach(c=>{if(c!==G1&&c!==G2&&c!==base&&c!==roof)c.traverse(m=>{if(m.material)m.material.clippingPlanes=[clip]})});
+const scanG=new T.Group();root.add(scanG);
+{const w=W+3,d=D+3,pl=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({color:HC2,transparent:true,opacity:.14,blending:add,depthWrite:false,side:T.DoubleSide}));pl.rotation.x=-Math.PI/2;scanG.add(pl);scanG.add(seg([-w/2,0,-d/2,w/2,0,-d/2,w/2,0,-d/2,w/2,0,d/2,w/2,0,d/2,-w/2,0,d/2,-w/2,0,d/2,-w/2,0,-d/2],HC2,1))}
+const SCAN_TOP=FH+CH+1.9;
+const waves=[];function wave(y,c,maxR){const m=new T.Mesh(new T.RingGeometry(.96,1,96),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.9,blending:add,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=y;root.add(m);waves.push({m,t:performance.now()/1000,maxR:maxR||9})}
+// ---- 道 (玄関 → 部屋) ----
+const RTS={matsu:[[5.1,5.95],[5.1,3.55],[3.75,3.55],[3.0,3.2],[2.95,2.75],[2,1.5]],take:[[5.1,5.95],[5.1,3.55],[7,3.55],[7,2.7],[7,1.5]],
+ hayashi:[[5.1,5.95],[5.1,3.4],[4.5,3.1],"up",[4.5,.55],[3.5,.55],[3.5,1.5],[2,3]],ume:[[5.1,5.95],[5.1,3.4],[4.5,3.1],"up",[4.5,.55],[6,.55],[6,1.4],[6,2.5]],ni:[[5.1,5.95],[5.1,3.4],[4.5,3.1],"up",[4.5,.55],[7.6,.55],[8.5,.55],[9.5,2]]};
+const routeL=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:0xffb347,dashSize:.18,gapSize:.1,transparent:true,opacity:0,blending:add,depthWrite:false}));root.add(routeL);
+const dot=new T.Mesh(new T.SphereGeometry(.09,16,12),new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:0,blending:add,depthWrite:false}));root.add(dot);
+const dotG=new T.Sprite(new T.SpriteMaterial({map:glowTex(),color:0xffb347,transparent:true,opacity:0,blending:add,depthWrite:false}));dotG.scale.set(.9,.9,1);root.add(dotG);
+let dotU=0;function routePts(){const out=[];let up=false;RTS[ROOM].forEach(p=>{if(p==="up"){up=true;return}out.push(new T.Vector3(X(p[0]),(up?G2.position.y:0)+.12,Z(p[1])))});return out}
+// ---- 金色の光の柱 ----
+const pil=new T.Mesh(new T.CylinderGeometry(1,1,7,48,1,true),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:add,side:T.DoubleSide,uniforms:{a:{value:0},t:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform float a,t;varying vec2 vU;void main(){float s=.6+.4*sin(vU.x*60.+t*3.);float f=pow(1.-vU.y,2.2);gl_FragColor=vec4(1.,.72,.3,a*f*(.10+.06*s));}"}));root.add(pil);let ringT=0;
+// ---- スマートロック (部屋の戸の横) ----
+Object.values(RM).forEach(o=>{if(o.lg||!o.door||!o.door[0])return;const[sd,a,b]=o.door[0],[x0,z0,x1,z1]=o.r,m=(a+b)/2,p=sd==="n"?[X(x0+m),Z(z0)]:sd==="s"?[X(x0+m),Z(z1)]:sd==="w"?[X(x0),Z(z0+m)]:[X(x1),Z(z0+m)];
+ const lk=new T.Mesh(new T.BoxGeometry(.06,.14,.06),new T.MeshBasicMaterial({color:0x7dffb2,transparent:true,opacity:.9,blending:add,depthWrite:false}));lk.position.set(p[0],1.05,p[1]);o.g.add(lk);o.lock=lk});
+// ---- 設備の吹き出し (エアコン・和の灯り・天井の明かり・スマートロック) ----
+const CO=$("callouts"),LD=$("leaders");let coItems=[];
+function buildCallouts(){const L=LANG,t=(o)=>o[L]||o.en,it=[];
+ if(ACM!=="none"&&!TR.lg)it.push({o:TR.acB,h:"AIR CON",v:ACM==="heat"?"HEAT 24℃":"COOL 26℃",s:t({ja:"運転中 · 乗車時に自動で ON",zh:"运行中 · 上车时自动开启",ko:"가동 중 · 탑승 시 자동 ON",en:"Running · auto-on at pickup"}),c:"cy"});
+ it.push({o:TR.wa,h:"WA LIGHT · 和の灯り",v:"STANDBY",s:t({ja:"鍵を開けたら点灯",zh:"开锁后亮灯",ko:"문을 열면 점등",en:"On when you unlock"}),c:"au"});
+ it.push({o:TR.lp,h:"CEILING LIGHT",v:"STANDBY",s:t({ja:"お部屋の画面で操作",zh:"在房间画面操作",ko:"객실 화면에서 조작",en:"Control from your room page"}),c:"cy"});
+ if(TR.lock)it.push({o:TR.lock,h:"SMART LOCK",v:"READY",s:t({ja:"スマホで解錠",zh:"用手机开锁",ko:"스마트폰으로 해제",en:"Unlock with your phone"}),c:"gr"});
+ coItems=it;CO.innerHTML=it.map((n,i)=>`<div class="co ${n.c}" style="--i:${i}"><small>${n.h}</small><b>${n.v}</b><span>${n.s}</span></div>`).join("")}
+const wp=new T.Vector3();
+function callouts(k){const w=innerWidth,h=innerHeight;let svg="";const els=[...CO.children];CO.classList.toggle("on",k>.05);
+ els.forEach((el,i)=>{const it=coItems[i];if(!it||!it.o){el.style.display="none";return}it.o.getWorldPosition(wp);wp.project(cam);const x=(wp.x+1)/2*w,y=(1-wp.y)/2*h,lf=x<w*.55,ux=lf?Math.min(w-230,x+150+i%2*30):Math.max(20,x-360-i%2*30),uy=Math.max(70,Math.min(h-140,y-110+i*62));
+  el.style.transform=`translate(${ux}px,${uy}px)`;const px=lf?ux:ux+210,py=uy+26;if(k>.05)svg+=`<circle cx="${x}" cy="${y}" r="5" /><circle cx="${x}" cy="${y}" r="11" class="ring" /><path d="M${x},${y} L${(x+px)/2},${py} L${px},${py}" pathLength="1" style="stroke-dashoffset:${1-k}"/>`});LD.innerHTML=svg}
+// ---- 部屋カード ----
+const TYPE={matsu:0,take:0,hayashi:0,ume:0,ni:1},TYN=[["和室","Japanese room","和室","다다미방"],["洋室","Western room","西式房间","양실"]];
+function buildCard(){const LI={ja:0,en:1,zh:2,ko:3}[LANG]??1,r=TR.r,m2=(r[2]-r[0])*C*(r[3]-r[1])*C,sv=$("roomPlan");$("lockName").textContent=EN[ROOM];$("roomName").textContent=TR.n;$("roomEn").textContent=EN[ROOM];
+ $("roomMeta").textContent=`${TF}F · ${TYN[TYPE[ROOM]][LI]} · ${m2.toFixed(1)} ㎡ · ${(m2/1.62).toFixed(1)} ${LANG==="ko"?"조":LANG==="en"?"tatami":"畳"}`;
+ sv.innerHTML="";const F=TF===1?F1:F2,ns="http://www.w3.org/2000/svg",el=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);sv.appendChild(e);return e};
+ el("polygon",{points:F.poly.map(p=>p.join(",")).join(" "),fill:"rgba(72,200,255,.05)",stroke:"rgba(143,230,255,.45)","stroke-width":.04});
+ F.parts.forEach(([t,q])=>{if(t==="hall")return;el("rect",{x:q[0],y:q[1],width:q[2]-q[0],height:q[3]-q[1],fill:"none",stroke:"rgba(143,230,255,.3)","stroke-width":.03,"stroke-dasharray":t==="stair"?".12 .08":"none"})});
+ F.rooms.forEach(q=>{const[x0,z0,x1,z1]=q.r,me=q.k===ROOM;el("rect",{x:x0,y:z0,width:x1-x0,height:z1-z0,fill:me?"rgba(255,179,71,.28)":"rgba(72,200,255,.05)",stroke:me?"#ffb347":"rgba(143,230,255,.55)","stroke-width":me?.07:.03});if(me){const t=el("text",{x:(x0+x1)/2,y:(z0+z1)/2+.32,"text-anchor":"middle","font-size":.9,fill:"#ffd59a"});t.textContent=q.n}})}
+// ---- 部屋を決めて始める ----
+let others=[];
+function setup(o){ROOM=RM[o.room]&&!RM[o.room].lg?o.room:ROOM;LANG=["ja","zh","ko","en"].includes(o.lang)?o.lang:"en";ACM=["cool","heat","none"].includes(o.ac)?o.ac:"cool";ETA=o.eta??ETA;
+ TR=RM[ROOM];TF=TR.y<1?1:2;others=Object.values(RM).filter(x=>x!==TR);Object.values(RM).forEach(x=>{x.wall.base=x.wall.base||{a:x.wall.mat.uniforms.a.value,l:x.wall.ls.material.opacity}});
+ pil.scale.set(Math.min(TR.w,TR.d)*.42,1,Math.min(TR.w,TR.d)*.42);pil.position.set(TR.cx,3.5,TR.cz);
+ const big=$("big");big.querySelector("b").textContent="WELCOME TO CRANE NEST 2";big.querySelector("span").textContent={ja:"お部屋の準備ができています",zh:"您的房间已准备就绪",ko:"객실 준비가 완료되었습니다",en:"Your room is ready"}[LANG];
+ buildCard();buildCallouts();$("sys").innerHTML="";fired.clear();t0=performance.now();run=true}
+// ---- 時間割 (1 号館と同じ時刻) ----
+const fired=new Set();
+const CUE=[[.05,()=>{$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.012;sfx("c2boot")}],[.5,()=>say("boot")],
+ ...SYS.map(([a,b],i)=>[.7+i*.42,()=>{const li=document.createElement("li");li.innerHTML=`<span>${a}</span><i></i><b>${b}</b>`;$("sys").appendChild(li);setTimeout(()=>li.classList.add("ok"),260)}]),
+ [3,()=>sfx("c2scan")],[5.8,()=>say("c2_scan")],[9.6,()=>sfx("c2room")],[11.4,()=>say("orbit")],[15.55,()=>sfx("c2split")],[16.3,()=>say("explode")],[16.0,()=>{shake=.8;ab=.007;wave(FH+GAP+.35,0x8fe6ff);wave(.36,0x48c8ff,7)}],
+ [21,()=>sfx("c2lock")],[22.3,()=>say("c2_f_"+ROOM)],[24.5,()=>sfx("c2route")],[26.1,()=>say("c2_r_"+ROOM)],[30,()=>{$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.006;sfx("c2room")}],[30.8,()=>say("room_"+ACM)],
+ [38,()=>{sfx("c2welcome");ab=.005;wave(.36,0xffb347,11);decode($("big").querySelector("b"),"WELCOME TO CRANE NEST 2",1.1)}],[38.8,()=>say("c2_welcome")]];
+window.__CUE2=CUE.map(c=>c[0]);
+let lift=0,roofA=1,foc=0,shake=0,lastStage="",ended=false;G2.position.y=FH;roof.position.y=FH;
+const ease=x=>x<=0?0:x>=1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,dn=(t,a,b)=>ease((t-a)/(b-a));
+const v3=new T.Vector3(),look=new T.Vector3(),tgt=new T.Vector3();
+function frame(n){requestAnimationFrame(frame);if(!run){clip.constant=root.position.y-.01;scanG.visible=false;comp?comp.render():R.render(SC,cam);return}
+ const t=(n-t0)/1000,e=n/1000;
+ CUE.forEach((c,i)=>{if(!fired.has(i)&&t>=c[0]){fired.add(i);if(t-c[0]<1.2)c[1]()}});
+ base.userData.disc.material.uniforms.uT.value=e;base.userData.fill.material.uniforms.uT.value=e;base.userData.beam.material.uniforms.t.value=e;CUR.forEach(m=>m.uniforms.t.value=e);base.children.forEach(c=>{if(typeof c.userData.sp==="number")c.rotation.z=e*c.userData.sp});
+ base.userData.beam.visible=t>1;
+ {const P=base.userData.pts,a=P.geometry.attributes.position.array,sp=P.userData.sp;for(let i=0;i<sp.length;i++){a[i*3+1]+=sp[i]*.012;if(a[i*3+1]>9)a[i*3+1]=0}P.geometry.attributes.position.needsUpdate=true;P.material.opacity=.4*dn(t,DT.scan,DT.scan+2)}
+ const sc=dn(t,DT.scan,DT.scan+6.5),hy=sc*SCAN_TOP;clip.constant=sc>=1?100:hy+root.position.y;scanG.position.y=hy;scanG.visible=sc>0&&sc<1;
+ const liftTo=t>DT.explode&&t<DT.welcome+1?1:0;lift+=(liftTo-lift)*.05;G2.position.y=FH+GAP*lift;
+ const rA=t>DT.explode&&t<DT.welcome+1?0:1;roofA+=(rA-roofA)*.06;roof.position.y=G2.position.y+(GAP*.7)*lift+.02;roof.userData.o.forEach(([m,o])=>m.opacity=o*roofA);
+ const ft=t>DT.focus&&t<DT.welcome+1?1:0;foc+=(ft-foc)*.06;const otherFloor=TF===1?G2:G1;
+ others.forEach(o=>{const k=o.g.parent===otherFloor?1-foc*.85:1-foc*.7;o.wall.mat.uniforms.a.value=o.wall.base.a*k;o.wall.ls.material.opacity=o.wall.base.l*k});
+ TR.wall.mat.uniforms.a.value=TR.wall.base.a*(1+foc*.6);TR.wall.mat.uniforms.c.value.setRGB(.28+.72*foc,.78-.08*foc,1-.72*foc);TR.wall.ls.material.color.setRGB(.28+.72*foc,.78,1-.6*foc);TR.wall.ls.material.opacity=TR.wall.base.l+foc*.5;
+ TR.fp.material.color.setHex(0xffb347);TR.fp.material.opacity=foc*(.1+.04*Math.sin(e*4));
+ otherFloor.traverse(m=>{const M=m.material;if(!M||others.some(o=>o.wall.mat===M||o.wall.ls.material===M))return;if(M.__o==null)M.__o=M.uniforms&&M.uniforms.a?M.uniforms.a.value:M.opacity;const k=1-foc*.8;if(M.uniforms&&M.uniforms.a)M.uniforms.a.value=M.__o*k;else if(M.uniforms==null)M.opacity=M.__o*k});
+ // 和の灯り: 部屋の時間は少し光る (STANDBY)
+ if(TR.wa){TR.wa.material.opacity=foc*(.35+.1*Math.sin(e*9));TR.waG.material.opacity=foc*.35}
+ // AC の風 (冷房 = 青 / 暖房 = 橙)
+ {const am=TR.air.material;am.opacity+=((ACM!=="none"&&t>DT.focus+1&&t<DT.welcome?.8:0)-am.opacity)*.06;am.color.set(ACM==="heat"?0xff9a5a:0x7fd8ff);if(am.opacity>.01){const p=TR.air.geometry.attributes.position.array,sd=TR.air.userData.seed;for(let i=0;i<sd.length;i++){const u=(sd[i][0]+e*.35)%1;if(TR.acW){p[i*3]=TR.acB.position.x+u*TR.w*.7;p[i*3+1]=CH-.4-u*1.4;p[i*3+2]=TR.acB.position.z+sd[i][1]*.8*(1+u)}else{p[i*3]=TR.acX+sd[i][1]*.8*(1+u);p[i*3+1]=CH-.4-u*1.4;p[i*3+2]=TR.acB.position.z+(TR.acS?-1:1)*u*TR.d*.7}}TR.air.geometry.attributes.position.needsUpdate=true}}
+ const ra=dn(t,DT.route,DT.route+1.5)*(1-dn(t,DT.welcome,DT.welcome+1.5));routeL.material.opacity=ra;dot.material.opacity=ra;dotG.material.opacity=ra*.8;
+ if(ra>0){const pts=routePts();routeL.geometry.setFromPoints(pts);routeL.computeLineDistances();routeL.material.dashOffset=-e*.8;dotU=(dotU+.0045)%1;const cv=new T.CatmullRomCurve3(pts,false,"catmullrom",0);dot.position.copy(cv.getPointAt(dotU));dotG.position.copy(dot.position)}
+ // カメラ (1 号館の車内と同じ動き)
+ const portrait=innerWidth<innerHeight,c=dn(t,DT.focus,DT.focus+3)*(1-dn(t,DT.welcome,DT.welcome+3)),hh=dn(t,DT.room,DT.room+2)*(1-dn(t,DT.welcome,DT.welcome+2));
+ tgt.set(TR.cx,root.position.y+(TF===1?0:G2.position.y)+1-(portrait?2.2:.2),TR.cz);look.set(0,1.6,0).lerp(tgt,c*.75);
+ const yaw=-.9+t*.085,dist=(portrait?40:25)-dn(t,0,10)*3-c*7-hh*3,hgt=11+Math.sin(t*.2)*.6-c*2;shake*=.93;const shk=shake*.25;
+ cam.position.set(look.x+Math.cos(yaw)*dist+(Math.random()-.5)*shk,look.y+hgt*(dist/25)+(Math.random()-.5)*shk,look.z+Math.sin(yaw)*dist);cam.lookAt(look);
+ for(let i=waves.length-1;i>=0;i--){const w=waves[i],k=(e-w.t)/1.6;if(k>=1){root.remove(w.m);waves.splice(i,1);continue}const s=1+k*w.maxR;w.m.scale.set(s,s,1);w.m.material.opacity=.9*(1-k)*(1-k)}
+ if(bloom)bloom.strength=(.5+foc*.05)*(.93+.07*Math.sin(e*37)*Math.sin(e*11.3)+(Math.random()<.015?-.25:0));
+ const lk=dn(t,DT.focus,DT.focus+1.3);v3.set(TR.cx,root.position.y+(TF===1?0:G2.position.y)+CH/2,TR.cz).project(cam);
+ $("reticle").style.transform=`translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight}px) translate(-50%,-50%) scale(${(.6+c*.4)*(1-hh*.6)*(1+(1-lk)*1.4)})`;$("reticle").style.opacity=c*(1-hh*.6);$("reticle").classList.toggle("lock",lk>=1&&t<DT.welcome);if(lk>=1&&!window.__lk){window.__lk=1;ab=.006}
+ ab*=.94;if(window.__fx){__fx.uniforms.amt.value=.0015+ab;__fx.uniforms.tm.value=e%10}
+ spM.opacity=sc>0&&sc<1?.9:0;if(spM.opacity>0){for(let i=0;i<SPN;i++){const q=PER[(Math.random()*PER.length)|0],u=Math.random();spP[i*3]=q[0]+(q[2]-q[0])*u;spP[i*3+1]=hy+(Math.random()-.5)*.08;spP[i*3+2]=q[1]+(q[3]-q[1])*u}spG.attributes.position.needsUpdate=true}
+ pil.material.uniforms.a.value=foc;pil.material.uniforms.t.value=e;pil.position.y=(TF===1?0:G2.position.y)+3.5;
+ if(foc>.5&&e-ringT>1.2){ringT=e;const m=new T.Mesh(new T.RingGeometry(.96,1,64),new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.8,blending:add,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(TR.cx,(TF===1?0:G2.position.y)+.04,TR.cz);root.add(m);waves.push({m,t:e,maxR:Math.min(TR.w,TR.d)*.6})}
+ callouts(dn(t,DT.focus+1.5,DT.focus+3.5)*(1-dn(t,DT.welcome-1,DT.welcome)));ring(e);
+ $("hud").style.opacity=dn(t,0,1.2);$("sys").classList.toggle("on",t<10.2);$("roomCard").classList.toggle("on",t>DT.room&&t<DT.welcome);$("big").classList.toggle("on",t>DT.welcome&&t<DT.end);
+ {const sl=t<DT.scan?"INITIALIZING":t<DT.orbit?"PROJECTING":t<DT.focus?"STRUCTURE LOCKED":t<DT.welcome?"ROOM "+EN[ROOM]+" · READY":"WELCOME";if(sl!==lastStage){lastStage=sl;decode($("stage"),sl)}}
+ $("pct").textContent=String(Math.round(Math.min(1,sc)*100)).padStart(3,"0");$("ticker").textContent=TICK[Math.floor(e/3.2)%TICK.length];$("clock").textContent=new Date().toLocaleTimeString("ja-JP",{hour12:false});$("eta").textContent=ETA==null?"--":String(ETA);
+ if(t>DT.end&&!ended){ended=true;run=false;post({end:1});if(!PAR)showReplay()}
+ comp?comp.render():R.render(SC,cam)}
+const SC=sc;
+function showReplay(){const b=document.createElement("button");b.textContent="↻ REPLAY";b.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;font:600 15px var(--hud);letter-spacing:.2em;color:#02060c;background:#8fe6ff;border:0;padding:12px 22px;cursor:pointer";b.onclick=()=>location.reload();document.body.appendChild(b)}
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h);cam.aspect=w/h;cam.fov=32;cam.zoom=Math.min(1,cam.aspect/.87);cam.updateProjectionMatrix();if(comp)comp.setSize(w,h)}addEventListener("resize",resize);resize();
+addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.holo!==1)return;const m=e.data;if(m.start)setup(m);if(m.eta!=null)ETA=m.eta});
+window.__start=o=>setup(Object.assign({room:ROOM,lang:LANG,ac:ACM},o||{}));window.__seek=s=>{t0=performance.now()-s*1000;fired.clear();CUE.forEach((c,i)=>{if(c[0]<s-1.2)fired.add(i)})};
+requestAnimationFrame(frame);post({ready:1});
+// 単体で開いたとき (確認用): ?room=&lang=&ac= で、タップすると音つきで始まる
+if(!PAR){const b=document.createElement("button");b.textContent="TAP TO START";b.style.cssText="position:fixed;inset:0;z-index:9;background:rgba(2,6,12,.75);color:#8fe6ff;border:0;font:600 20px var(--hud);letter-spacing:.4em;cursor:pointer";document.body.appendChild(b);
+ b.onclick=()=>{b.remove();LOC=!/[?&]mute=1/.test(location.search);setup({room:Q.get("room")||"matsu",lang:Q.get("lang")||"ja",ac:Q.get("ac")||"cool",eta:12})};if(/[?&]auto=1/.test(location.search))b.click()}
+})();
+</script>
+</body></html>
