@@ -10,6 +10,7 @@ import { aiHumorOn, arriveImageUrls, placePoints, boostSfxId, checkinQrUrl, gues
 import { checkinLinkFor } from "@/lib/craneNest";
 import { pendingInviteFor } from "@/lib/keepsake";
 import { guideKeyFor } from "@/lib/nfcGate";
+import { isGuestLang, saveGuestLang } from "@/lib/guestLang";
 
 export const dynamic = "force-dynamic";
 const J = (v: any, status = 200) => NextResponse.json(v, { status, headers: { "cache-control": "no-store" } });
@@ -108,6 +109,13 @@ export async function POST(req: NextRequest) {
     const { data, error } = await supabaseAdmin.from("cabin_devices").insert({ name, sort: count ?? 0, last_seen_at: new Date().toISOString() }).select("*").single();
     if (error || !data) return J({ ok: false, error: /cabin_devices/.test(error?.message || "") ? "SETUP" : error?.message || "INSERT" });
     return J({ ok: true, device: toCabinDevice(data) });
+  }
+  // ゲストが車内 iPad の 🌐 で言語を選んだ → 送迎と予約に保存 (部屋の画面・旅立ちモードも同じ言語に)
+  if (b.op === "lang" && isId(b.trip) && isGuestLang(b.lang)) {
+    const { data: t } = await supabaseAdmin.from("cabin_trips").select("reservation_id").eq("id", b.trip).maybeSingle();
+    if (t?.reservation_id) await saveGuestLang(t.reservation_id, b.lang);
+    else await supabaseAdmin.from("cabin_trips").update({ guest_lang: b.lang }).eq("id", b.trip);
+    return J({ ok: true });
   }
   if (b.op === "rename" && isId(b.id)) {
     const name = String(b.name || "").trim().slice(0, 30); if (!name) return J({ ok: false, error: "NAME" });
