@@ -1,7 +1,7 @@
 /**
  * ✈ 空港案内 (お父さんのスマホの「✈ 空港」ボタン → 車内 iPad)
  *   airport_how          … お迎えのとき「明日どうやって空港へ？」: 2 つの行き方 (無料送迎＋電車 / 車で直接) をホログラムで比較 → 最後に QR
- *   airport_r1/r2/t1/t2  … 降りたあとの道順 (りんくう大屋根 / 5 番出口 / 関空 T1 / T2) の詳しいナビ
+ *   airport_r1/r2/r1t2/r2t2/t1/t2  … 降りたあとの道順 (r?t2 = りんくうから電車で第2ターミナルへ) (りんくう大屋根 / 5 番出口 / 関空 T1 / T2) の詳しいナビ
  *   中身は public/airport/*.html。声と効果音は iPad アプリの音声 (タップ済み) を借りて鳴らす。案内中はスマホの音楽を小さく (20%) にする
  */
 import QRCode from "qrcode";
@@ -109,8 +109,9 @@ export function createAirport(c: AirportCtx) {
     const hq = (window as any).__CAB_HQ as string | undefined, qq = hq ? `&${holoQs(hq)}${hq !== "std" ? "&lt=1" : ""}` : "";
     if (cmd === "airport_how") src = `/cabin/air/${lite() ? "arrive" : "arrive-full"}.html?s=cmp&l=${l}${qq}${sq("cmp")}`; // 新しい比較 (ルート A: 車 → 乗り換え → 電車)
     else {
-      const d = cmd.slice(8); // r1 r2 t1 t2
-      src = d === "r1" || d === "r2" ? `/airport/guide.html#cab&l=${gl}&m=train&d=t1&r=${d === "r2" ? 2 : 1}&s=2` : `/airport/guide.html#cab&l=${gl}&m=car&d=${d}&r=1&s=3`;
+      const d = cmd.slice(8); // r1 r2 (りんくう → 電車 → 第1) / r1t2 r2t2 (りんくう → 電車 → 第2: 無料シャトルバス) / t1 t2 (車で直接)
+      const rail = /^r[12]/.test(d), to = d.endsWith("t2") ? "t2" : "t1";
+      src = rail ? `/airport/guide.html#cab&l=${gl}&m=train&d=${to}&r=${d[1] === "2" ? 2 : 1}&s=2` : `/airport/guide.html#cab&l=${gl}&m=car&d=${d}&r=1&s=3`;
     }
     fr.onload = async () => {
       try { const svg = await QRCode.toString(guestUrl, { type: "svg", errorCorrectionLevel: "M", margin: 2, color: { dark: "#0a1426", light: "#ffffff" } }); (fr?.contentWindow as any)?.__setQr?.(svg); } catch { /* ignore */ }
