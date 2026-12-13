@@ -1,57 +1,140 @@
 <!doctype html>
-<!-- コンシェルジュの入口 (Crane Nest 2 版): 4 桁が合ったあとに 1 回だけ出すホログラム (約 12 秒)。intro.html (1 号館) と同じ流れ・同じ受け渡し ({intro:1,ready} → {intro:1,name} → {intro:1,end})。
-     ?room=matsu|take|hayashi|ume|ni&lang=ja|en|zh|ko。音は 4 桁の画面の AudioContext (parent.__cnAC) で鳴らす (1 号館と同じ音)。建物の形は building2.html と同じ。
-     building.html と同じ受け取り方 (postMessage {holo:1, rooms:[{k,occ,alert,ceil,wa,ac,acMode,galaxy,nest}]})。
-     部屋の鍵: matsu (和室① 1F) / take (和室② 1F) / hayashi (和室③ 2F) / ume (和室④ 2F) / ni (洋室 2F)。1 階のダイニングは共用 (LOUNGE)。
-     間取りは参考の図から (1 マス = 91cm)。?demo=1 で見本の状態を順に切り替える -->
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crane Nest 2</title><meta name="robots" content="noindex">
+<!-- コンシェルジュの入口 (Crane Nest 2 版): 4 桁が合ったあとに 1 回だけ出すホログラム (約 12 秒)。見た目・流れ・音は intro.html (1 号館) と同じ。受け渡しも同じ ({intro:1,ready} → {intro:1,name} → {intro:1,end})。
+     ?room=matsu|take|hayashi|ume|ni&lang=ja|en|zh|ko。単体で開いたときは「タップで開始」(音を出すため)。建物の形は building2.html と同じ --><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Crane Nest 2</title><meta name="robots" content="noindex">
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
 <style>
-:root{--void:#02060c;--holo:#48c8ff;--holo2:#8fe6ff;--gold:#ffb347;--ink:#dff6ff;--mute:#6f97ad;--hud:ui-monospace,"SF Mono",Menlo,monospace;color-scheme:dark}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--void);color:var(--ink);font-family:-apple-system,"Hiragino Sans",sans-serif;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+/* layout: 全画面の投影。左上に投影の状態、右上に時計と到着、選んだ部屋の設備は吹き出しで。暗い単一ルック (車内 iPad 用) */
+:root{
+  --void:#02060c; --holo:#48c8ff; --holo2:#8fe6ff; --gold:#ffb347; --green:#7dffb2; --ink:#dff6ff; --mute:#6f97ad; --panel:rgba(4,16,28,.55); --line:rgba(72,200,255,.4);
+  --hud:"Chakra Petch",ui-monospace,monospace; --jp:"Zen Kaku Gothic New","Hiragino Sans",sans-serif; color-scheme:dark;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--void);color:var(--ink);font-family:var(--jp)}
 #app{position:fixed;inset:0}
-.fx{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(120,210,255,.03) 0 1px,transparent 1px 3px),radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.7) 100%)}
-#hd{position:fixed;left:10px;top:8px;font:600 9px var(--hud);letter-spacing:.28em;color:var(--holo);pointer-events:none}
-#fl{position:fixed;right:10px;top:8px;font:600 8px var(--hud);letter-spacing:.2em;color:var(--mute);pointer-events:none;text-align:right;line-height:1.7}
-#tags{position:fixed;inset:0;pointer-events:none}
-.tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;white-space:nowrap;padding:2px 6px;border:1px solid rgba(72,200,255,.35);background:rgba(2,10,18,.72);font-size:11px;transition:opacity .3s}
-.tag b{font-size:13px}.tag .d{width:7px;height:7px;border-radius:50%;background:#56708a}.tag .d.stay{background:#7dffb2;box-shadow:0 0 6px #7dffb2}.tag .d.soon{background:var(--gold)}
-.tag i{font-style:normal;font:600 10px var(--hud);padding:1px 4px;border-radius:3px}
-.tag i.w{background:rgba(234,248,255,.18);color:#fff}.tag i.a{background:rgba(255,160,64,.22);color:#ffd09a}.tag i.c{background:rgba(72,200,255,.2);color:#bdf0ff}.tag i.h{background:rgba(255,120,64,.25);color:#ffc6a6}.tag i.v{background:rgba(176,125,255,.25);color:#e2d2ff}.tag i.n{background:rgba(255,214,140,.2);color:#ffe2b0}.tag i.o{color:var(--mute)}
-.tag.al{border-color:#ff3b4f;box-shadow:0 0 12px rgba(255,59,79,.45);animation:al 1s infinite}@keyframes al{50%{border-color:rgba(255,59,79,.3)}}
-.tag.lg{border-style:dashed;opacity:.8}.tag.lg b{font:600 10px var(--hud);letter-spacing:.18em;color:var(--holo2)}
-#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}#hud.on{opacity:1}
-.tl{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:18px;display:flex;flex-direction:column;gap:5px}
-.tl small{font:600 10px var(--hud);letter-spacing:.3em;color:var(--holo)}.tl b{font:600 22px var(--hud);letter-spacing:.14em;color:var(--ink);text-shadow:0 0 18px rgba(72,200,255,.55)}
-.st{display:flex;align-items:center;gap:8px;font:11px var(--hud);letter-spacing:.2em;color:var(--holo2)}.st i{width:7px;height:7px;border-radius:50%;background:var(--holo2);box-shadow:0 0 10px var(--holo2);animation:bl 1s infinite}@keyframes bl{50%{opacity:.25}}
-.frame{position:fixed;inset:10px;pointer-events:none;background:linear-gradient(var(--holo),var(--holo)) top left/34px 1.5px,linear-gradient(var(--holo),var(--holo)) top left/1.5px 34px,linear-gradient(var(--holo),var(--holo)) top right/34px 1.5px,linear-gradient(var(--holo),var(--holo)) top right/1.5px 34px,linear-gradient(var(--holo),var(--holo)) bottom left/34px 1.5px,linear-gradient(var(--holo),var(--holo)) bottom left/1.5px 34px,linear-gradient(var(--holo),var(--holo)) bottom right/34px 1.5px,linear-gradient(var(--holo),var(--holo)) bottom right/1.5px 34px;background-repeat:no-repeat;opacity:.6}
+.fx{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(120,210,255,.035) 0 1px,transparent 1px 3px),radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%);mix-blend-mode:screen}
+.fx::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 100% at 50% 50%,transparent 60%,rgba(0,0,0,.7) 100%)}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}
+.tl{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));left:max(22px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px}
+.tl small{font-family:var(--hud);font-size:11px;letter-spacing:.32em;color:var(--holo)}
+.tl b{font-family:var(--hud);font-weight:600;font-size:clamp(22px,3.4vw,34px);letter-spacing:.14em;color:var(--ink);text-shadow:0 0 18px rgba(72,200,255,.55)}
+.st{display:flex;align-items:center;gap:10px;font-family:var(--hud);font-size:12px;letter-spacing:.2em;color:var(--holo2)}
+.st i{width:8px;height:8px;border-radius:50%;background:var(--holo2);box-shadow:0 0 10px var(--holo2);animation:bl 1s infinite}
+.st em{font-style:normal;font-size:22px;letter-spacing:.06em;color:var(--ink);font-variant-numeric:tabular-nums}
+@keyframes bl{50%{opacity:.25}}
+.tr{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));right:max(22px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:14px;font-family:var(--hud)}
+.gauge{position:relative;width:92px;height:92px}
+.gauge svg{position:absolute;inset:0;animation:spin 14s linear infinite}.gauge svg.b{animation-duration:9s;animation-direction:reverse}
+.gauge div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge small{font-size:9px;letter-spacing:.2em;color:var(--mute)}.gauge b{font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tr .txt{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.tr .txt small{font-size:10px;letter-spacing:.24em;color:var(--mute)}.tr .txt b{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+#ticker{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-family:var(--hud);font-size:11px;letter-spacing:.24em;color:var(--holo);white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis}
+#leaders{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#leaders path{fill:none;stroke:var(--holo2);stroke-width:1.3;stroke-dasharray:1;filter:drop-shadow(0 0 4px var(--holo))}
+#leaders circle{fill:var(--holo2);filter:drop-shadow(0 0 6px var(--holo))}#leaders circle.ring{fill:none;stroke:var(--holo2);stroke-width:1;opacity:.7}
+#callouts{position:fixed;inset:0;pointer-events:none}
+.co{position:absolute;left:0;top:0;width:210px;padding:8px 12px 9px;border:1px solid var(--line);border-left:2px solid var(--holo2);background:var(--panel);backdrop-filter:blur(3px);display:flex;flex-direction:column;gap:1px;opacity:0;transition:opacity .5s calc(var(--i)*.18s)}
+#callouts.on .co{opacity:1}
+.co small{font-family:var(--hud);font-size:10px;letter-spacing:.24em;color:var(--mute)}.co b{font-family:var(--hud);font-size:20px;font-weight:600;letter-spacing:.04em}.co span{font-size:11.5px;color:var(--holo2)}
+.co.au{border-left-color:var(--gold)}.co.au b{color:#ffd59a}.co.gr{border-left-color:var(--green)}.co.gr b{color:var(--green)}
+#reticle{position:fixed;left:0;top:0;width:300px;height:300px;pointer-events:none;opacity:0}
+#reticle svg{width:100%;height:100%;animation:spin 18s linear infinite}
+#roomCard{position:fixed;left:max(22px,env(safe-area-inset-left,0px));bottom:calc(46px + env(safe-area-inset-bottom,0px));width:min(300px,40vw);border:1px solid var(--line);background:var(--panel);opacity:0;transform:translateX(-14px);transition:opacity .6s,transform .6s;pointer-events:none}
+#roomCard.on{opacity:1;transform:none}
+#roomCard svg{display:block;width:100%;height:auto;padding:10px 10px 0;box-sizing:border-box;font-family:var(--jp)}
+#roomCard .in{padding:9px 12px 11px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#roomCard small{width:100%;font-family:var(--hud);font-size:10px;letter-spacing:.26em;color:var(--gold)}
+#roomCard b{font-size:30px;font-weight:700;line-height:1}#roomCard em{font-style:normal;font-family:var(--hud);font-size:13px;letter-spacing:.22em;color:var(--holo2)}#roomCard span{width:100%;font-family:var(--hud);font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#big{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;opacity:0;transition:opacity 1s}
+#big.on{opacity:1}#big small{font-family:var(--hud);font-size:13px;letter-spacing:.5em;color:var(--holo)}
+#big b{font-family:var(--hud);font-weight:600;font-size:clamp(30px,6vw,64px);letter-spacing:.2em;text-shadow:0 0 28px rgba(72,200,255,.8)}#big span{font-size:15px;color:var(--holo2);letter-spacing:.12em}
+.ctl{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;padding:4px;border:1px solid var(--line);background:var(--panel)}
+.ctl button{font-family:var(--jp);font-size:13px;color:var(--mute);background:none;border:1px solid transparent;padding:5px 9px;cursor:pointer}
+.ctl button[aria-pressed="true"]{color:var(--void);background:var(--holo2)}
+.ctl button:focus-visible{outline:2px solid var(--holo2)}
+@media (max-width:640px){.gauge{display:none}.co{width:170px}.co b{font-size:16px}#ticker{display:none}#roomCard{width:min(240px,60vw)}}
+@media (prefers-reduced-motion:reduce){.gauge svg,#reticle svg,.st i{animation:none}}
+
+/* 起動チェック */
+#sys{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;opacity:0;transition:opacity .6s;width:300px}
+#sys.on{opacity:1}
+#sys li{display:flex;align-items:center;gap:8px;font-family:var(--hud);font-size:11px;letter-spacing:.14em;color:var(--holo2);animation:typein .25s steps(6) both}
+#sys li i{flex:1;border-bottom:1px dotted rgba(143,230,255,.35);min-width:20px}
+#sys li b{font-family:var(--hud);font-size:11px;letter-spacing:.14em;font-weight:600;color:var(--mute);text-shadow:none}#sys li.ok b{color:var(--green);text-shadow:0 0 8px rgba(125,255,178,.6)}
+@keyframes typein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+/* 字幕と声のリング */
+#sub{position:fixed;left:50%;bottom:calc(46px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);width:min(540px,calc(100vw - 44px));display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border:1px solid var(--line);background:rgba(2,10,18,.62);backdrop-filter:blur(4px);opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}
+#sub.on{opacity:1;transform:translate(-50%,0)}
+#sub canvas{width:58px;height:58px;flex:none}
+#sub div{display:flex;flex-direction:column;gap:3px;min-width:0}
+#sub small{font-family:var(--hud);font-size:9.5px;letter-spacing:.3em;color:var(--holo)}
+#subJa{font-size:15px;line-height:1.45;color:var(--ink)}#subEn{font-family:var(--hud);font-size:11px;letter-spacing:.04em;color:var(--mute)}
+/* 画面のノイズ */
+#glitch{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen}
+#glitch.on{animation:gl .7s steps(2) both}
+#glitch::before,#glitch::after{content:"";position:absolute;left:0;right:0;height:9%;background:rgba(143,230,255,.22);box-shadow:0 0 30px rgba(72,200,255,.6)}
+#glitch.on::before{animation:gb .7s steps(5) both}#glitch.on::after{animation:gb2 .7s steps(4) both}
+@keyframes gl{0%{opacity:1;background:rgba(143,230,255,.28)}20%{opacity:.4;background:transparent}35%{opacity:1;background:rgba(72,200,255,.1)}100%{opacity:0}}
+@keyframes gb{0%{top:12%;transform:translateX(-4%)}25%{top:58%;transform:translateX(5%)}50%{top:31%}75%{top:77%;transform:translateX(-2%)}100%{top:44%}}
+@keyframes gb2{0%{top:70%;height:3%}33%{top:20%;height:6%}66%{top:88%;height:2%}100%{top:5%;height:4%}}
+/* 照準のロック */
+#reticle .lbl{position:absolute;left:50%;top:calc(100% - 22px);transform:translateX(-50%);white-space:nowrap;font-family:var(--hud);font-size:12px;letter-spacing:.3em;color:var(--gold);opacity:0;transition:opacity .3s}
+#reticle.lock .lbl{opacity:1}#reticle.lock svg{filter:drop-shadow(0 0 8px rgba(255,179,71,.9))}
+/* 四隅の枠 */
+.frame{position:fixed;inset:10px;pointer-events:none;background:
+ linear-gradient(var(--holo),var(--holo)) top left/34px 1.5px,linear-gradient(var(--holo),var(--holo)) top left/1.5px 34px,
+ linear-gradient(var(--holo),var(--holo)) top right/34px 1.5px,linear-gradient(var(--holo),var(--holo)) top right/1.5px 34px,
+ linear-gradient(var(--holo),var(--holo)) bottom left/34px 1.5px,linear-gradient(var(--holo),var(--holo)) bottom left/1.5px 34px,
+ linear-gradient(var(--holo),var(--holo)) bottom right/34px 1.5px,linear-gradient(var(--holo),var(--holo)) bottom right/1.5px 34px;background-repeat:no-repeat;opacity:.6}
+#fps{font-size:10px;letter-spacing:.2em;color:var(--mute)}
+/* タップで開始 */
+#tap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(60% 60% at 50% 50%,rgba(4,20,34,.55),rgba(2,6,12,.92));cursor:pointer;z-index:5;transition:opacity .6s,transform .6s;border:0;width:100%;color:var(--ink);font:inherit}
+#tap.go{opacity:0;transform:scale(1.06)}
+#tap .emb{position:relative;width:150px;height:150px}
+#tap .emb svg{position:absolute;inset:0;animation:spin 10s linear infinite}#tap .emb svg.b{animation-duration:6s;animation-direction:reverse}
+#tap .emb b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--hud);font-size:15px;letter-spacing:.3em;color:var(--holo2);text-shadow:0 0 14px var(--holo)}
+#tap strong{font-family:var(--hud);font-weight:500;font-size:20px;letter-spacing:.42em;color:var(--ink)}
+#tap span{font-size:13px;color:var(--mute)}
+#tap:focus-visible{outline:2px solid var(--holo2);outline-offset:-6px}
+@media (max-width:640px){#sys{display:none}#subJa{font-size:13.5px}}
+
+/* 4 桁のあとの短い演出 (スマホ縦) */
 #grant{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;opacity:0;transform:scale(1.08);transition:opacity .35s,transform .5s}
 #grant.on{opacity:1;transform:none}#grant svg{width:96px;height:96px;filter:drop-shadow(0 0 14px rgba(125,255,178,.7))}
-#grant b{font:600 22px var(--hud);letter-spacing:.32em;color:#7dffb2;text-shadow:0 0 18px rgba(125,255,178,.6)}#grant small{font:11px var(--hud);letter-spacing:.34em;color:var(--mute)}
-#reticle{position:fixed;left:0;top:0;width:240px;height:240px;pointer-events:none;opacity:0;transition:opacity .4s}
-#reticle svg{position:absolute;inset:0;animation:spin 9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-#reticle.on{opacity:1}#reticle .lbl{position:absolute;left:50%;top:calc(100% - 6px);transform:translateX(-50%);white-space:nowrap;font:600 12px var(--hud);letter-spacing:.3em;color:var(--gold);opacity:0;transition:opacity .3s}
-#reticle.lock .lbl{opacity:1}#reticle.lock svg{filter:drop-shadow(0 0 8px rgba(255,179,71,.9))}
-#card{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);width:min(320px,84vw);border:1px solid rgba(72,200,255,.4);background:rgba(4,16,28,.66);backdrop-filter:blur(4px);padding:12px 14px;opacity:0;transition:opacity .5s,transform .5s;pointer-events:none}
-#card.on{opacity:1;transform:translate(-50%,0)}#card svg{display:block;width:100%;height:auto;max-height:96px;margin-bottom:8px}
-#card small{display:block;font:600 10px var(--hud);letter-spacing:.26em;color:var(--gold)}#card b{font-size:30px;font-weight:700;margin-right:8px}#card em{font:600 13px var(--hud);font-style:normal;letter-spacing:.2em;color:var(--holo2)}
-#card span{display:block;margin-top:4px;font:11.5px var(--hud);letter-spacing:.06em;color:var(--mute)}
-#big{position:fixed;left:0;right:0;top:20%;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity .6s,transform .6s}
-#big.on{opacity:1;transform:none}#big small{font:600 11px var(--hud);letter-spacing:.34em;color:var(--holo)}#big b{font:600 clamp(26px,8vw,54px) var(--hud);letter-spacing:.14em;text-align:center;padding:0 12px;text-shadow:0 0 28px rgba(72,200,255,.8)}#big span{font-size:14px;color:var(--holo2);letter-spacing:.1em}
-#skip{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:5;font:600 13px -apple-system,"Hiragino Sans",sans-serif;color:var(--holo2);background:rgba(2,10,18,.6);border:1px solid rgba(72,200,255,.4);padding:9px 14px;cursor:pointer}
-#glitch{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen}#glitch.on{animation:gl .7s steps(2) both}@keyframes gl{0%{opacity:1;background:rgba(143,230,255,.28)}20%{opacity:.4;background:transparent}35%{opacity:1;background:rgba(72,200,255,.1)}100%{opacity:0}}
-body{transition:opacity .5s}body.out{opacity:0}#hd,#fl,#tags{display:none}
-
-.st em{font-style:normal;font-size:12px;color:var(--mute);letter-spacing:.1em}.tr{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:18px;text-align:right;display:flex;flex-direction:column;gap:3px}.tr small{font:600 9px var(--hud);letter-spacing:.3em;color:var(--mute)}.tr b{font:600 16px var(--hud);letter-spacing:.12em;color:var(--holo2)}@media (max-width:640px){.tr{display:none}}
-#reticle{transform-origin:center}
+#grant b{font-family:var(--hud);font-size:22px;letter-spacing:.32em;color:#7dffb2;text-shadow:0 0 18px rgba(125,255,178,.6)}#grant small{font-family:var(--hud);font-size:11px;letter-spacing:.34em;color:var(--mute)}
+#skip{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:5;font:600 13px var(--jp);color:var(--holo2);background:rgba(2,10,18,.6);border:1px solid var(--line);padding:9px 14px;cursor:pointer}
+#sub,#ticker,#sys,.gauge,#pct{display:none!important}
+body{transition:opacity .45s}body.out{opacity:0}
+#big b{font-size:clamp(22px,7vw,52px);letter-spacing:.12em;text-align:center;padding:0 12px}#big span{font-size:14px}
+@media (max-width:640px){#big small{letter-spacing:.24em;font-size:11px}#roomPlan{max-height:84px}.tr{display:none}#roomCard{left:50%;transform:translate(-50%,10px);bottom:calc(64px + env(safe-area-inset-bottom,0px));width:min(300px,82vw)}#roomCard.on{transform:translate(-50%,0)}#reticle{width:220px;height:220px}}
+#reticle .lbl{top:calc(100% - 34px)}#tap .emb b{font-size:13px}
 </style></head><body>
-<div id="app"></div><div class="fx"></div><div id="hd"></div><div id="fl"></div><div id="tags"></div>
-<div id="hud"><div class="tl"><small>ASTRAEA · ARCHITECTURAL PROJECTION</small><b>CRANE NEST 2</b><div class="st"><i></i><span id="stage">INITIALIZING</span><em id="pct">000</em></div></div><div class="tr"><small>LOCAL TIME</small><b id="clock">--:--:--</b><small>IZUMISANO · OSAKA</small></div></div>
-<div id="reticle"><svg viewBox="-150 -150 300 300" fill="none" stroke="#ffb347" stroke-width="1.4"><circle r="128" stroke-dasharray="40 14" opacity=".8"/><circle r="112" stroke="#8fe6ff" stroke-dasharray="2 6" opacity=".7"/><path d="M-140 0h22M118 0h22M0 -140v22M0 118v22" stroke-width="2"/><path d="M-96 -96l14 14M96 96l-14 -14M96 -96l-14 14M-96 96l14 -14" stroke="#8fe6ff"/></svg><div class="lbl">YOUR ROOM · <span id="lockName"></span></div></div>
-<div id="card"><svg id="plan" viewBox="-.3 -.3 11.6 6.6"></svg><small id="cardK">YOUR ROOM · FLOOR PLAN</small><b id="cardN"></b><em id="cardE"></em><span id="cardM"></span></div>
-<div id="big"><small id="bigK">IDENTITY VERIFIED</small><b id="bigT">WELCOME</b><span id="bigS"></span></div>
+<div id="app"></div>
+<div class="fx"></div>
+<svg id="leaders"></svg>
+<div id="reticle"><svg viewBox="-150 -150 300 300" fill="none" stroke="#ffb347" stroke-width="1.4">
+  <circle r="128" stroke-dasharray="40 14" opacity=".8"/><circle r="112" stroke="#8fe6ff" stroke-dasharray="2 6" opacity=".7"/>
+  <path d="M-140 0h22M118 0h22M0 -140v22M0 118v22" stroke-width="2"/><path d="M-96 -96l14 14M96 96l-14 -14M96 -96l-14 14M-96 96l14 -14" stroke="#8fe6ff"/></svg><div class="lbl">YOUR ROOM · <span id="lockName"></span></div></div>
+<div id="callouts"></div>
+<div id="hud">
+  <div class="tl"><small>ASTRAEA · ARCHITECTURAL PROJECTION</small><b>CRANE NEST 2</b><div class="st"><i></i><span id="stage">INITIALIZING</span><em id="pct">000</em></div><ul id="sys"></ul></div>
+  <div class="tr">
+    <div class="txt"><small>LOCAL TIME</small><b id="clock">--:--:--</b><small>IZUMISANO · OSAKA</small></div>
+    <div class="gauge"><svg viewBox="0 0 92 92" fill="none" stroke="#48c8ff"><circle cx="46" cy="46" r="43" stroke-dasharray="60 10 4 10" stroke-width="2"/></svg><svg class="b" viewBox="0 0 92 92" fill="none" stroke="#8fe6ff" opacity=".6"><circle cx="46" cy="46" r="36" stroke-dasharray="3 5"/></svg><div><small>ETA</small><b>11</b><small>MIN</small></div></div>
+  </div>
+  <div id="ticker"></div>
+</div>
+<div id="roomCard"><svg id="roomPlan" viewBox="-.3 -.3 11.6 6.6" aria-hidden="true"></svg><div class="in"><small>YOUR ROOM · FLOOR PLAN</small><b id="roomName"></b><em id="roomEn"></em><span id="roomMeta"></span></div></div>
+<div id="big"><small>IDENTITY VERIFIED</small><b id="bigT">WELCOME</b><span id="bigS"></span></div>
 <div class="frame"></div>
 <div id="grant"><svg viewBox="-60 -60 120 120" fill="none" stroke="#7dffb2" stroke-width="2"><circle r="50" stroke-dasharray="6 5" opacity=".7"/><circle r="40"/><path d="M-17 1l11 11 23-24" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>ACCESS GRANTED</b><small>IDENTITY VERIFIED</small></div>
-<button id="skip" type="button">Skip ›</button><div id="glitch"></div>
+<button id="skip" type="button">Skip ›</button>
+<div id="glitch"></div>
+<div id="sub"><canvas id="vring" width="116" height="116"></canvas><div><small>ASTRAEA</small><span id="subJa"></span><span id="subEn"></span></div></div>
+
+<button id="tap" type="button" hidden><div class="emb"><svg viewBox="0 0 150 150" fill="none" stroke="#48c8ff"><circle cx="75" cy="75" r="70" stroke-dasharray="44 10 4 10" stroke-width="1.5"/></svg><svg class="b" viewBox="0 0 150 150" fill="none" stroke="#8fe6ff" opacity=".6"><circle cx="75" cy="75" r="58" stroke-dasharray="3 6"/></svg><b>CN·2</b></div><strong>TAP TO START</strong><span>タップで開始（音が出ます）</span></button>
 <script src="/depart/three/three.min.js"></script>
 <script src="/depart/three/CopyShader.js"></script><script src="/depart/three/LuminosityHighPassShader.js"></script><script src="/depart/three/EffectComposer.js"></script><script src="/depart/three/RenderPass.js"></script><script src="/depart/three/ShaderPass.js"></script><script src="/depart/three/UnrealBloomPass.js"></script>
 <script>
@@ -187,31 +270,33 @@ const $=id=>document.getElementById(id);let NAME="";
 // ---- 音 (1 号館と同じ音を作る関数) ----
 function ah(i,t,e){let n=null,s=()=>n??i.currentTime;function r(h,u,d,p,g,_=1e-4){h.gain.setValueAtTime(1e-4,u),h.gain.exponentialRampToValueAtTime(p,u+d),h.gain.exponentialRampToValueAtTime(_,u+d+g)}function o(h,u,d,p,g,_,m=.005,f=t){let y=i.createOscillator(),x=i.createGain();return y.type=h,y.frequency.setValueAtTime(u,d),_&&y.frequency.exponentialRampToValueAtTime(_,d+p),r(x,d,m,g,p),y.connect(x).connect(f),y.start(d),y.stop(d+m+p+.05),y}function a(h,u,d,p,g,_,m=1,f=.02){let y=i.createBufferSource();y.buffer=e,y.loop=!0;let x=i.createBiquadFilter();x.type=p,x.Q.value=m,x.frequency.setValueAtTime(g,h),_&&x.frequency.exponentialRampToValueAtTime(_,h+u);let T=i.createGain();r(T,h,f,d,u),y.connect(x).connect(T).connect(t),y.start(h),y.stop(h+f+u+.05)}let l={powerUp(){let h=s();o("sawtooth",38,h,2.6,.12,74,.6),o("sine",160,h+.2,2.2,.06,2400,.3),o("sine",52,h+2.35,1.4,.5,30,.01),a(h+2.3,.9,.16,"lowpass",900,120,.8,.01)},glitch(){let h=s();for(let u=0;u<7;u++){let d=h+u*.045+Math.random()*.03;o("square",900+Math.random()*2600,d,.03,.05)}a(h,.25,.07,"highpass",4e3,null,.7,.003)},tick(h){let u=s();o("sine",h?2350:1760,u,.07,.07),o("sine",h?4700:3520,u,.04,.02)},ok(){let h=s();o("triangle",1320,h,.09,.06),o("triangle",1980,h+.07,.14,.06)},scanStart(h){let u=s();a(u,h,.09,"bandpass",300,3200,6,.3),o("sine",220,u,h,.035,880,.3)},scanDone(){let h=s();o("sine",880,h,.5,.08),o("sine",1318.5,h+.09,.6,.07),o("sine",1760,h+.18,.9,.05)},whoosh(){let h=s();a(h,1.1,.22,"bandpass",180,2600,1.4,.25),o("sawtooth",70,h+.05,.8,.07,140,.2)},clunk(){let h=s();o("square",120,h,.12,.12,60),a(h,.14,.18,"bandpass",1800,600,3,.002),o("sine",3100,h+.02,.25,.03)},servo(){let h=s();o("sawtooth",310,h,.55,.03,520,.08),o("sawtooth",313,h,.55,.02,524,.08)},lockOn(){let h=s(),u=9,d=h;for(let p=0;p<u;p++)o("square",2093,d,.035,.035),d+=.2*Math.pow(.78,p);o("sine",1046.5,d+.02,.5,.1),o("sine",2093,d+.02,.5,.05),o("sine",523.25,d+.02,.7,.07)},blip(){let h=s();o("sine",2600+Math.random()*900,h,.045,.025)},ping(h=0){let u=s(),d=[1567.98,1760,1975.5,2349.3][h%4];o("sine",d,u,.5,.06),o("sine",d*2.01,u,.25,.015)},routeTone(){let h=s();o("triangle",659.25,h,.25,.05),o("triangle",987.77,h+.12,.35,.05)},welcome(){let h=s();[261.63,329.63,392,493.88,587.33].forEach((u,d)=>{o("sine",u,h+d*.06,3.2,.045,null,.9),o("triangle",u*2,h+.4+d*.08,2.2,.012,null,.6)}),a(h,2.5,.03,"highpass",6e3,null,.7,1)}};return{SFX:l,play:(h,u,...d)=>{n=u;try{l[h](...d)}finally{n=null}}}}
 let AC=null,SX=null;try{AC=parent!==window?parent.__cnAC||null:null}catch(_){}
-if(AC)try{const g=AC.createGain();g.gain.value=.45;g.connect(AC.destination);const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;SX=ah(AC,g,nb)}catch(_){SX=null}
+function initSfx(){if(!AC)return;try{const g=AC.createGain();g.gain.value=.45;g.connect(AC.destination);const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;SX=ah(AC,g,nb)}catch(_){SX=null}}initSfx();
 const an=new Proxy({},{get:(_,k)=>(...a)=>{try{SX&&SX.play(k,AC.currentTime+.01,...a)}catch(_){}}});
 // ---- 受け渡し ----
 const WS={ja:"お部屋の準備ができています",zh:"您的房间已准备就绪",ko:"객실 준비가 완료되었습니다",en:"Your room is ready"}[LANG];
-function setName(){$("bigT").textContent=NAME?`WELCOME, ${NAME.toUpperCase()}`:"WELCOME TO CRANE NEST 2"}setName();$("bigS").textContent=WS;$("bigK").textContent="CRANE NEST 2";
+function setName(){$("bigT").textContent=NAME?`WELCOME, ${NAME.toUpperCase()}`:"WELCOME TO CRANE NEST 2"}setName();$("bigS").textContent=WS;
 addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.intro!==1||typeof e.data.name!=="string")return;NAME=e.data.name.replace(/[<>&"]/g,"").slice(0,24);setName()});
 const post=m=>{try{parent!==window&&parent.postMessage({intro:1,...m},location.origin)}catch(_){}};
 $("skip").textContent={ja:"スキップ ›",zh:"跳过 ›",ko:"건너뛰기 ›",en:"Skip ›"}[LANG];
 // ---- 部屋カード (その階の間取り・自分の部屋を金色) ----
-{const r=TR.r,m2=(r[2]-r[0])*C*(r[3]-r[1])*C;$("lockName").textContent=EN[ROOM];$("cardN").textContent=TR.n;$("cardE").textContent=EN[ROOM];
- $("cardM").textContent=`${TF}F · ${TYN[TYPE[ROOM]][LI]} · ${m2.toFixed(1)} ㎡ · ${(m2/1.62).toFixed(1)} ${LANG==="ja"||LANG==="zh"?"畳":LANG==="ko"?"조":"tatami"}`;
- const F=TF===1?F1:F2,ns="http://www.w3.org/2000/svg",sv=$("plan");const el=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);sv.appendChild(e);return e};
+{const r=TR.r,m2=(r[2]-r[0])*C*(r[3]-r[1])*C;$("lockName").textContent=EN[ROOM];$("roomName").textContent=TR.n;$("roomEn").textContent=EN[ROOM];
+ $("roomMeta").textContent=`${TF}F · ${TYN[TYPE[ROOM]][LI]} · ${m2.toFixed(1)} ㎡ · ${(m2/1.62).toFixed(1)} ${LANG==="ja"||LANG==="zh"?"畳":LANG==="ko"?"조":"tatami"}`;
+ const F=TF===1?F1:F2,ns="http://www.w3.org/2000/svg",sv=$("roomPlan");const el=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);sv.appendChild(e);return e};
  el("polygon",{points:F.poly.map(p=>p.join(",")).join(" "),fill:"rgba(72,200,255,.05)",stroke:"rgba(143,230,255,.45)","stroke-width":.04});
  F.parts.forEach(([t,q])=>{if(t==="hall")return;el("rect",{x:q[0],y:q[1],width:q[2]-q[0],height:q[3]-q[1],fill:"none",stroke:"rgba(143,230,255,.3)","stroke-width":.03,"stroke-dasharray":t==="stair"?".12 .08":"none"})});
  F.rooms.forEach(q=>{const[x0,z0,x1,z1]=q.r,me=q.k===ROOM;el("rect",{x:x0,y:z0,width:x1-x0,height:z1-z0,fill:me?"rgba(255,179,71,.28)":"rgba(72,200,255,.05)",stroke:me?"#ffb347":"rgba(143,230,255,.55)","stroke-width":me?.07:.03});
   if(me){const t=el("text",{x:(x0+x1)/2,y:(z0+z1)/2+.32,"text-anchor":"middle","font-size":.9,fill:"#ffd59a","font-family":"Hiragino Sans,sans-serif"});t.textContent=q.n}})}
-// ---- 屋根 (寄棟。分解のときに上へ飛んで消える) ----
+// ---- 屋根 (寄棟: 本体 + 西の張り出し。1 号館と同じ線の入れ方。分解のときに上へ飛んで消える) ----
 const roof=new T.Group();root.add(roof);
-{const y=CH+.02,p=[],c=[[0,0],[11,0],[11,4],[0,5]].map(([x,z])=>[X(x),Z(z)]),r1=[X(2.3),y+1.5,Z(2.3)],r2=[X(8.7),y+1.5,Z(2.1)];
- [[c[0],r1],[c[3],r1],[c[1],r2],[c[2],r2]].forEach(([a,b])=>p.push(a[0],y,a[1],...b));p.push(...r1,...r2);for(let i=0;i<4;i++){const a=c[i],b=c[(i+1)%4];p.push(a[0],y,a[1],b[0],y,b[1])}
- for(let k=1;k<10;k++){const u=k/10,L=(A,B)=>A.map((v,i)=>v+(B[i]-v)*u);const A0=[c[0][0],y,c[0][1]],A1=[c[1][0],y,c[1][1]],A2=[c[2][0],y,c[2][1]],A3=[c[3][0],y,c[3][1]];
-  [[A0,r1,A1,r2],[A3,r1,A2,r2]].forEach(([a,b,cc,d])=>p.push(...L(a,b),...L(cc,d)))}
- roof.add(seg(p,HC2,.55));
- const tri=new T.BufferGeometry(),A=[c[0][0],y,c[0][1]],B=[c[1][0],y,c[1][1]],Cc=[c[2][0],y,c[2][1]],D=[c[3][0],y,c[3][1]];tri.setAttribute("position",new T.Float32BufferAttribute([...A,...B,...r2,...A,...r2,...r1,...D,...Cc,...r2,...D,...r2,...r1,...A,...r1,...D,...B,...Cc,...r2],3));
- roof.add(new T.Mesh(tri,new T.MeshBasicMaterial({color:HC,transparent:true,opacity:.05,blending:add,depthWrite:false,side:T.DoubleSide})))}
+function hip(x0,z0,x1,z1,hh){const ov=.35*C,a=X(x0)-ov,b=X(x1)+ov,c=Z(z0)-ov,d=Z(z1)+ov,y=CH+.02,w=b-a,dd=d-c,P=[],F=[];let r1,r2;
+ if(w>=dd){const m=(c+d)/2,k=dd/2;r1=[a+k,y+hh,m];r2=[b-k,y+hh,m]}else{const m=(a+b)/2,k=w/2;r1=[m,y+hh,c+k];r2=[m,y+hh,d-k]}
+ const A=[a,y,c],B=[b,y,c],Cc=[b,y,d],D=[a,y,d];
+ const faces=w>=dd?[[A,B,r2,r1],[Cc,D,r1,r2],[B,Cc,r2,r2],[D,A,r1,r1]]:[[A,B,r1,r1],[B,Cc,r2,r1],[Cc,D,r2,r2],[D,A,r1,r2]];
+ [[A,B],[B,Cc],[Cc,D],[D,A]].forEach(([p,q])=>P.push(...p,...q));P.push(...r1,...r2);[[A,r1],[D,r1],[B,r2],[Cc,r2]].forEach(([p,q])=>{if(w<dd&&(p===B))q=r1;if(w<dd&&p===D)q=r2;P.push(...p,...q)});
+ const G=[],L=(p,q,u)=>p.map((v,i)=>v+(q[i]-v)*u);for(let k=1;k<12;k++){const u=k/12;faces.forEach(([p,q,r,s])=>G.push(...L(p,s,u),...L(q,r,u)))}
+ faces.forEach(([p,q,r,s])=>F.push(...p,...q,...r,...p,...r,...s));
+ roof.add(seg(P,HC2,.9));roof.add(seg(G,HC,.16));const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(F,3));roof.add(new T.Mesh(g,new T.MeshBasicMaterial({color:HC,transparent:true,opacity:.035,blending:add,depthWrite:false,side:T.DoubleSide})))}
+hip(0,0,11,4,1.55);hip(0,0,4,5,1.55);
 roof.userData.o=[];roof.traverse(m=>{if(m.material)roof.userData.o.push([m.material,m.material.opacity])});
 // ---- 下から走査して建物を出す (クリップ面 + 光る走査板) ----
 const clip=new T.Plane(new T.Vector3(0,-1,0),-.01);
@@ -235,7 +320,7 @@ const others=Object.values(RM).filter(o=>o!==TR);
 Object.values(RM).forEach(o=>{o.wall.base={a:o.wall.mat.uniforms.a.value,l:o.wall.ls.material.opacity}});
 const ease=x=>x<=0?0:x>=1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,dn=(t,a,b)=>ease((t-a)/(b-a));
 const fired=new Set(),CUE=[[.02,()=>{$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");an.glitch();an.powerUp()}],[.7,()=>an.scanStart(2.6)],[3.3,()=>an.scanDone()],[3.8,()=>{an.whoosh();an.servo()}],[4.5,()=>{an.clunk();shake=.8;wave(FH+GAP+.35,0x8fe6ff);wave(.36,0x48c8ff,7)}],[5.4,()=>an.lockOn()],[6.8,()=>an.routeTone()],[9,()=>{an.welcome();wave(.36,0xffb347,11)}]];
-const v3=new T.Vector3(),look=new T.Vector3(),tgt=new T.Vector3();let ended=false;const t0=performance.now();
+const v3=new T.Vector3(),look=new T.Vector3(),tgt=new T.Vector3();let ended=false,t0=performance.now();
 function end(){if(ended)return;ended=true;if(window.parent===window){const b=document.createElement("button");b.textContent=LANG==="ja"?"↻ もう一度見る":"↻ Replay";b.style.cssText="position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9;font:600 15px -apple-system,Hiragino Sans,sans-serif;color:#02060c;background:#8fe6ff;border:0;padding:12px 22px;cursor:pointer;box-shadow:0 0 18px rgba(72,200,255,.6)";b.onclick=()=>location.reload();document.body.appendChild(b);$("skip").style.display="none";return}
  document.body.classList.add("out");setTimeout(()=>post({end:1}),450)}
 $("skip").onclick=e=>{e.stopPropagation();end()};
@@ -271,9 +356,9 @@ function frame(n){const t=(n-t0)/1000,e=n/1000;
  if(bloom)bloom.strength=(.5+foc*.05)*(.93+.07*Math.sin(e*37)*Math.sin(e*11.3)+(Math.random()<.015?-.25:0));
  // 照準
  const lk=dn(t,VT.focus,VT.focus+.9);v3.set(TR.cx,root.position.y+(TF===1?0:G2.position.y)+CH/2,TR.cz).project(cam);
- $("reticle").style.transform=`translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight}px) translate(-50%,-50%) scale(${(.6+c*.4)*(1+(1-lk)*1.4)})`;$("reticle").style.opacity=c;$("reticle").classList.toggle("lock",lk>=1&&t<VT.welcome);$("reticle").classList.add("on");
+ $("reticle").style.transform=`translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight}px) translate(-50%,-50%) scale(${(.6+c*.4)*(1+(1-lk)*1.4)})`;$("reticle").style.opacity=c;$("reticle").classList.toggle("lock",lk>=1&&t<VT.welcome);
  // HUD
- $("hud").classList.add("on");$("grant").classList.toggle("on",t>.15&&t<2.3);$("card").classList.toggle("on",t>VT.room&&t<VT.welcome-.2);$("big").classList.toggle("on",t>VT.welcome&&t<VT.end);
+ $("hud").style.opacity=dn(t,0,.6);$("grant").classList.toggle("on",t>.15&&t<2.3);$("roomCard").classList.toggle("on",t>VT.room&&t<VT.welcome-.2);$("big").classList.toggle("on",t>VT.welcome&&t<VT.end);
  $("stage").textContent=t<2.3?"ACCESS GRANTED":t<VT.orbit?"PROJECTING":t<VT.focus?"STRUCTURE LOCKED":t<VT.welcome?"YOUR ROOM · "+EN[ROOM]:"WELCOME";
  $("pct").textContent=String(Math.round(Math.min(1,sc)*100)).padStart(3,"0");$("clock").textContent=new Date().toLocaleTimeString("ja-JP",{hour12:false});
  if(t>VT.end){end();if(window.parent!==window)return}
@@ -281,7 +366,9 @@ function frame(n){const t=(n-t0)/1000,e=n/1000;
  if(!(ended&&window.parent!==window)&&!(ended&&t>VT.end+1))requestAnimationFrame(frame)}
 const sc0=sc;
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h);cam.aspect=w/h;cam.fov=32;cam.updateProjectionMatrix();if(comp)comp.setSize(w,h)}addEventListener("resize",resize);resize();
-requestAnimationFrame(frame);post({ready:1});
+const SOLO=window.parent===window;
+if(SOLO){const tp=$("tap");tp.hidden=false;clip.constant=root.position.y-.01;scanG.visible=false;comp?comp.render():R.render(sc0,cam);tp.onclick=()=>{try{const Ctx=window.AudioContext||window.webkitAudioContext;AC=new Ctx();AC.resume();initSfx()}catch(_){}tp.classList.add("go");setTimeout(()=>tp.remove(),600);t0=performance.now();requestAnimationFrame(frame)}}
+else requestAnimationFrame(frame);post({ready:1});
 })();
 </script>
 </body></html>
