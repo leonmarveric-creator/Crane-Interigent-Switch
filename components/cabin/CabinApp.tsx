@@ -32,7 +32,7 @@ import { createSecureChannel } from "@/lib/departSecure";
 import { loadDepartureKey } from "@/lib/departKey";
 import { rtJoinMsg, rtKick, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
-import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec } from "@/lib/cabinFxLog";
+import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec, fxLogNote } from "@/lib/cabinFxLog";
 
 const WX = { lat: 34.4066, lng: 135.3269 };
 const POLL_MS = 3000;
@@ -163,6 +163,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       departureSecure = secure;
       if (!(await secure.prepare()) || !departureFrame(source, scene) || tripRef.current?.id !== id || departureSecure !== secure) { secure.stop(); return false; }
       const ready = await departure.prepare(scene);
+      // スマホから鳴らせなかった理由を残す (hidden = スマホの画面が裏 / sound = スマホの音が止まっていた / 空 = 返事なし)
+      if (!ready) fxLogNote(`dep audio ${scene}: ${departure.why() || "no answer"}`);
       if (!ready || !departureFrame(source, scene) || departureSecure !== secure) {
         if (departureSecure === secure) departure.stop();
         let timer: ReturnType<typeof setTimeout> | undefined;
