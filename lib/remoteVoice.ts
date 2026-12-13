@@ -161,8 +161,11 @@ export function startRemoteVoice(tripId: string, h: {
     if (it.l) W.__cabLocalNak = it.n;
     else try { h.onBlocked?.(); } catch { /* 通知の失敗でキューを止めない */ }
   };
+  /* 出発の演出の声 (別の再生) が鳴っている間は、ふつうの声を待たせる (重ねない)。演出の声が始まったら、鳴っていた声は止める */
+  let depVoice = false;
   async function pump() {
-    if (busy || !q.length || !AC) return; busy = true; const it = q.shift()!; let didStart = false; let voiceGain: GainNode | null = null; activeN = it.n;
+    if (busy || !q.length || !AC) return;
+    if (depVoice) { setTimeout(() => void pump(), 300); return; } busy = true; const it = q.shift()!; let didStart = false; let voiceGain: GainNode | null = null; activeN = it.n;
     try {
       if (!fresh(it.n) || canceled.has(it.n)) { /* 古い声や取り消された声は鳴らさない */ }
       else if (hidden() && h.bg?.ready()) {
@@ -216,7 +219,7 @@ export function startRemoteVoice(tripId: string, h: {
   const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(), why: () => (!live ? "off" : hidden() ? "hidden" : !voiceReady() ? "sound" : ""),
     send: (event, payload) => secure.send(event, payload),
     player: {
-      prepare: async (scene) => { if (!AC || !voiceReady() || hidden()) return false; departurePlayer ||= createDepartureAudioPlayer({ audioContext: AC, onVoiceStart: h.onStart, onVoiceEnd: h.onEnd }); return departurePlayer.prepare(scene); },
+      prepare: async (scene) => { if (!AC || !voiceReady() || hidden()) return false; departurePlayer ||= createDepartureAudioPlayer({ audioContext: AC, onVoiceStart: () => { depVoice = true; activeStop?.(); h.onStart?.(); }, onVoiceEnd: () => { depVoice = false; h.onEnd?.(); void pump(); } }); return departurePlayer.prepare(scene); },
       voice: (name) => departurePlayer?.voice(name) ?? false,
       fx: (name, args) => departurePlayer?.fx(name, args) ?? false,
       ticks: (duration, interval) => departurePlayer?.ticks(duration, interval) ?? false,
