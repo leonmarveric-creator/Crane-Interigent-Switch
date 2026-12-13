@@ -451,7 +451,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (p.k === "bridge" && bs.phase !== "off") continue; // 高速モードが代わりに案内する
       markDone({ poi: [p.k] });
       if (holo.on() || air.on()) { poiLater.push(p.k); continue; } // ホログラム・出発/到着の演出の途中なら、終わってから案内する (声を重ねない)
-      chime(); cap(p.k); void say(`en-${p.k}`);
+      chime(); cap(p.k); if (!nearArr()) void say(`en-${p.k}`); // 到着の演出の直前は声を出さない (演出が遅れて、終わる前にゲストが降りてしまうので)
       const el = root.querySelector(`[data-poi="${p.k}"]`); el?.classList.add("hit");
     }
     // 到着: 登録した到着地点 (止める場所) があればそこから 80 m 以内。無ければ目的地から 200 m 以内。
@@ -472,7 +472,20 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   type OutScene = "t1" | "t2" | "r1" | "r2" | "hin";
   const outScene = (): OutScene | undefined => trip?.dir === "out" ? ({ kix: "t1", kix2: "t2", rinku: "r1", r833: "r2", hineno: "hin" } as Record<string, OutScene>)[trip.placeKey] : undefined;
   let airEarly = false, arrivalPending: { id: string; at: number } | null = null;
-  const airGo = (s: OutScene) => air.arrMode() === "unit01" ? air.arrive2({ s, flight: gInfo?.flight ?? null, hum: aiHumor }) : air.arrive({ s, name: gInfo?.name, flight: gInfo?.flight, pax: gInfo?.pax, room: room ? `${room.kanji} ${room.en}`.trim() : null });
+  // 到着のホログラム (約 80 秒) が着くまでに間に合わないとき (遅れて始まった・着いてから始まった) は短い版 (約 20 秒・道順と QR のボタンを先に出す)
+  const airGo = (s: OutScene) => air.arrMode() === "unit01" ? air.arrive2({ s, flight: gInfo?.flight ?? null, hum: aiHumor }) : air.arrive({ s, name: gInfo?.name, flight: gInfo?.flight, pax: gInfo?.pax, room: room ? `${room.kanji} ${room.en}`.trim() : null, quick: arrLeftS() < AIR_LEAD_S * 0.6 });
+  /** 止める場所 (到着) までのおよその秒数。着いていれば 0 */
+  function arrLeftS(): number {
+    if (!trip || arrived) return 0;
+    const ap = PP[trip.placeKey], left = ap && carLL ? Math.max(0, dist(carLL, ap) * 1.3 - 80) : Math.max(0, remNow - 200);
+    return holoRemainS(left, vAvg);
+  }
+  const arrLead = () => (air.arrMode() === "unit01" ? 34 : AIR_LEAD_S);
+  /** お見送りで到着の演出を走りながら始める少し前: ASTRAEA の雑談・観光案内を止めて、演出が遅れないようにする */
+  function nearArr(): boolean {
+    if (!trip || trip.dir !== "out" || arrived || airEarly || trip.id.startsWith("demo") || !outScene() || !arriveNew()) return false;
+    return arrLeftS() < arrLead() + 30;
+  }
   /** スマホでは直前の 3D が解放されてから次の到着演出を始める。送迎が変わったら待機を破棄する。 */
   function queueArrivalScene(s: OutScene) {
     if (!trip || airEarly) return;
@@ -860,7 +873,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const air = createAirport({ host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
-    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || phoneTransitOn(),
+    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || phoneTransitOn() || nearArr(),
     duck: (sec) => { if (trip && !trip.id.startsWith("demo") && !remote()) hooks.onCmd?.(trip.id, "duck", sec); },
     remote, send: (url, text, signal) => viaPhone(url, text, signal),
     hasCheckin: () => !!checkinUrl, checkin: () => showCheckin(), guide: () => guide.start(),

@@ -122,13 +122,13 @@ export function createAirport(c: AirportCtx) {
     clearTimeout(maxT); maxT = window.setTimeout(close, 6 * 60 * 1000);
   }
   /** 到着のホログラム演出 (お見送り: 着いたとき自動 / お迎え: 迎え先に近づいたとき)。最後に「詳しいナビ」ボタンと QR、お見送りはアストレアの最後のひとこと */
-  function arrive(o: { s: "t1" | "t2" | "r1" | "r2" | "hin" | "pick" | "pick2" | "pickh" | "pickr1" | "pickr2" | "dep_t1" | "dep_t2" | "dep_r" | "dep_h"; name?: string | null; flight?: string | null; room?: string | null; pax?: number | null; lang?: GLang; /** 上空レーダーから: 機体スキャンだけ (お迎えの続き・声は無し) */ scan?: boolean; /** 終わってから閉じるまで (ms)。出発の演出はすぐ閉じて地図へ */ closeMs?: number }) {
+  function arrive(o: { s: "t1" | "t2" | "r1" | "r2" | "hin" | "pick" | "pick2" | "pickh" | "pickr1" | "pickr2" | "dep_t1" | "dep_t2" | "dep_r" | "dep_h"; name?: string | null; flight?: string | null; room?: string | null; pax?: number | null; lang?: GLang; /** 上空レーダーから: 機体スキャンだけ (お迎えの続き・声は無し) */ scan?: boolean; /** 間に合わないとき: 短い版 (寄り道の説明を飛ばす・道順のボタンを先に) */ quick?: boolean; /** 終わってから閉じるまで (ms)。出発の演出はすぐ閉じて地図へ */ closeMs?: number }) {
     if (off()) { skip(); return; }
     const fr = frame(); if (!el || !fr) return; fx(true); const gk = "arr_" + o.s; guard(gk);
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const l = o.lang ?? c.lang(), gl = GUIDE_L[l] ?? "en";
     const q = new URLSearchParams({ s: o.s, l }); const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); if (hq !== "std") q.set("lt", "1"); }
-    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax)); if (o.scan) q.set("scan", "1"); if (fxSafe(gk)) q.set("safe", "1");
+    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax)); if (o.scan) q.set("scan", "1"); if (o.quick) q.set("qk", "1"); if (fxSafe(gk)) q.set("safe", "1");
     const guestUrl = /^(pick|dep_)/.test(o.s) || o.s === "hin" ? null : `${location.origin}/airport/guide.html#${gl}`; // 日根野駅は詳しいナビがまだ無い (出発の演出は QR なし)
     const keep = (w.__CAB_LITE && /^pick/.test(o.s)) ? Math.min(o.closeMs ?? 60000, 15000) : (o.closeMs ?? 60000); // スマホ: お迎えの演出は早めに閉じる (待っている間 3D を動かし続けない)
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, keep); };
