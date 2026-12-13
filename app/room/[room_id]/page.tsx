@@ -4,7 +4,8 @@ import { getActiveStays } from "@/lib/auth";
 import { verifySession, roomCookieName } from "@/lib/roomSession";
 import { isLang, type Lang } from "@/lib/i18n";
 import { roomLangFromHeader } from "@/lib/acceptLang";
-import { LANG_COOKIE } from "@/lib/langCookie";
+import { LANG_COOKIE, LANG_AT_COOKIE } from "@/lib/langCookie";
+import { newerPickedLang } from "@/lib/guestLang";
 import AccessDenied from "@/components/AccessDenied";
 import PinGate from "@/components/PinGate";
 import RoomModeSwitch from "@/components/RoomModeSwitch";
@@ -48,8 +49,12 @@ export default async function RoomPage({
   const savedRaw = cookies().get(LANG_COOKIE)?.value;
   const saved = savedRaw?.startsWith("zh") ? "zh" : savedRaw;
   const phoneLang = roomLangFromHeader(headers().get("accept-language"));
+  // ほかの画面 (車内 iPad・旅立ちモード) で、この端末で選んだときより新しく選び直していたら、それを使う
+  const picked = await newerPickedLang(primary?.id, Number(cookies().get(LANG_AT_COOKIE)?.value) || 0);
   const lang: Lang = isLang(searchParams.lang)
     ? searchParams.lang
+    : picked && isLang(picked)
+    ? picked
     : isLang(saved)
     ? saved
     : phoneLang
