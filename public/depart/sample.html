@@ -211,6 +211,118 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:
 #sub{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:44;transform:translate(-50%,10px);width:min(92vw,440px);padding:10px 14px;border:1px solid rgba(127,246,255,.5);border-radius:6px;background:rgba(2,10,22,.92);color:#eaffff;font-size:15px;line-height:1.45;text-align:center;box-shadow:0 0 20px rgba(41,182,255,.25);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 #sub.on{opacity:1;transform:translate(-50%,0)}
 #sub::before{content:"ASTRAEA";display:block;font:700 9px Orbitron,sans-serif;letter-spacing:.3em;color:var(--gd);margin-bottom:3px}
+/* ===== v4: 3D コックピット (cockpit.js と一緒に使う) ===== */
+.ck{--gl1:rgba(12,46,80,.38);--gl2:rgba(2,8,18,.74);--edge:rgba(127,246,255,.42)}
+.ck #bg{background:#01030a!important;z-index:0}
+.ck #bg canvas{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;transition:opacity 1.6s ease .2s}
+.ck.ck-live #bg canvas{opacity:1}
+.ck #scan{z-index:1;opacity:.6}
+.ck #app{z-index:2}
+/* パネルを開いている間: 背景を沈める */
+.ck #bg canvas{transition:opacity 1.6s ease .2s,filter .5s}
+.ck:has(#sh.on) #bg canvas{filter:brightness(.45) blur(3px) saturate(1.2)}
+/* キャノピーの枠 */
+#ckFrame{position:fixed;inset:0;z-index:1;pointer-events:none}
+#ckFrame svg{position:absolute;inset:0;width:100%;height:100%}
+#ckFrame i{position:absolute;top:18%;bottom:18%;width:2px;background:repeating-linear-gradient(transparent 0 7px,rgba(127,246,255,.35) 7px 8px)}
+#ckFrame i.l{left:4px}#ckFrame i.r{right:4px}
+.ck-flat #ckFrame{opacity:.6}
+
+/* ガラスのパネル: 後ろの 3D がぼけて透ける */
+.ck .hud{background:linear-gradient(158deg,var(--gl1),var(--gl2) 62%);border-color:var(--edge);
+ -webkit-backdrop-filter:blur(10px) saturate(1.5);backdrop-filter:blur(10px) saturate(1.5);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 30px rgba(41,182,255,.16),0 10px 40px rgba(0,0,0,.45)}
+.ck .hud::before,.ck .hud::after{width:18px;height:18px;border-color:var(--cy);filter:drop-shadow(0 0 4px var(--cy))}
+.ckTag{position:absolute;left:18px;top:5px;font:700 8px Orbitron,sans-serif;letter-spacing:.32em;color:var(--gd);opacity:.85;pointer-events:none;white-space:nowrap}
+.ckTag::before{content:"";display:inline-block;width:5px;height:5px;margin-right:6px;background:var(--gd);box-shadow:0 0 6px var(--gd);vertical-align:1px;animation:bl 1.6s infinite}
+
+/* 上: 状態の帯 + 時計 + コンパス */
+.ck #top{padding:6px 10px;background:linear-gradient(90deg,rgba(127,246,255,.10),rgba(2,8,18,.35) 40%,rgba(2,8,18,.35) 60%,rgba(127,246,255,.10));
+ border:1px solid rgba(127,246,255,.25);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);
+ -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#ckClk{font:500 10px Orbitron,sans-serif;letter-spacing:.14em;color:rgba(233,251,255,.7);margin-left:8px;white-space:nowrap}
+@media (max-width:370px){#ckClk{display:none}}
+#ckTape{position:relative;height:22px;margin:-4px 18px -2px;overflow:hidden;
+ -webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.ckT-in{position:absolute;left:50%;top:0;display:flex;white-space:nowrap;will-change:transform}
+.ckT-in i{flex:none;width:14px;height:8px;border-left:1px solid rgba(127,246,255,.4);font:700 8px Orbitron,sans-serif;font-style:normal;color:var(--cy);text-indent:-3px;padding-top:9px;line-height:1}
+.ckT-in i.m{height:12px;border-left-color:var(--cy)}
+#ckTape b{position:absolute;right:0;top:3px;font:700 8px Orbitron,sans-serif;letter-spacing:.16em;color:var(--gd)}
+#ckTape u{position:absolute;left:50%;top:0;width:0;height:0;border:5px solid transparent;border-top-color:var(--gd);transform:translateX(-5px);filter:drop-shadow(0 0 4px var(--gd))}
+
+/* 到着まで: 少し手前に傾いた計器 */
+.ck #eta{padding-top:18px;transform:perspective(900px) rotateX(7deg);transform-origin:50% 100%}
+.ck #ring{filter:drop-shadow(0 0 10px rgba(127,246,255,.45))}
+.ck #ring::after{content:"";position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 80%,rgba(127,246,255,.55) 92%,transparent 100%);
+ -webkit-mask:radial-gradient(circle,transparent 62%,#000 63%,#000 70%,transparent 71%);mask:radial-gradient(circle,transparent 62%,#000 63%,#000 70%,transparent 71%);animation:rot 2.8s linear infinite}
+.ck #ring b{font-size:40px;background:linear-gradient(#fff,#bff9ff 60%,#5fd9ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(127,246,255,.8))}
+.ck #eta .to{font-size:20px;letter-spacing:.06em}
+.ck .dl b{text-shadow:0 0 8px rgba(127,246,255,.5)}
+.ck #track{height:6px;background:repeating-linear-gradient(90deg,rgba(127,246,255,.18) 0 6px,transparent 6px 9px)}
+.ck #track i{background:linear-gradient(90deg,rgba(41,182,255,.2),var(--cy));box-shadow:0 0 14px var(--cy)}
+.ck #track u{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:0;transform:rotate(45deg);background:var(--gd);box-shadow:0 0 16px var(--gd)}
+
+/* 歌詞: 浮かぶ文字 */
+.ck #lyr{padding-top:20px}
+.ck #lines .cu{font-size:clamp(26px,4.6vh,40px);letter-spacing:.02em;
+ text-shadow:0 0 12px rgba(127,246,255,.95),0 0 34px rgba(41,182,255,.7),0 0 70px rgba(41,182,255,.35);animation:ckIn .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes ckIn{from{opacity:0;transform:translateY(10px) scale(.97);filter:blur(4px)}}
+.ck #lines .pv,.ck #lines .nx{color:rgba(190,240,255,.32)}
+.ck #wave{height:28px}
+.ck #wave i{width:3px;border-radius:2px;background:linear-gradient(var(--gd),var(--cy) 40%,rgba(41,182,255,.2));box-shadow:0 0 6px rgba(127,246,255,.5)}
+.ck #nx{padding-top:22px}
+
+/* 下のボタン: 手前に倒れた操作卓 */
+.ck #tiles{perspective:700px;gap:9px}
+.ck .tile{transform:rotateX(14deg);transform-origin:50% 100%;transition:transform .25s,box-shadow .25s;
+ background:linear-gradient(180deg,rgba(127,246,255,.16),rgba(4,18,34,.7) 45%)}
+.ck .tile::after{inset:5px;border:1px solid rgba(127,246,255,.14);background:linear-gradient(90deg,transparent,rgba(127,246,255,.5),transparent) 50% 0/60% 1px no-repeat}
+.ck .tile .ic{font-size:22px}
+.ck .tile .v{text-shadow:0 0 10px rgba(127,246,255,.55)}
+.ck .tile:active{transform:rotateX(4deg) translateY(2px) scale(.97);box-shadow:inset 0 0 30px rgba(127,246,255,.35),0 0 24px rgba(127,246,255,.35)}
+.ck .tile.hot{animation:ckHot 2.2s ease-in-out infinite}
+@keyframes ckHot{50%{box-shadow:inset 0 0 0 1px var(--gd),inset 0 0 26px rgba(255,195,90,.25),0 0 22px rgba(255,195,90,.35)}}
+.ck #tipB{background:linear-gradient(90deg,rgba(255,195,90,.20),rgba(4,18,34,.6) 55%);transform:perspective(700px) rotateX(10deg);transform-origin:50% 100%}
+.ck #rmL{opacity:.7;font-size:11px;letter-spacing:.04em}
+
+/* 開いたときのパネル: ガラスが立ち上がる */
+.ck .sheet{background:linear-gradient(180deg,rgba(2,10,22,.9),rgba(1,4,10,.95));
+ -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+ transform:perspective(1100px) translateY(55%) rotateX(-32deg);opacity:0;transform-origin:50% 100%;
+ transition:transform .55s cubic-bezier(.16,.9,.2,1),opacity .35s}
+.ck .sheet:not(.on){pointer-events:none}
+.ck .sheet.on{transform:none;opacity:1}
+.ck .sheet::before{content:"";position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 4px);height:1px;background:linear-gradient(90deg,transparent,var(--cy),transparent);box-shadow:0 0 12px var(--cy)}
+.ck .sh b{text-shadow:0 0 12px rgba(127,246,255,.7)}
+.ck .back{clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);border-radius:0;
+ background:linear-gradient(90deg,var(--cy2),var(--cy),var(--cy2));background-size:200% 100%;animation:ckBk 4s linear infinite;box-shadow:none}
+@keyframes ckBk{to{background-position:200% 0}}
+.ck .row .tt,.ck .fl .no,.ck .fl .tm b{text-shadow:0 0 12px rgba(127,246,255,.55)}
+.ck .pill.best{box-shadow:0 0 14px rgba(77,255,176,.6)}
+.ck .nvH{border-color:var(--edge);box-shadow:inset 0 0 40px rgba(41,182,255,.2)}
+
+/* 到着: 金色の柱が後ろに見える */
+.ck #bye{background:radial-gradient(60% 40% at 50% 38%,rgba(255,195,90,.18),transparent 70%),rgba(1,4,10,.55);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.ck #bye .c{color:var(--gd);text-shadow:0 0 14px var(--gd);letter-spacing:.5em}
+.ck #bye h2{font-size:32px;text-shadow:0 0 18px rgba(255,195,90,.6),0 0 40px rgba(127,246,255,.4)}
+
+/* 起動の画面 */
+#ckBoot{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:radial-gradient(50% 40% at 50% 45%,rgba(20,90,160,.35),transparent 70%),#01030a;transition:opacity .8s,transform .8s}
+#ckBoot.out{opacity:0;transform:scale(1.06);pointer-events:none}
+.ckB-c{width:min(84vw,340px);text-align:center}
+.ckB-ring{position:relative;width:120px;height:120px;margin:0 auto 18px}
+.ckB-ring i{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:var(--cy);border-right-color:rgba(127,246,255,.3);animation:rot 1.4s linear infinite;filter:drop-shadow(0 0 6px var(--cy))}
+.ckB-ring i:nth-child(2){inset:14px;border-top-color:var(--gd);animation-duration:2.2s;animation-direction:reverse}
+.ckB-ring i:nth-child(3){inset:28px;border-top-color:rgba(127,246,255,.7);animation-duration:3.4s}
+.ckB-ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 22px Orbitron,sans-serif;color:#fff;text-shadow:0 0 14px var(--cy)}
+.ckB-t{font:900 14px Orbitron,sans-serif;letter-spacing:.5em;color:var(--cy);margin-bottom:12px;text-indent:.5em}
+#ckLog{margin:0 0 14px;min-height:96px;text-align:left;font:500 10px/1.6 ui-monospace,Menlo,monospace;color:rgba(127,246,255,.75);white-space:pre-wrap}
+.ckB-bar{height:3px;background:rgba(127,246,255,.15);overflow:hidden}
+.ckB-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy2),var(--cy));box-shadow:0 0 10px var(--cy);transition:width .12s}
+.ckB-s{margin-top:8px;font:700 9px Orbitron,sans-serif;letter-spacing:.3em;color:var(--gd)}
+@media (max-height:700px){.ck #eta{padding-top:14px}#ckTape{height:18px}.ck #lines .cu{font-size:clamp(22px,4vh,32px)}}
+@media (prefers-reduced-motion:reduce){.ck .sheet{transition:none}.ck #ring::after,.ck .back,.ck .tile.hot{animation:none!important}}
+
 </style></head>
 <body>
 <div id="bg"></div><div id="scan"></div>
@@ -671,4 +783,5 @@ setTimeout(()=>$("app").classList.remove("boot"),1500);
 })();
 
 </script>
+<script src="/depart/cockpit.js"></script>
 </body></html>
