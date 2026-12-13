@@ -535,8 +535,12 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0, music }: { tr: CabinTrip;
   };
   const [qMsg, toastQ] = useState("");
   /** 📍 今止まっている場所を、この行き先の到着地点にする (次からここで到着の画面・ホログラムが出る) */
+  /* 📍 りんくうは 2 か所 (5 番出口 = 往来北 / ガラスのエレベーター = 駅): どちらの到着地点にするかを先に選ぶ */
+  const [ppPick, setPpPick] = useState(false);
   const setHere = async (k: string) => {
-    const name = (PLACES as any)[k]?.name?.[ui] ?? k;
+    if ((k === "rinku" || k === "r833") && !ppPick) { sfx.tick(); setPpPick(true); return; }
+    setPpPick(false);
+    const name = k === "r833" ? t("5番出口（りんくう往来北）") : k === "rinku" ? t("ガラスのエレベーター") : (PLACES as any)[k]?.name?.[ui] ?? k;
     if (!confirm(t("今いる場所を「{p}」の到着地点にしますか？（次から、ここに止まったら到着の演出が出ます）", { p: name }))) return;
     if (!navigator.geolocation) { toastQ(t("位置がわかりません")); return; }
     navigator.geolocation.getCurrentPosition(async (p) => {
@@ -565,7 +569,17 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0, music }: { tr: CabinTrip;
       {air && <AirportCard tr={tr} t={t} toast={toastQ} phone={!!cab.phoneEng} onClose={() => setAir(false)} />}
       {cab.phoneEng && <PhoneCabin hidden={cab.phoneHide} cab={cab} t={t} />}
       {cab.soundOff && <SoundBtn cab={cab} t={t} />}
-      {PP_KEYS.includes(tr.placeKey) && <button className="qbtn" title={t("ここを到着地点にする")} onClick={() => void setHere(tr.placeKey)}>📍<small>{t("ここ")}</small></button>}
+      {PP_KEYS.includes(tr.placeKey) && <button className={`qbtn ${ppPick ? "on" : ""}`} title={t("ここを到着地点にする")} onClick={() => { if (ppPick) { setPpPick(false); return; } void setHere(tr.placeKey); }}>📍<small>{t("ここ")}</small></button>}
+      {ppPick && (
+        <div className="aircard ppcard">
+          <div className="airhd"><b>📍 {t("今いる場所をどこの到着地点にしますか？")}</b><button onClick={() => setPpPick(false)}>✕</button></div>
+          <div className="airdrop">
+            <button className={tr.placeKey === "r833" ? "on" : ""} onClick={() => void setHere("r833")}>🚏 {t("5番出口（りんくう往来北）")}</button>
+            <button className={tr.placeKey === "rinku" ? "on" : ""} onClick={() => void setHere("rinku")}>🛗 {t("ガラスのエレベーター")}</button>
+          </div>
+          <p className="airnote">{t("車を止めた場所で押してください。次から、ここに止まったら到着の演出が出ます。")}</p>
+        </div>
+      )}
       {cab.prep && <PrepNote p={cab.prep} cab={cab} t={t} />}
       {qMsg ? <em className="qmsg" onClick={() => toastQ("")}>{qMsg}</em> : null}
       {talk && <AstraeaSheet tr={tr} cab={cab} t={t} ui={ui} onClose={() => setTalk(false)} toast={toastQ} />}
@@ -596,14 +610,17 @@ function MusicCard({ m, t, onClose }: { m: Music; t: T; onClose: () => void }) {
 
 /* ================= ✈ 空港までの道順 (お見送り中。押すと iPad で ASTRAEA が降りたあとの道順を案内) =================
    降りる場所は送迎予約から自動 (りんくう → 大屋根 / 往来北 → 5 番出口 / 関空 → ターミナル)。チップで変えられる */
-type Drop = "r1" | "r2" | "t1" | "t2";
+type Drop = "r1" | "r2" | "r1t2" | "r2t2" | "t1" | "t2";
+/* りんくうで降りる人は、電車で第1へ (r1 / r2) か第2へ (r1t2 / r2t2: 関空駅から無料シャトルバス) */
 const DROPS: { k: Drop; icon: string; ja: string; zh: string }[] = [
-  { k: "r1", icon: "🚉", ja: "りんくう 大屋根", zh: "临空城 大雨棚" },
-  { k: "r2", icon: "🚉", ja: "りんくう 5番出口", zh: "临空城 5号出口" },
+  { k: "r1", icon: "🚉", ja: "りんくう 大屋根 → 第1", zh: "临空城 大雨棚 → T1" },
+  { k: "r1t2", icon: "🚉", ja: "りんくう 大屋根 → 第2", zh: "临空城 大雨棚 → T2" },
+  { k: "r2", icon: "🚉", ja: "5番出口 → 第1", zh: "5号出口 → T1" },
+  { k: "r2t2", icon: "🚉", ja: "5番出口 → 第2", zh: "5号出口 → T2" },
   { k: "t1", icon: "✈", ja: "関空 第1", zh: "机场 T1" },
   { k: "t2", icon: "✈", ja: "関空 第2", zh: "机场 T2" },
 ];
-const dropOf = (tr: CabinTrip): Drop => tr.placeKey === "r833" ? "r2" : tr.placeKey === "kix2" ? "t2" : tr.placeKey === "kix" ? "t1" : "r1";
+const dropOf = (tr: CabinTrip, t2 = false): Drop => tr.placeKey === "r833" ? (t2 ? "r2t2" : "r2") : tr.placeKey === "kix2" ? "t2" : tr.placeKey === "kix" ? "t1" : t2 ? "r1t2" : "r1";
 function AirportCard({ tr, t, toast, phone, onClose }: { tr: CabinTrip; t: T; toast: (s: string) => void; phone: boolean; onClose: () => void }) {
   const out = tr.dir === "out";
   // お見送り: 降りる場所の道順 / お迎え: 「明日どうやって空港へ？」(2 つの行き方と料金 → 道順)
