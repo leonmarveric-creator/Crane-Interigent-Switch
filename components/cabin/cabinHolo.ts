@@ -5,12 +5,12 @@
  */
 import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
 import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
-import { HOLO_PAGE, HOLO_LEN_MS, isHoloSfx, isHoloVoice, holoQs, type HoloRoom } from "@/lib/cabinHolo";
+import { HOLO_PAGE, HOLO2_PAGE, HOLO2_ROOMS, HOLO_LEN_MS, isHoloSfx, isHoloVoice, holoQs, type CabinHoloRoom } from "@/lib/cabinHolo";
 
-export interface Holo { on(): boolean; start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }): boolean; stop(): void; eta(min: number): void }
+export interface Holo { on(): boolean; start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null }): boolean; stop(): void; eta(min: number): void }
 
 export function createHolo(c: { host: () => HTMLElement | null; say: (k: string) => void; sfx: (k: string) => void; beforeStart?: () => void; onEnd?: () => void }): Holo {
-  let fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], opts: { room: HoloRoom; lang: string; ac: string; eta: number | null } | null = null;
+  let fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], opts: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null } | null = null;
   const send = (m: Record<string, unknown>) => { try { fr?.contentWindow?.postMessage({ holo: 1, ...m }, location.origin); } catch { /* */ } };
   function onMsg(e: MessageEvent) {
     if (!fr || e.source !== fr.contentWindow || e.origin !== location.origin) return;
@@ -35,11 +35,11 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     lite(false);
     c.onEnd?.();
   }
-  function start(o: { room: HoloRoom; lang: string; ac: string; eta: number | null }) {
+  function start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null }) {
     const host = c.host(); if (!host || fr) return false;
     c.beforeStart?.();
     fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo"); fxLogStart("holo", () => (fr?.contentWindow as Window | null) ?? null, { safe: fxSafe("holo") });
-    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = HOLO_PAGE + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ).replace("q=lite&xs=1", "q=ul&xs=1") /* スマホ: 粒は少なめ (メモリを減らす)・画素 0.8 倍 */ + (fxSafe("holo") ? "&safe=1" : "") : (fxSafe("holo") ? "?safe=1" : "")); fr.title = "Crane Nest hologram";
+    fr = document.createElement("iframe"); fr.className = "holoFr"; fr.src = ((HOLO2_ROOMS as readonly string[]).includes(o.room) ? HOLO2_PAGE : HOLO_PAGE) /* 2 号館のお部屋は Crane Nest 2 版 */ + ((window as any).__CAB_HQ ? "?" + holoQs((window as any).__CAB_HQ).replace("q=lite&xs=1", "q=ul&xs=1") /* スマホ: 粒は少なめ (メモリを減らす)・画素 0.8 倍 */ + (fxSafe("holo") ? "&safe=1" : "") : (fxSafe("holo") ? "?safe=1" : "")); fr.title = "Crane Nest hologram";
     fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
     host.appendChild(fr); lite(true);
     timers.push(setTimeout(() => { if (fr && !fr.classList.contains("on")) stop(); }, 9000)); // 読み込めない (電波が無い) → やめる

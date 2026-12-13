@@ -33,7 +33,7 @@ import { CHECKIN_T, roomGuideOf, GUEST_WIFI, WIFI_T, wifiQrText, CHECKIN_DEFAULT
 import QRCode from "qrcode";
 import { playSafe, stopVoice, releaseVoice, playFxUrl } from "@/lib/cabinAudio";
 import { createHolo } from "@/components/cabin/cabinHolo";
-import { AIR_LEAD_S, HOLO_AFTER_S, HOLO_AUDIO, HOLO_FINISH_S, HOLO_HUSH_S, HOLO_JS, HOLO_LEN_MS, holoRemainS, holoRoomOf, holoWindow } from "@/lib/cabinHolo";
+import { AIR_LEAD_S, HOLO_AFTER_S, HOLO_AUDIO, HOLO_FINISH_S, HOLO_HUSH_S, HOLO_JS, HOLO_LEN_MS, holoRemainS, holoRoomOf, cabinHoloOf, holoWindow } from "@/lib/cabinHolo";
 import { createAirport } from "./cabinAirport";
 import { createDrive } from "./cabinDrive";
 import { createTelemetry } from "./cabinTelemetry";
@@ -922,7 +922,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (!slPending) return;
     if (!trip || arrived || slDone) { slPending = false; return; }
     if (voiceN > 0 || ai.busy() || ai.waiting() || holo.on() || air.on() || holoOverlay() || !gapOk()) return; // スマホ: 前の 3D から 12 秒あける
-    if (!holoDone && holoRoomOf(room)) return; // 部屋紹介がまだ (BOOST のあとに流し直す) → そのあとで
+    if (!holoDone && cabinHoloOf(room)) return; // 部屋紹介がまだ (BOOST のあとに流し直す) → そのあとで
     if (!slOk()) return;
     slPending = false; slDone = true; markDone({ sl: true }); slNext = () => {}; air.starlink();
   }
@@ -936,7 +936,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
   const holoOverlay = () => phoneTransitOn() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on") || $("qrp").classList.contains("on") || $("arrive").classList.contains("on") || (stage.classList.contains("np-on") && stage.dataset.np === "C");
   function holoStart(_manual: boolean) {
-    const rk = holoRoomOf(room);
+    const rk = cabinHoloOf(room);
     if (!trip || trip.dir !== "in" || arrived || !rk || holo.on() || phoneTransitOn()) return false;
     if (!holo.start({ room: rk, lang, ac: trip.ac === "heat" ? "heat" : trip.ac === "none" ? "none" : "cool", eta: etaNow })) return false;
     holoDone = true; holoAt = Date.now(); holoHush = false; $("map").classList.add("holo-on"); markDone({ holo: true });
@@ -947,7 +947,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /** お迎えのとき毎回 1 回: ゲストが乗ってすぐ (乗車のあいさつが終わったら) お部屋の紹介。関空で橋の入口で乗車になったときは BOOST が終わってから。着く前の到着の演出とは重ならない。
       残りが短すぎる (着くまでに終わらない) ときは出さずに、すぐ QR へ */
   function holoTick() {
-    if (!trip || holoDone || holo.on() || trip.dir !== "in" || arrived || !holoRoomOf(room)) { holoHush = false; return; }
+    if (!trip || holoDone || holo.on() || trip.dir !== "in" || arrived || !cabinHoloOf(room)) { holoHush = false; return; }
     const since = (Date.now() - startedAt) / 1000;
     holoHush = since > HOLO_AFTER_S - 4 && since < HOLO_AFTER_S + 20;
     if (since < HOLO_AFTER_S) return;
@@ -1185,9 +1185,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     else if (pickS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); ai.departDone(); const id = t.id, pending = pickupPending!; pickupTimer = setTimeout(() => startPickup(id, pickS, pending), 1500); } // お迎え: 1 号車の乗車演出
     else { linkS(); void say(goKey); $("sweep").classList.add("on"); markDone({ go: true }); }
     slDone = !!done0.sl; slNext = null; slPending = false; wcDone = !!done0.wc; wcWant = null; wcOn = false;
-    cqOff(); holoQr = t.dir === "in" && !done0.holo && !!holoRoomOf(r); if (t.dir === "in" && !holoQr) T_(20000, () => cqShow()); // 🛎 コンシェルジュの QR (乗車のあいさつのあと。部屋紹介があるときは、その終わったあと)
+    cqOff(); holoQr = t.dir === "in" && !done0.holo && !!cabinHoloOf(r); if (t.dir === "in" && !holoQr) T_(20000, () => cqShow()); // 🛎 コンシェルジュの QR (乗車のあいさつのあと。部屋紹介があるときは、その終わったあと)
     T_(3000, rcarOn); sky.mount();
-    holoDone = !!done0.holo; airEarly = !!done0.air; if (t.dir === "in" && holoRoomOf(r)) void fetch(HOLO_JS).catch(() => {}); // ホログラムを先に読み込んでおく (保存済みなら通信なし)
+    holoDone = !!done0.holo; airEarly = !!done0.air; if (t.dir === "in" && cabinHoloOf(r)) void fetch(HOLO_JS).catch(() => {}); // ホログラムを先に読み込んでおく (保存済みなら通信なし)
     if (t.dir === "in") T_(1800, () => { const rm = $("room"); rm.classList.remove("rscanning", "tagged"); void rm.offsetWidth; rm.classList.add("rscanning"); scanS(); setTimeout(() => { rm.classList.remove("rscanning"); rm.classList.add("tagged"); }, 4200); });
     else T_(2000, () => { $("room").classList.remove("lit"); });
   }
