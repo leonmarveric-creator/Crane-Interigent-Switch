@@ -758,7 +758,7 @@ function demoState(){
  const st={on:true,phase:demoAfter?"after":"ride",until:n+(demoAfter?3*3600e3:15*60e3),ended:demoAfter?n-60e3:null,started:demoT0,place:demoK==="rinku"?"r833":demoK==="glass"?"rinku":demoK,placeName:null,lang:L,roomSlug:"demo",
   eta:demoAfter?null:{remM:Math.round(rem),totalM:P.tot,min:Math.max(1,Math.ceil(P.base*rem/P.tot)),kmh:38+Math.round(Math.abs(Math.sin(el/7))*22),stale:false},
   np:demoAfter?null:{id:"demo",pos:el%44,dur:44,on:true,at:n},track:null,
-  drop:demoK==="hineno"?{terminal:null,flightAt:null,flightNo:null,intent:null,pax:2}:AIR?{terminal:demoK==="kix2"?"2":"1",flightAt:null,flightNo:null,intent:null,pax:2}:{terminal:"1",flightAt:new Date(n+4*3600e3).toISOString(),flightNo:"CX 507",intent:"airport",pax:2},
+  drop:demoK==="hineno"?{terminal:null,flightAt:null,flightNo:null,intent:null,pax:2}:AIR?{terminal:demoK==="kix2"?"2":"1",flightAt:null,flightNo:null,intent:null,pax:2}:{terminal:Q.get("t")==="2"?"2":"1",flightAt:new Date(n+4*3600e3).toISOString(),flightNo:"CX 507",intent:"airport",pax:2},
   train:RK?{st:"rinku",dir:"ap",op:null}:demoK==="hineno"?{st:"hineno",dir:"ct",op:null}:null,now:n};
  if(!track&&!demoAfter){st.track={id:"demo",title:"Morning Light (sample)",artist:"Crane Nest",cover:null,lrc:DEMO_LRC}}
  return st;
