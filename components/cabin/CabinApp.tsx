@@ -70,7 +70,9 @@ const toParent = (m: Record<string, unknown>) => { try { if (window.parent !== w
 
 export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const root = useRef<HTMLDivElement>(null);
-  const host = useRef<HTMLDivElement>(null); // 送迎画面の中身 (React は触らない。engine が直接動かす)
+  const host = useRef<HTMLDivElement>(null);
+  const srvLang = useRef<string | null>(null); // サーバーの送迎の言語 (変わったら切り替える)
+  const langHold = useRef(0); // iPad で選んだ直後は、サーバーの古い言語で戻さない // 送迎画面の中身 (React は触らない。engine が直接動かす)
   const eng = useRef<Engine | null>(null);
   const [arrMode, setArrMode] = useState<"new" | "old">("new");
   useEffect(() => { try { if (localStorage.getItem("cabArrive") === "old") setArrMode("old"); } catch { /* ignore */ } }, []);
@@ -290,6 +292,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           // 声はスマホ (Bluetooth) から流す
           onSay: (id, u, s, signal) => sendVoice(id, u, s, signal),
           // もう済んだこと (引き継ぎ用)。SQL (migration_cabin_done.sql) がまだなら何もしない
+          // ゲストが iPad の 🌐 で言語を選んだ → 予約にも保存 (部屋の画面・旅立ちモードも同じ言語に)
+          onLang: (id, l) => { srvLang.current = l; langHold.current = Date.now() + 10000; if (!id.startsWith("demo")) void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "lang", trip: id, lang: l }) }).catch(() => {}); },
           onDone: (id, p) => void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "done", trip: id, p }) }).catch(() => {}),
           phoneOk, local: () => PHONE && hasLocal(),
         });
@@ -393,6 +397,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       if (t) {
         const first = e.tripId() !== t.id;
         tripRef.current = t;
+        // ゲストがほかの画面 (部屋の画面・旅立ちモード) で言語を選び直した → この iPad も切り替える
+        if (first) srvLang.current = t.lang; else if (t.lang && t.lang !== srvLang.current && Date.now() > langHold.current) { srvLang.current = t.lang; if (e.tripId() === t.id) e.setLang(t.lang as any); }
         // 招待くじ (お見送りの組・まだ引いていない): 着いたら自動で封筒の画面を出す。⚙ からも出せる
         const gf = j.gift && typeof j.gift.token === "string" ? { token: j.gift.token as string, name: (j.gift.name as string | null) ?? null, card: j.gift.card === true } : null;
         setGift((p) => (p?.token === gf?.token && p?.card === gf?.card ? p : gf));

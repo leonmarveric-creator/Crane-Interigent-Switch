@@ -38,7 +38,7 @@ import { createAirport } from "./cabinAirport";
 import { createDrive } from "./cabinDrive";
 import { createTelemetry } from "./cabinTelemetry";
 import { createSkyRadar } from "./cabinSky";
-import { fxLogTrip, fxLogSend } from "@/lib/cabinFxLog";
+import { fxLogTrip, fxLogSend, fxLogNote } from "@/lib/cabinFxLog";
 import { TINT, phoneTile } from "@/lib/cabinTint";
 
 const TILES = {
@@ -66,6 +66,8 @@ export const tileCount = async (): Promise<number> => { const db = await openDb(
 
 export interface Engine {
   start(trip: CabinTrip, room: CabinRoom | null): Promise<void>;
+  /** 言語を切り替える (ゲストがほかの画面で選び直したとき)。変わったら true */
+  setLang(l: GLang): boolean;
   stop(): void;
   /** ページを離れるときだけ: 地図・描画・音声の所有リソースを解放する。 */
   dispose(): void;
@@ -118,7 +120,7 @@ export interface Engine {
   dhDepart(g: { place: string; name: string | null; flight: string | null; eta: string | null; pt: string | null; lang: string }): boolean;
 }
 
-export function createEngine(root: HTMLElement, routes: Record<string, [number, number][]>, hooks: { onEnd: (tripId: string) => void; onCmd?: (tripId: string, c: MusicCmd, v: number | null) => void; onLights?: (tripId: string) => void; onSay?: (tripId: string, url: string, text: string, signal?: AbortSignal) => Promise<boolean> | void; /** スマホが最近ちゃんと返事をしている (返事が無かった直後は false) */ phoneOk?: () => boolean ; /** スマホだけ: 同じ iPhone の HIROSHI DRIVE へ声を直接渡せる */ local?: () => boolean; /** もう済んだこと (案内・演出) を送迎の記録に残す (iPad ⇄ スマホの引き継ぎ用) */ onDone?: (tripId: string, p: CabinDone) => void }): Engine {
+export function createEngine(root: HTMLElement, routes: Record<string, [number, number][]>, hooks: { onEnd: (tripId: string) => void; onCmd?: (tripId: string, c: MusicCmd, v: number | null) => void; onLights?: (tripId: string) => void; onSay?: (tripId: string, url: string, text: string, signal?: AbortSignal) => Promise<boolean> | void; /** スマホが最近ちゃんと返事をしている (返事が無かった直後は false) */ phoneOk?: () => boolean ; /** スマホだけ: 同じ iPhone の HIROSHI DRIVE へ声を直接渡せる */ local?: () => boolean; /** もう済んだこと (案内・演出) を送迎の記録に残す (iPad ⇄ スマホの引き継ぎ用) */ onDone?: (tripId: string, p: CabinDone) => void; /** ゲストが iPad で言語を選んだ (予約に保存して、ほかの画面もこの言語に) */ onLang?: (tripId: string, l: GLang) => void }): Engine {
   const L = (window as any).L;
   const $ = (id: string) => root.querySelector("#" + id) as HTMLElement;
   const stage = root.querySelector(".stage") as HTMLElement;
@@ -299,7 +301,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   };
   /* ---------- 右側の枠: ASTRAEA · TELEMETRY (向き・現在地・速さ・日の入り・時刻)。cabinTelemetry.ts ---------- */
   const tele = createTelemetry({ el: () => $("rec"), head: () => $("h-rec"), lang: () => lang, on: () => !!trip });
-  const sky = createSkyRadar({ map: () => $("map"), btns: () => root.querySelector(".mbtn") as HTMLElement | null, on: () => !!trip }); // 地図の右の上空レーダー (関空の近くで自動・✈ ボタン)
+  const sky = createSkyRadar({ map: () => $("map"), btns: () => root.querySelector(".mbtn") as HTMLElement | null, on: () => !!trip, tap: (cs) => { if (!air.on()) air.scan({ t2: trip?.placeKey === "kix2", flight: cs }); } }); // 地図の右の上空レーダー (押すと関空の機体スキャン) (関空の近くで自動・✈ ボタン)
   function cnGuide() { if (trip) tele.mount(); }
   function texts() {
     if (!trip) return;
@@ -439,7 +441,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const b = boostStep(bs, ll, kmh); bs = b.s;
     // 準備 (曲を止める → 準備のセリフ) が先。準備の途中で起動の場所に来たら、準備の流れがそのまま起動する
     if (b.event === "start") { if (prepSt === 0) deferredBoost.start(!!(window as any).__CAB_TRN); else if (prepSt === 2) { clearTimeout(prepT); prepSt = 0; deferredBoost.start(!!(window as any).__CAB_TRN); } }
-    else if (b.event === "end") { deferredBoost.clear(); prepTok++; prepSt = 0; clearTimeout(prepT); if (boostLive) boostOff(); }
+    else if (b.event === "end") { if (b.s.why) fxLogNote("bx " + b.s.why); deferredBoost.clear(); prepTok++; prepSt = 0; clearTimeout(prepT); if (boostLive) boostOff(); }
     else if (!(window as any).__CAB_TRN && prepSt === 0 && boostPrepDue(bs, ll, kmh, air.boostMode() === "unit01")) void boostPrep();
     if (bs.phase === "on" && boostLive && !bxOpen) boostPanel(ll, kmh);
     // 観光案内
@@ -817,12 +819,33 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
 
   /* ---------- 再生中の曲 (カバーと歌詞) ---------- */
+  /** 言語の切り替え (🌐・全画面の言語ボタン・ほかの画面で選び直したとき) */
+  function applyLang(l: GLang): boolean {
+    if (!trip || !CABIN_T[l] || l === lang) return false;
+    lang = l; T = CABIN_T[l]; texts(); weather(lastWx); langMenu(false); return true;
+  }
+  /* 🌐 地図の右のボタン: いつでも言語を選べる (選んだら予約にも保存 → 部屋の画面・旅立ちモードも同じ言語に) */
+  const LANG_N: [GLang, string][] = [["ja", "日本語"], ["en", "English"], ["zh", "中文"], ["ko", "한국어"]];
+  function langMenu(on: boolean) {
+    let m = root.querySelector<HTMLElement>("#mLangP");
+    if (!on) { m?.classList.remove("on"); return; }
+    if (!m) {
+      m = document.createElement("div"); m.id = "mLangP"; m.className = "mlangp";
+      m.innerHTML = LANG_N.map(([k, n]) => `<button data-ml="${k}">${n}</button>`).join("");
+      m.onclick = (e) => { e.stopPropagation(); const b = (e.target as HTMLElement).closest<HTMLElement>("[data-ml]"); if (!b) return; const l = b.dataset.ml as GLang; const t0 = now(); tone(1500, 1500, t0, 0.04, 0.03); if (applyLang(l) && trip && !trip.id.startsWith("demo")) hooks.onLang?.(trip.id, l); langMenu(false); };
+      ($("mLang").parentElement ?? root).appendChild(m);
+    }
+    m.querySelectorAll<HTMLElement>("[data-ml]").forEach((b) => b.classList.toggle("on", b.dataset.ml === lang));
+    m.classList.add("on");
+  }
+  { const b = $("mLang"); if (b) b.onclick = (e) => { e.stopPropagation(); const m = root.querySelector("#mLangP"); langMenu(!m?.classList.contains("on")); }; }
+  root.addEventListener("click", () => langMenu(false));
   const SEASONS = ["haru", "natsu", "aki", "fuyu"];
   const npv = createNowPlaying({
     root, stage, map: MAP,
     refit: () => MAP.fitBounds(L.latLngBounds(R.pts.concat([room?.home ?? CRANE_NEST])).pad(0.12), { animate: false }),
     car: () => carLL, started: () => !!carLL, lang: () => lang,
-    setLang: (l) => { if (!trip || !CABIN_T[l]) return; lang = l; T = CABIN_T[l]; texts(); weather(lastWx); },
+    setLang: (l) => { if (applyLang(l) && trip && !trip.id.startsWith("demo")) hooks.onLang?.(trip.id, l); },
     tripInfo: () => trip ? { dir: trip.dir, route: trip.dir === "out" ? `CRANE NEST → ${placeName()}` : `${placeName()} → CRANE NEST`, season: room && SEASONS.includes(room.en.toLowerCase()) ? room.en.toLowerCase() : null } : null,
     cmd: (c, v) => { if (trip && !trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, c, v); },
     tick: () => { const t = now(); tone(1500, 1500, t, 0.04, 0.03); },
@@ -990,19 +1013,26 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     mini.innerHTML = `${img ? `<img src="${img}" alt="">` : ""}🛎 ${e2(k.mini)}`;
     el.classList.toggle("on", cqOn); mini.classList.toggle("on", !cqOn && cqMiniOn); cqBox().classList.toggle("cqon", cqOn);
   }
-  /** 旅立ちモードの小さな QR (お見送り・ASTRAEA のお知らせと一緒に 25 秒) */
+  /** 旅立ちモードの QR (お見送り・ASTRAEA のお知らせと一緒に)。
+   *   大きい QR を 4 分 → そのあとは右下の小さなボタン (着くまで)。ボタンを押すとまた大きい QR を 4 分。大きい QR を押すと小さく戻す */
   let dqT: ReturnType<typeof setTimeout> | null = null;
-  /** iPad だけ: ASTRAEA のお知らせが始まったら、右下に小さな QR (この予約の旅立ちモード)。スマホだけの送迎では出さない */
+  /** iPad だけ: ASTRAEA のお知らせが始まったら、右下に QR (この予約の旅立ちモード)。スマホだけの送迎では出さない */
   function depQrStart(id: string) {
     if (trip?.id === id && !arrived && !(window as any).__CAB_LITE && gInfo?.dep) void depQr(new URL(gInfo.dep, location.origin).toString());
   }
+  const DQ_BIG_MS = 240000;
+  function dqBig(el: HTMLElement, on: boolean) {
+    el.classList.add("on"); el.classList.toggle("big", on);
+    if (dqT) clearTimeout(dqT); dqT = on ? setTimeout(() => dqBig(el, false), DQ_BIG_MS) : null;
+  }
   async function depQr(url: string) {
-    let img = ""; try { img = await QRCode.toDataURL(url, { margin: 1, width: 300, errorCorrectionLevel: "M", color: { dark: "#0a1426", light: "#ffffff" } }); } catch { return; }
+    let img = ""; try { img = await QRCode.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: "M", color: { dark: "#0a1426", light: "#ffffff" } }); } catch { return; }
     const box = cqBox(); let el = box.querySelector<HTMLElement>("#depQr");
-    if (!el) { el = document.createElement("button"); el.id = "depQr"; box.appendChild(el); el.onclick = (e) => { e.stopPropagation(); el!.classList.remove("on"); }; }
+    if (!el) { el = document.createElement("button"); el.id = "depQr"; box.appendChild(el); el.onclick = (e) => { e.stopPropagation(); dqBig(el!, !el!.classList.contains("big")); }; }
     const k = ({ ja: "旅立ちモード", en: "TRAVEL MODE", zh: "旅行模式", ko: "여행 모드" } as Record<string, string>)[lang] ?? "TRAVEL MODE";
-    el.innerHTML = `<img src="${img}" alt="QR"><span>📱 ${k}</span>`; el.classList.add("on");
-    if (dqT) clearTimeout(dqT); dqT = setTimeout(() => el?.classList.remove("on"), 25000);
+    const h = ({ ja: "スマホのカメラで読み取ってください", en: "Scan with your phone camera", zh: "请用手机相机扫描", ko: "휴대폰 카메라로 스캔하세요" } as Record<string, string>)[lang] ?? "Scan with your phone camera";
+    el.innerHTML = `<img src="${img}" alt="QR"><span class="dqk">📱 ${k}</span><small class="dqh">${h}</small>`;
+    dqBig(el, true);
   }
   function cqShow() {
     if (!trip || trip.dir !== "in" || arrived) return;
@@ -1344,7 +1374,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     },
   });
 
-  return { manual, hasRoomGuide, start, stop, dispose, feed, tripId: () => trip?.id ?? null, audioUrls: () => AUDIO_KEYS.map((k) => AUDIO + k + ".mp3").concat(ai.urls(), HOLO_AUDIO, [HOLO_JS]), unlock, demo, saveOffline, resize, weather,
+  return { manual, hasRoomGuide, start, setLang: applyLang, stop, dispose, feed, tripId: () => trip?.id ?? null, audioUrls: () => AUDIO_KEYS.map((k) => AUDIO + k + ".mp3").concat(ai.urls(), HOLO_AUDIO, [HOLO_JS]), unlock, demo, saveOffline, resize, weather,
     nowPlaying: (np, track, skew) => {
       npv.update(np, track, skew);
       // 曲が変わったら AI がひと言

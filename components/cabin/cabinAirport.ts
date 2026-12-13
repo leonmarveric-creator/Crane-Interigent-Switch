@@ -46,7 +46,8 @@ export function createAirport(c: AirportCtx) {
   function mount() {
     if (el) return;
     el = document.createElement("div"); el.className = "airov";
-    el.innerHTML = `<button class="airx" aria-label="close">✕</button>`;
+    el.innerHTML = `<button class="airx" aria-label="close">✕</button><button class="airback" aria-label="back"></button>`;
+    (el.querySelector(".airback") as HTMLElement).onclick = () => close();
     el.classList.add("fix"); document.body.appendChild(el); // 画面全体 (iPad / iPhone の縦・横に合わせる)
     (el.querySelector(".airx") as HTMLElement).onclick = () => close();
   }
@@ -89,7 +90,7 @@ export function createAirport(c: AirportCtx) {
   function close() {
     if (!el) return; if (cur) fxLogEnd(cur, endHow); cur = null; closedAt = Date.now();
     clearInterval(duckT); clearTimeout(closeT); clearTimeout(maxT); clearInterval(dogT); duckT = closeT = maxT = dogT = 0;
-    el.classList.remove("on");
+    el.classList.remove("on", "scan");
     // 順番が大事 (iPhone で落ちないように): ① 3D と音をすぐ捨てる → ② 1.2 秒おいて (メモリが片づいてから) うしろの車内画面を描き直す
     const f = fr; fr = null; if (f) freeFrame(f);
     bridge();
@@ -120,13 +121,13 @@ export function createAirport(c: AirportCtx) {
     clearTimeout(maxT); maxT = window.setTimeout(close, 6 * 60 * 1000);
   }
   /** 到着のホログラム演出 (お見送り: 着いたとき自動 / お迎え: 迎え先に近づいたとき)。最後に「詳しいナビ」ボタンと QR、お見送りはアストレアの最後のひとこと */
-  function arrive(o: { s: "t1" | "t2" | "r1" | "r2" | "hin" | "pick" | "pick2" | "pickh" | "pickr1" | "pickr2" | "dep_t1" | "dep_t2" | "dep_r" | "dep_h"; name?: string | null; flight?: string | null; room?: string | null; pax?: number | null; lang?: GLang; /** 終わってから閉じるまで (ms)。出発の演出はすぐ閉じて地図へ */ closeMs?: number }) {
+  function arrive(o: { s: "t1" | "t2" | "r1" | "r2" | "hin" | "pick" | "pick2" | "pickh" | "pickr1" | "pickr2" | "dep_t1" | "dep_t2" | "dep_r" | "dep_h"; name?: string | null; flight?: string | null; room?: string | null; pax?: number | null; lang?: GLang; /** 上空レーダーから: 機体スキャンだけ (お迎えの続き・声は無し) */ scan?: boolean; /** 終わってから閉じるまで (ms)。出発の演出はすぐ閉じて地図へ */ closeMs?: number }) {
     if (off()) { skip(); return; }
     const fr = frame(); if (!el || !fr) return; fx(true); const gk = "arr_" + o.s; guard(gk);
     const w = window as any; w.__cabAC = topAC() ?? c.ac(); try { w.__cabAC?.resume?.(); } catch { /* ignore */ }
     const l = o.lang ?? c.lang(), gl = GUIDE_L[l] ?? "en";
     const q = new URLSearchParams({ s: o.s, l }); const hq = (window as any).__CAB_HQ as string | undefined; if (hq) { q.set("q", hq === "xs" || hq === "off" ? "ul" : hq); if (hq === "xs" || hq === "off") q.set("xs", "1"); if (hq !== "std") q.set("lt", "1"); }
-    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax)); if (fxSafe(gk)) q.set("safe", "1");
+    if (o.name) q.set("nm", o.name); if (o.flight) q.set("fl", o.flight); if (o.room) q.set("rm", o.room); if (o.pax) q.set("np", String(o.pax)); if (o.scan) q.set("scan", "1"); if (fxSafe(gk)) q.set("safe", "1");
     const guestUrl = /^(pick|dep_)/.test(o.s) || o.s === "hin" ? null : `${location.origin}/airport/guide.html#${gl}`; // 日根野駅は詳しいナビがまだ無い (出発の演出は QR なし)
     const keep = (w.__CAB_LITE && /^pick/.test(o.s)) ? Math.min(o.closeMs ?? 60000, 15000) : (o.closeMs ?? 60000); // スマホ: お迎えの演出は早めに閉じる (待っている間 3D を動かし続けない)
     w.__cabAirDone = () => { clearTimeout(closeT); closeT = window.setTimeout(close, keep); };
@@ -138,6 +139,15 @@ export function createAirport(c: AirportCtx) {
     fr.src = `/cabin/air/${lite() ? "arrive" : "arrive-full"}.html?${q}`; el.classList.add("on"); // /cabin/ の下 = 「このスマホに保存」で保存される
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 6 * 60 * 1000);
+  }
+  /** ✈ 上空レーダーを押したとき: 関空の機体スキャン (お迎えの到着ホログラムと同じ。着陸する便をロックオン)。左上の「‹ 地図に戻る」でいつでも戻る */
+  function scan(o: { t2?: boolean; flight?: string | null }) {
+    if (el?.classList.contains("on")) return;
+    mount(); if (!el) return;
+    const l = c.lang(), b = el.querySelector(".airback") as HTMLElement;
+    b.textContent = ({ ja: "‹ 地図に戻る", en: "‹ Back to map", zh: "‹ 返回地图", ko: "‹ 지도로 돌아가기" } as Record<string, string>)[l] ?? "‹ Back";
+    el.classList.add("scan");
+    arrive({ s: o.t2 ? "pick2" : "pick", flight: o.flight ?? null, lang: l, closeMs: 30000, scan: true });
   }
   /** 🚗 1 号車の出発シーケンス (お見送りの出発直後)。public/cabin/air/depart.html。忘れ物チェックの声も中に入っている (約 40 秒) */
   /** m = "pick": 迎えに行くときの出発 (回送・お父さん向け): 忘れ物チェックの代わりに MISSION BRIEF (ゲスト・便・着陸・待ち合わせ)、最後は「お迎えに行きましょう」 */
@@ -221,5 +231,5 @@ export function createAirport(c: AirportCtx) {
     clearInterval(duckT); c.duck(30); duckT = window.setInterval(() => c.duck(30), 25000);
     clearTimeout(maxT); maxT = window.setTimeout(close, 90 * 1000);
   }
-  return { open, arrive, arrive2, pickup, boost, arrMode, pickMode, boostMode, cur: () => cur, depart, depMode, starlink, welcome, close, satNew, satMode, /** 前の演出を閉じてからの時間 (ms) */ since: () => Date.now() - closedAt, setImgs: (u: string[]) => { imgs = u.slice(0, 30); }, on: () => !!el?.classList.contains("on") };
+  return { open, arrive, scan, arrive2, pickup, boost, arrMode, pickMode, boostMode, cur: () => cur, depart, depMode, starlink, welcome, close, satNew, satMode, /** 前の演出を閉じてからの時間 (ms) */ since: () => Date.now() - closedAt, setImgs: (u: string[]) => { imgs = u.slice(0, 30); }, on: () => !!el?.classList.contains("on") };
 }

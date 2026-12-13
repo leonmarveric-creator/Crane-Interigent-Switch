@@ -20,8 +20,13 @@ const BRIDGE: LL[] = [[34.4385, 135.2478], [34.4128, 135.2905]];
 export interface SkyPlane { cs: string; ll: LL; altFt: number | "ground"; gsKt: number; trk: number; vs?: number | null }
 
 const CSS = `
-.cab .mrad{position:absolute;right:14px;top:308px;width:270px;height:272px;z-index:999;border-radius:18px;background:linear-gradient(180deg,rgba(6,18,34,.8),rgba(4,12,24,.66));border:1px solid rgba(95,227,255,.32);box-shadow:0 0 26px rgba(95,227,255,.14),inset 0 0 30px rgba(95,227,255,.06);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);opacity:0;transform:translateX(36px) scale(.96);transition:opacity .9s,transform .9s cubic-bezier(.2,.9,.3,1);pointer-events:none}
-.cab .mrad.on{opacity:1;transform:none}
+.cab .mrad{position:absolute;right:14px;top:308px;width:270px;height:272px;z-index:999;border-radius:18px;background:linear-gradient(180deg,rgba(6,18,34,.8),rgba(4,12,24,.66));border:1px solid rgba(95,227,255,.32);box-shadow:0 0 26px rgba(95,227,255,.14),inset 0 0 30px rgba(95,227,255,.06);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);opacity:0;transform:translateX(36px) scale(.96);transition:opacity .9s,transform .9s cubic-bezier(.2,.9,.3,1);pointer-events:none;transform-origin:right bottom}
+.cab .mrad.on{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+.cab .mrad.on:active{filter:brightness(1.25)}
+.cab .mrad.on.dodge{transform:scale(.6);opacity:.92}
+.cab .mrad.on.dodge2{opacity:0;transform:translateX(36px) scale(.6);pointer-events:none}
+.cab .mrad .tap{position:absolute;right:12px;top:30px;font:700 9px "SF Mono",ui-monospace,monospace;letter-spacing:.16em;color:#ffcf8a;opacity:.85;animation:cab-bl 2.4s infinite}
+.cab .mrad.dodge .tap{display:none}
 .cab .mrad.on.hold{opacity:0;transform:translateX(36px) scale(.96);transition:opacity .35s,transform .35s}
 .cab .mrad canvas{position:absolute;left:9px;top:30px;width:252px;height:214px}
 .cab .mrad .rrh{position:absolute;left:14px;top:10px;right:14px;display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.2em;color:#8fd8ff;white-space:nowrap}
@@ -36,7 +41,7 @@ const CSS = `
 .cab .mbtn button.skyb.on{background:linear-gradient(135deg,#ffb04a,#c9741c);color:#1a0d00}
 `;
 
-export function createSkyRadar(c: { map: () => HTMLElement | null; btns: () => HTMLElement | null; on: () => boolean }) {
+export function createSkyRadar(c: { map: () => HTMLElement | null; btns: () => HTMLElement | null; on: () => boolean; /** レーダーを押した (いちばん近い着陸の便) */ tap?: (cs: string | null) => void }) {
   let el: HTMLElement | null = null, cv: HTMLCanvasElement | null = null, btn: HTMLButtonElement | null = null;
   let shown = false, auto = false, manual: boolean | null = null, raf = 0, poll: ReturnType<typeof setInterval> | null = null;
   let planes: SkyPlane[] = [], prev = new Map<string, { ll: LL; at: number }>(), got = 0, me: LL | null = null;
@@ -58,6 +63,26 @@ export function createSkyRadar(c: { map: () => HTMLElement | null; btns: () => H
     el = document.createElement("div"); el.className = "mrad empty";
     el.innerHTML = `<i class="ck k1"></i><i class="ck k2"></i><div class="rrh"><i></i>KIX AIRSPACE<em>LIVE</em></div><canvas></canvas><div class="nod">SCANNING…</div><div class="rrf"><span class="a">ARR <b>0</b></span><span class="d">DEP <b>0</b></span><span>RWY <b>--</b></span></div>`;
     cv = el.querySelector("canvas"); c.map()?.appendChild(el);
+    const tp = document.createElement("div"); tp.className = "tap"; tp.textContent = "TAP ▸ SCAN"; el.appendChild(tp);
+    el.onclick = (e) => { e.stopPropagation(); if (!shown || hold) return; c.tap?.(landing()); };
+  }
+  /** いちばん着陸に近い便 (関空の 40 km 以内・降りている・いちばん低い) */
+  function landing(): string | null {
+    let best: SkyPlane | null = null, bAlt = 1e9;
+    for (const p of planes) { const alt = p.altFt === "ground" ? 0 : p.altFt; if (alt <= 0 || dist(p.ll, KIX) > 40000) continue; if (p.vs != null && p.vs > 200) continue; if (alt < bAlt) { bAlt = alt; best = p; } }
+    return best ? best.cs.trim() || null : null;
+  }
+  /** ASTRAEA の吹き出し (.aiP) と重なったら: 小さくして右下へ。それでも重なるなら一時的に隠す (話し終わったら戻る) */
+  function dodge() {
+    if (!el) return; const st = el.closest(".stage"); const ai = st?.classList.contains("ai-talk") ? (st.querySelector(".aiP") as HTMLElement | null) : null;
+    let lv = 0;
+    if (ai) {
+      const a = ai.getBoundingClientRect(), m = el.getBoundingClientRect();
+      const full = { l: m.right - m.width / (el.classList.contains("dodge") ? .6 : 1), t: m.bottom - m.height / (el.classList.contains("dodge") ? .6 : 1), r: m.right, b: m.bottom };
+      const hit = (x: { l: number; t: number; r: number; b: number }) => a.width > 0 && x.l < a.right - 4 && x.r > a.left + 4 && x.t < a.bottom - 4 && x.b > a.top + 4;
+      if (hit(full)) { const sm = { l: full.r - (full.r - full.l) * .6, t: full.b - (full.b - full.t) * .6, r: full.r, b: full.b }; lv = hit(sm) ? 2 : 1; }
+    }
+    el.classList.toggle("dodge", lv >= 1); el.classList.toggle("dodge2", lv === 2);
   }
   /** 地図の右のボタン「✈」(手で出す・しまう) */
   function mountBtn() {
@@ -79,7 +104,7 @@ export function createSkyRadar(c: { map: () => HTMLElement | null; btns: () => H
     const want = c.on() && !W().__CAB_LITE && (manual ?? auto);
     btn?.classList.toggle("on", want);
     if (want === shown) return; shown = want;
-    if (want) { ensure(); checkHold(); requestAnimationFrame(() => el?.classList.add("on")); if (!hold) void load(); poll = setInterval(() => { if (!W().__CAB_BG && !document.hidden && !hold) void load(); }, 15000); hz = setInterval(checkHold, 400); last = 0; raf = requestAnimationFrame(frame); }
+    if (want) { ensure(); checkHold(); requestAnimationFrame(() => el?.classList.add("on")); if (!hold) void load(); poll = setInterval(() => { if (!W().__CAB_BG && !document.hidden && !hold) void load(); }, 15000); hz = setInterval(() => { checkHold(); dodge(); }, 400); last = 0; raf = requestAnimationFrame(frame); }
     else { el?.classList.remove("on"); if (poll) clearInterval(poll); if (hz) clearInterval(hz); poll = null; hz = null; cancelAnimationFrame(raf); }
   }
   /* ---------- 描く ---------- */

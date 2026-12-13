@@ -23,7 +23,7 @@ export const TRIP_HTML = `<div class="scr">
    <div id="lmap"></div>
    <div class="tint"></div><div class="scan"></div><div class="sweep" id="sweep"></div>
    <div class="hud"><div class="eta"><small id="etaL"></small><b id="etaM">--<em id="etaU"></em></b><div class="km" id="km">—</div></div><div class="gps" id="gpsT"><i></i><span>GPS · LIVE</span></div></div>
-   <div class="mbtn"><button id="mPhoto" class="on">🛰</button><button id="mDark">🌙</button><button id="npFullBtn" class="npfb">🎵</button></div>
+   <div class="mbtn"><button id="mPhoto" class="on">🛰</button><button id="mDark">🌙</button><button id="npFullBtn" class="npfb">🎵</button><button id="mLang" class="mlang">🌐</button></div>
    <div class="cap" id="cap"><div class="ic" id="capI">🌉</div><div><b id="capT"></b><span id="capS"></span></div><div class="wv"><i></i><i></i><i></i></div></div>
    
    <div class="osm2">出典：国土地理院</div><div class="holo" id="holo"><div class="hbeam"></div><div class="hbase"></div><div class="hcov"><img class="npcov" id="hCov" alt=""><i></i></div><div class="hly"><div class="hmeta"><span class="hdot"></span><span id="hMeta">HOLO LYRICS</span></div><div class="hprev" id="hPrev"></div><div class="hline" id="hLine"></div><div class="hnext" id="hNext"></div><div class="hout" id="hOut"></div></div><div class="htime" id="hTime">00:00</div></div><button class="aiDot" id="aiDot" aria-label="ASTRAEA"><canvas id="aiDotC" width="112" height="112"></canvas></button><div class="aiMenu" id="aiMenu"></div><div class="rtchip" id="rtChip"></div><div class="offr" id="offr">↻ ROUTE</div>
