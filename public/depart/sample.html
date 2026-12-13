@@ -495,7 +495,7 @@ document.addEventListener("pointerdown",e=>{if(!S)return;const k="dep-hi-"+S.sta
 /* ---------- 解析の演出 (2 回目: 3D ホログラム)。three.js はこのサイトから、使う少し前に読む ---------- */
 let holoP=null;
 const addJs=src=>new Promise((ok,ng)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ng;document.head.appendChild(s)});
-function loadHolo(){if(holoP)return holoP;holoP=(async()=>{await addJs("/depart/holo.js");
+function loadHolo(){if(holoP)return holoP;holoP=(async()=>{await addJs("/depart/holo2.js");
  try{if(!window.THREE)await addJs("/depart/three/three.min.js");for(const f of["CopyShader","LuminosityHighPassShader","EffectComposer","RenderPass","ShaderPass","UnrealBloomPass"])await addJs("/depart/three/"+f+".js")}catch(e){}
  return !!window.DepHolo})().catch(()=>{holoP=null;return false});return holoP}
 let glOk=null;const webgl=()=>{if(glOk==null){try{const c=document.createElement("canvas");glOk=!!(c.getContext("webgl")||c.getContext("experimental-webgl"))}catch(e){glOk=false}}return glOk};
