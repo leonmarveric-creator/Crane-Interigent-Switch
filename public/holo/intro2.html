@@ -109,7 +109,13 @@ body{background:var(--void);color:var(--ink);font-family:var(--jp)}
 body{transition:opacity .45s}body.out{opacity:0}
 #big b{font-size:clamp(22px,7vw,52px);letter-spacing:.12em;text-align:center;padding:0 12px}#big span{font-size:14px}
 @media (max-width:640px){#big small{letter-spacing:.24em;font-size:11px}#roomPlan{max-height:84px}.tr{display:none}#roomCard{left:50%;transform:translate(-50%,10px);bottom:calc(64px + env(safe-area-inset-bottom,0px));width:min(300px,82vw)}#roomCard.on{transform:translate(-50%,0)}#reticle{width:220px;height:220px}}
-#reticle .lbl{top:calc(100% - 34px)}#tap .emb b{font-size:13px}
+#reticle .lbl{top:calc(100% - 34px)}
+#tele{position:fixed;left:max(22px,env(safe-area-inset-left,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));width:min(270px,64vw);font:500 10px var(--hud);letter-spacing:.14em;color:var(--holo2);pointer-events:none;opacity:0;transition:opacity .5s}
+#tele.on{opacity:1}#tele div{display:flex;gap:8px;white-space:nowrap;overflow:hidden;animation:typein .3s steps(8) both}#tele div i{flex:1;border-bottom:1px dotted rgba(143,230,255,.3);min-width:10px;margin-bottom:3px}#tele div b{font-weight:600;color:var(--green)}
+#tele .bar{height:2px;margin-top:6px;background:rgba(72,200,255,.15)}#tele .bar s{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--holo),var(--holo2));box-shadow:0 0 8px var(--holo)}
+@keyframes typein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+#roomPlan text{opacity:0;transition:opacity .4s .9s}#roomCard.on #roomPlan text{opacity:1}
+#big b{min-height:1.2em}#tap .emb b{font-size:13px}
 </style></head><body>
 <div id="app"></div>
 <div class="fx"></div>
@@ -128,7 +134,7 @@ body{transition:opacity .45s}body.out{opacity:0}
 </div>
 <div id="roomCard"><svg id="roomPlan" viewBox="-.3 -.3 11.6 6.6" aria-hidden="true"></svg><div class="in"><small>YOUR ROOM · FLOOR PLAN</small><b id="roomName"></b><em id="roomEn"></em><span id="roomMeta"></span></div></div>
 <div id="big"><small>IDENTITY VERIFIED</small><b id="bigT">WELCOME</b><span id="bigS"></span></div>
-<div class="frame"></div>
+<div id="tele"></div><div class="frame"></div>
 <div id="grant"><svg viewBox="-60 -60 120 120" fill="none" stroke="#7dffb2" stroke-width="2"><circle r="50" stroke-dasharray="6 5" opacity=".7"/><circle r="40"/><path d="M-17 1l11 11 23-24" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>ACCESS GRANTED</b><small>IDENTITY VERIFIED</small></div>
 <button id="skip" type="button">Skip ›</button>
 <div id="glitch"></div>
@@ -267,41 +273,87 @@ const EN={matsu:"MATSU",take:"TAKE",hayashi:"HAYASHI",ume:"UME",ni:"NI"};
 const TYPE={matsu:0,take:0,hayashi:0,ume:0,ni:1},TYN=[["和室","Japanese room","和室","다다미방"],["洋室","Western room","西式房间","양실"]],LI={ja:0,en:1,zh:2,ko:3}[LANG];
 const VT={boot:0,scan:.7,orbit:3.4,explode:3.9,focus:5.4,room:5.9,route:6.8,welcome:9,end:11.8};
 const $=id=>document.getElementById(id);let NAME="";
-// ---- 音 (1 号館と同じ音を作る関数) ----
-function ah(i,t,e){let n=null,s=()=>n??i.currentTime;function r(h,u,d,p,g,_=1e-4){h.gain.setValueAtTime(1e-4,u),h.gain.exponentialRampToValueAtTime(p,u+d),h.gain.exponentialRampToValueAtTime(_,u+d+g)}function o(h,u,d,p,g,_,m=.005,f=t){let y=i.createOscillator(),x=i.createGain();return y.type=h,y.frequency.setValueAtTime(u,d),_&&y.frequency.exponentialRampToValueAtTime(_,d+p),r(x,d,m,g,p),y.connect(x).connect(f),y.start(d),y.stop(d+m+p+.05),y}function a(h,u,d,p,g,_,m=1,f=.02){let y=i.createBufferSource();y.buffer=e,y.loop=!0;let x=i.createBiquadFilter();x.type=p,x.Q.value=m,x.frequency.setValueAtTime(g,h),_&&x.frequency.exponentialRampToValueAtTime(_,h+u);let T=i.createGain();r(T,h,f,d,u),y.connect(x).connect(T).connect(t),y.start(h),y.stop(h+f+u+.05)}let l={powerUp(){let h=s();o("sawtooth",38,h,2.6,.12,74,.6),o("sine",160,h+.2,2.2,.06,2400,.3),o("sine",52,h+2.35,1.4,.5,30,.01),a(h+2.3,.9,.16,"lowpass",900,120,.8,.01)},glitch(){let h=s();for(let u=0;u<7;u++){let d=h+u*.045+Math.random()*.03;o("square",900+Math.random()*2600,d,.03,.05)}a(h,.25,.07,"highpass",4e3,null,.7,.003)},tick(h){let u=s();o("sine",h?2350:1760,u,.07,.07),o("sine",h?4700:3520,u,.04,.02)},ok(){let h=s();o("triangle",1320,h,.09,.06),o("triangle",1980,h+.07,.14,.06)},scanStart(h){let u=s();a(u,h,.09,"bandpass",300,3200,6,.3),o("sine",220,u,h,.035,880,.3)},scanDone(){let h=s();o("sine",880,h,.5,.08),o("sine",1318.5,h+.09,.6,.07),o("sine",1760,h+.18,.9,.05)},whoosh(){let h=s();a(h,1.1,.22,"bandpass",180,2600,1.4,.25),o("sawtooth",70,h+.05,.8,.07,140,.2)},clunk(){let h=s();o("square",120,h,.12,.12,60),a(h,.14,.18,"bandpass",1800,600,3,.002),o("sine",3100,h+.02,.25,.03)},servo(){let h=s();o("sawtooth",310,h,.55,.03,520,.08),o("sawtooth",313,h,.55,.02,524,.08)},lockOn(){let h=s(),u=9,d=h;for(let p=0;p<u;p++)o("square",2093,d,.035,.035),d+=.2*Math.pow(.78,p);o("sine",1046.5,d+.02,.5,.1),o("sine",2093,d+.02,.5,.05),o("sine",523.25,d+.02,.7,.07)},blip(){let h=s();o("sine",2600+Math.random()*900,h,.045,.025)},ping(h=0){let u=s(),d=[1567.98,1760,1975.5,2349.3][h%4];o("sine",d,u,.5,.06),o("sine",d*2.01,u,.25,.015)},routeTone(){let h=s();o("triangle",659.25,h,.25,.05),o("triangle",987.77,h+.12,.35,.05)},welcome(){let h=s();[261.63,329.63,392,493.88,587.33].forEach((u,d)=>{o("sine",u,h+d*.06,3.2,.045,null,.9),o("triangle",u*2,h+.4+d*.08,2.2,.012,null,.6)}),a(h,2.5,.03,"highpass",6e3,null,.7,1)}};return{SFX:l,play:(h,u,...d)=>{n=u;try{l[h](...d)}finally{n=null}}}}
+// ---- 音 (2 号館用に作り直した音: 残響・左右の広がりつき) ----
+// Crane Nest 2 intro — sound design v4 (refined sci-fi). mkSfx(ac,out) → cue functions taking an AudioContext time.
+function mkSfx(ac,out){
+ const sr=ac.sampleRate,nb=ac.createBuffer(1,sr*2,sr);{const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const mkIR=(len,dec)=>{const b=ac.createBuffer(2,sr*len,sr);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const t=i/sr;d[i]=(Math.random()*2-1)*Math.pow(1-t/len,2.2)*Math.exp(-t*dec)}}return b};
+ const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;comp.attack.value=.004;comp.release.value=.25;comp.connect(out);
+ const bus=ac.createGain();bus.connect(comp);const cv=ac.createConvolver();cv.buffer=mkIR(3,1.2);const wet=ac.createGain();wet.gain.value=.34;cv.connect(wet).connect(comp);bus.connect(cv);
+ const env=(g,t0,att,v,d)=>{g.gain.setValueAtTime(1e-4,t0);g.gain.exponentialRampToValueAtTime(Math.max(v,1.1e-4),t0+att);g.gain.exponentialRampToValueAtTime(1e-4,t0+att+d)};
+ const pan=p=>{const s=ac.createStereoPanner();s.pan.value=p;s.connect(bus);return s};
+ const sweep=(t0,d,a,b)=>{const s=ac.createStereoPanner();s.pan.setValueAtTime(a,t0);s.pan.linearRampToValueAtTime(b,t0+d);s.connect(bus);return s};
+ const osc=(type,f,t0,att,v,d,f2,p,dest)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+att+d);env(g,t0,att,v,d);o.connect(g).connect(dest||pan(p||0));o.start(t0);o.stop(t0+att+d+.05);return o};
+ const noise=(t0,att,v,d,type,f,f2,q,p,dest)=>{const b=ac.createBufferSource();b.buffer=nb;b.loop=true;b.loopStart=Math.random();const fl=ac.createBiquadFilter();fl.type=type;fl.Q.value=q||1;fl.frequency.setValueAtTime(f,t0);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t0+att+d);const g=ac.createGain();env(g,t0,att,v,d);b.connect(fl).connect(g).connect(dest||pan(p||0));b.start(t0);b.stop(t0+att+d+.1)};
+ const fm=(fc,ratio,idx,t0,v,d,p)=>{const c=ac.createOscillator(),m=ac.createOscillator(),mg=ac.createGain(),g=ac.createGain();c.frequency.value=fc;m.frequency.value=fc*ratio;mg.gain.setValueAtTime(fc*idx,t0);mg.gain.exponentialRampToValueAtTime(1,t0+d);m.connect(mg).connect(c.frequency);env(g,t0,.004,v,d);c.connect(g).connect(pan(p||0));c.start(t0);m.start(t0);c.stop(t0+d+.05);m.stop(t0+d+.05)};
+ const pad=(fs,t0,att,v,d,cut1,cut2)=>{const fl=ac.createBiquadFilter();fl.type="lowpass";fl.Q.value=.8;fl.frequency.setValueAtTime(cut1,t0);fl.frequency.exponentialRampToValueAtTime(cut2,t0+att);fl.frequency.exponentialRampToValueAtTime(cut1,t0+att+d);const g=ac.createGain();env(g,t0,att,v,d);fl.connect(g).connect(bus);
+  fs.forEach((f,i)=>[-6,6].forEach(dt=>{const o=ac.createOscillator();o.type="sawtooth";o.frequency.value=f;o.detune.value=dt+(i%2?3:-3);const pp=ac.createStereoPanner();pp.pan.value=dt<0?-.5:.5;o.connect(pp).connect(fl);o.start(t0);o.stop(t0+att+d+.1)}))};
+ return {
+  // 起動: 細かいデータのノイズ → 低いうねりが上がる → 「システム起動」の澄んだ音
+  boot(t){for(let i=0;i<9;i++){const tt=t+i*.035+Math.random()*.02;osc("square",1800+Math.random()*3800,tt,.001,.018,.02,null,Math.random()*1.6-.8)}
+   noise(t,.003,.05,.18,"highpass",5000,null,.7,0);
+   osc("sine",36,t+.05,1.4,.28,.9,58,0);noise(t+.05,1.3,.05,.3,"lowpass",120,1800,.9,0);
+   pad([110,164.8],t+.1,1.2,.025,1.2,200,1400);
+   fm(1046.5,2,1.4,t+1.45,.04,1.2,-.25);fm(1568,2,1,t+1.53,.032,1.2,.25)},
+  // 走査: 下から上へ。帯域が上がる走査音 + 走査線に合わせた細かいティック
+  scan(t,d){noise(t,d*.85,.045,d*.2,"bandpass",260,3800,7,0,sweep(t,d,-.5,.5));osc("sine",110,t,d*.9,.02,d*.15,440,0);
+   for(let i=0;i<Math.floor(d/.12);i++)osc("sine",2400+i*55,t+i*.12,.002,.012,.03,null,(i%2?.35:-.35))},
+  scanDone(t){fm(880,1.5,1.4,t,.045,.9,-.2);fm(1318.5,1.5,1.2,t+.07,.04,1,.2);fm(1760,2,.8,t+.14,.03,1.2,0)},
+  // 分解・固定 (精密 + 重厚)
+  lift(t){const L=t+.45;
+   noise(t,.43,.09,.05,"bandpass",420,8500,5,0,sweep(t,.48,-.7,.7));osc("sine",220,t,.42,.025,.06,880,0);
+   noise(L,.002,.15,.012,"highpass",7000,null,.7,0);osc("sine",5200,L,.001,.04,.02,null,0);noise(L+.005,.01,.06,.3,"lowpass",4000,700,.7,0);
+   osc("sine",52,L,.006,.36,1,34,0);const fl=ac.createBiquadFilter();fl.type="lowpass";fl.frequency.setValueAtTime(1800,L);fl.frequency.exponentialRampToValueAtTime(200,L+.8);fl.connect(bus);[98,98.6].forEach(f=>osc("sawtooth",f,L,.01,.035,.8,null,0,fl));
+   [1210,2420].forEach((f,i)=>noise(L+.01,.004,.04/(i+1),.6,"bandpass",f,null,40,(i?.4:-.4)));
+   fm(1760,1.5,2,L+.04,.04,1.1,-.35);fm(2637,1.5,1.4,L+.08,.03,1,.35)},
+  // 照準: 左右に振れる電子音が速くなり、ロックで澄んだ和音
+  target(t){let tt=t;for(let i=0;i<10;i++){osc("sine",2093+(i%2)*400,tt,.002,.026,.03,null,i%2?.45:-.45);tt+=.17*Math.pow(.8,i)}
+   noise(tt,.002,.08,.01,"highpass",8000,null,.7,0);fm(1046.5,2,1.6,tt+.01,.05,1.1,0);osc("sine",523.25,tt+.01,.01,.06,.9,null,0);osc("sine",3136,tt+.05,.01,.025,.8,null,.3)},
+  // 道案内: 柔らかい二音
+  route(t){osc("triangle",659.25,t,.01,.04,.3,null,-.2);osc("triangle",987.77,t+.12,.01,.04,.45,null,.2);noise(t,.2,.02,.2,"bandpass",2000,5000,4,0)},
+  blip(t){osc("sine",2600+Math.random()*900,t,.002,.016,.04,null,Math.random()-.5)},
+  // ようこそ: 広がる和音 (パッド + きらめき)
+  welcome(t){pad([130.8,196,246.9,329.6],t,.9,.03,2.4,300,2600);
+   [523.25,659.25,783.99,987.77,1174.66].forEach((f,i)=>{osc("sine",f,t+i*.07,.02,.03,2.6,null,(i-2)*.3);osc("sine",f*2,t+.35+i*.09,.02,.008,1.8,null,(2-i)*.3)});
+   noise(t,1,.02,1.6,"highpass",7000,null,.7,0);osc("sine",65.4,t,.05,.12,2.2,null,0)},
+  // うっすら流れる低い持続音 (全体の下に)
+  drone(t,d){const fl=ac.createBiquadFilter();fl.type="lowpass";fl.frequency.value=320;const g=ac.createGain();g.gain.setValueAtTime(1e-4,t);g.gain.exponentialRampToValueAtTime(.03,t+1.5);g.gain.setValueAtTime(.03,t+d-1.5);g.gain.exponentialRampToValueAtTime(1e-4,t+d);fl.connect(g).connect(bus);
+   [55,82.4,110.3].forEach((f,i)=>{const o=ac.createOscillator();o.type=i?"triangle":"sine";o.frequency.value=f;const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=.13+i*.07;lg.gain.value=1.5;l.connect(lg).connect(o.detune);o.connect(fl);o.start(t);l.start(t);o.stop(t+d+.1);l.stop(t+d+.1)})}
+ }}
 let AC=null,SX=null;try{AC=parent!==window?parent.__cnAC||null:null}catch(_){}
-function initSfx(){if(!AC)return;try{const g=AC.createGain();g.gain.value=.45;g.connect(AC.destination);const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;SX=ah(AC,g,nb);MG=g;NB=nb}catch(_){SX=null}}let MG=null,NB=null;initSfx();
-// 2 階が浮き上がって固定される音 (ハイテク版): 上がっていく空気音 → 磁気ロックの「カシュッ」→ 低いうねり → 電子のきらめき・データ音
-function lockSfx(ac,out,nb,t){const o=(type,f,t0,d,v,f2,att)=>{const os=ac.createOscillator(),g=ac.createGain();os.type=type;os.frequency.setValueAtTime(f,t0);if(f2)os.frequency.exponentialRampToValueAtTime(f2,t0+d);g.gain.setValueAtTime(1e-4,t0);g.gain.exponentialRampToValueAtTime(v,t0+(att||.005));g.gain.exponentialRampToValueAtTime(1e-4,t0+d);os.connect(g).connect(out);os.start(t0);os.stop(t0+d+.05);return os};
- const n=(t0,d,v,type,f,f2,q,att)=>{const b=ac.createBufferSource();b.buffer=nb;b.loop=true;const fl=ac.createBiquadFilter();fl.type=type;fl.Q.value=q||1;fl.frequency.setValueAtTime(f,t0);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t0+d);const g=ac.createGain();g.gain.setValueAtTime(1e-4,t0);g.gain.exponentialRampToValueAtTime(v,t0+(att||d*.8));g.gain.exponentialRampToValueAtTime(1e-4,t0+d+.06);b.connect(fl).connect(g).connect(out);b.start(t0);b.stop(t0+d+.1)};
- // 1) 空気が吸い上がる (0–0.4s)
- n(t,.4,.16,"bandpass",350,5200,2.2,.36);o("sawtooth",110,t,.42,.035,440,.38);
- const L=t+.4;
- // 2) 磁気ロック: 高い金属の「カシュッ」+ 圧縮空気
- o("square",4200,L,.025,.06);o("triangle",2100,L+.004,.07,.07,1500);n(L,.16,.14,"highpass",6000,null,.7,.003);
- // 3) 低いうねり (ドンではなく、電子的な「ヴォン」)
- o("sine",72,L,.9,.22,38,.01);o("sawtooth",144,L,.5,.025,72,.01);
- // 4) きらめく和音 (少しずらして揺らす)
- [[1318.5,1321],[1975.5,1979],[2637,2642]].forEach(([a,b],i)=>{o("sine",a,L+.05+i*.035,1.4,.035,null,.02);o("sine",b,L+.05+i*.035,1.4,.025,null,.02)});
- // 5) データ確定の電子音 (上がっていく細かいピピピ)
- for(let i=0;i<7;i++)o("sine",2300+i*320,L+.12+i*.045,.05,.03);o("triangle",3520,L+.48,.18,.035)}
-function lock2(){try{if(AC&&MG)lockSfx(AC,MG,NB,AC.currentTime+.01)}catch(_){}}
-window.__lockSfx=lockSfx;
-const an=new Proxy({},{get:(_,k)=>(...a)=>{try{SX&&SX.play(k,AC.currentTime+.01,...a)}catch(_){}}});
+function initSfx(){if(!AC||SX)return;try{const g=AC.createGain();g.gain.value=.9;g.connect(AC.destination);SX=mkSfx(AC,g)}catch(_){SX=null}}initSfx();
+const snd=(k,...a)=>{try{SX&&SX[k](AC.currentTime+.02,...a)}catch(_){}};
+window.__mkSfx=mkSfx;
 // ---- 受け渡し ----
 const WS={ja:"お部屋の準備ができています",zh:"您的房间已准备就绪",ko:"객실 준비가 완료되었습니다",en:"Your room is ready"}[LANG];
-function setName(){$("bigT").textContent=NAME?`WELCOME, ${NAME.toUpperCase()}`:"WELCOME TO CRANE NEST 2"}setName();$("bigS").textContent=WS;
+function setName(){const v=NAME?`WELCOME, ${NAME.toUpperCase()}`:"WELCOME TO CRANE NEST 2";$("bigT").dataset.t=v;$("bigT").textContent=v}setName();$("bigS").textContent=WS;
 addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.intro!==1||typeof e.data.name!=="string")return;NAME=e.data.name.replace(/[<>&"]/g,"").slice(0,24);setName()});
 const post=m=>{try{parent!==window&&parent.postMessage({intro:1,...m},location.origin)}catch(_){}};
 $("skip").textContent={ja:"スキップ ›",zh:"跳过 ›",ko:"건너뛰기 ›",en:"Skip ›"}[LANG];
 // ---- 部屋カード (その階の間取り・自分の部屋を金色) ----
 {const r=TR.r,m2=(r[2]-r[0])*C*(r[3]-r[1])*C;$("lockName").textContent=EN[ROOM];$("roomName").textContent=TR.n;$("roomEn").textContent=EN[ROOM];
- $("roomMeta").textContent=`${TF}F · ${TYN[TYPE[ROOM]][LI]} · ${m2.toFixed(1)} ㎡ · ${(m2/1.62).toFixed(1)} ${LANG==="ja"||LANG==="zh"?"畳":LANG==="ko"?"조":"tatami"}`;
+ $("roomMeta").dataset.t=$("roomMeta").textContent=`${TF}F · ${TYN[TYPE[ROOM]][LI]} · ${m2.toFixed(1)} ㎡ · ${(m2/1.62).toFixed(1)} ${LANG==="ja"||LANG==="zh"?"畳":LANG==="ko"?"조":"tatami"}`;
  const F=TF===1?F1:F2,ns="http://www.w3.org/2000/svg",sv=$("roomPlan");const el=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);sv.appendChild(e);return e};
- el("polygon",{points:F.poly.map(p=>p.join(",")).join(" "),fill:"rgba(72,200,255,.05)",stroke:"rgba(143,230,255,.45)","stroke-width":.04});
+ el("polygon",{pathLength:1,points:F.poly.map(p=>p.join(",")).join(" "),fill:"rgba(72,200,255,.05)",stroke:"rgba(143,230,255,.45)","stroke-width":.04});
  F.parts.forEach(([t,q])=>{if(t==="hall")return;el("rect",{x:q[0],y:q[1],width:q[2]-q[0],height:q[3]-q[1],fill:"none",stroke:"rgba(143,230,255,.3)","stroke-width":.03,"stroke-dasharray":t==="stair"?".12 .08":"none"})});
- F.rooms.forEach(q=>{const[x0,z0,x1,z1]=q.r,me=q.k===ROOM;el("rect",{x:x0,y:z0,width:x1-x0,height:z1-z0,fill:me?"rgba(255,179,71,.28)":"rgba(72,200,255,.05)",stroke:me?"#ffb347":"rgba(143,230,255,.55)","stroke-width":me?.07:.03});
+ F.rooms.forEach(q=>{const[x0,z0,x1,z1]=q.r,me=q.k===ROOM;el("rect",{pathLength:1,x:x0,y:z0,width:x1-x0,height:z1-z0,fill:me?"rgba(255,179,71,.28)":"rgba(72,200,255,.05)",stroke:me?"#ffb347":"rgba(143,230,255,.55)","stroke-width":me?.07:.03});
   if(me){const t=el("text",{x:(x0+x1)/2,y:(z0+z1)/2+.32,"text-anchor":"middle","font-size":.9,fill:"#ffd59a","font-family":"Hiragino Sans,sans-serif"});t.textContent=q.n}})}
+// ---- 文字のデコード (ランダムな記号から本来の文字へ) ----
+const GL="ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+<>/\\";
+function decode(el,txt,dur){dur=dur||.55;const t0=performance.now(),n=txt.length;el.__dec=t0;(function step(){if(el.__dec!==t0)return;const k=Math.min(1,(performance.now()-t0)/1000/dur);let o="";for(let i=0;i<n;i++){const c=txt[i];o+=(c===" "||i<k*n*1.15-2)?c:GL[(Math.random()*GL.length)|0]}el.textContent=o;if(k<1)requestAnimationFrame(step);else el.textContent=txt})()}
+// ---- 解析ログ (走査中に左下へ流れる) ----
+const TEL=[[.9,"STRUCTURE SCAN","START"],[1.35,"GRID","0.91 m"],[1.8,"FOOTPRINT","10.0 × 5.5 m"],[2.25,"FLOORS","2"],[2.7,"ROOMS",String(Object.values(RM).filter(o=>!o.lg).length)],[3.2,"MODEL","OK"],[3.95,"FLOOR SEPARATION","ENGAGED"],[4.6,"LOCK","SECURED"],[5.1,"GUEST ROOM",EN[ROOM]]];
+const tele=$("tele");tele.innerHTML='<div class="bar"><s id="tbar"></s></div>';let teleN=0;
+// ---- 仕上げの画面効果 (色のにじみ・粒子・周辺減光) ----
+let ab=0;
+if(comp&&T.ShaderPass){const fx=new T.ShaderPass({uniforms:{tDiffuse:{value:null},amt:{value:0},tm:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+ fragmentShader:"uniform sampler2D tDiffuse;uniform float amt,tm;varying vec2 vU;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec2 d=vU-.5;float r=length(d);vec2 o=d*amt*(1.+r*2.);vec4 c=texture2D(tDiffuse,vU);c.r=texture2D(tDiffuse,vU+o).r;c.b=texture2D(tDiffuse,vU-o).b;c.rgb+=(h(vU*vec2(1200.,800.)+tm)-.5)*.035;c.rgb*=1.-smoothstep(.45,.9,r)*.35;gl_FragColor=c;}"});comp.addPass(fx);window.__fx=fx}
+// ---- 走査線の火花 ----
+const SPN=260,spP=new Float32Array(SPN*3),spG=new T.BufferGeometry();spG.setAttribute("position",new T.BufferAttribute(spP,3));const spM=new T.PointsMaterial({color:0xbff4ff,size:.06,transparent:true,opacity:0,blending:add,depthWrite:false});const sparks=new T.Points(spG,spM);root.add(sparks);
+const PER=[];[F1,F2].forEach(F=>{for(let i=0;i<F.poly.length;i++){const a=F.poly[i],b=F.poly[(i+1)%F.poly.length];PER.push([X(a[0]),Z(a[1]),X(b[0]),Z(b[1])])}});
+// ---- 自分の部屋の金色の光の柱と輪 ----
+const pil=new T.Mesh(new T.CylinderGeometry(1,1,7,48,1,true),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:add,side:T.DoubleSide,uniforms:{a:{value:0},t:{value:0}},vertexShader:"varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:"uniform float a,t;varying vec2 vU;void main(){float s=.6+.4*sin(vU.x*60.+t*3.);float f=pow(1.-vU.y,2.2);gl_FragColor=vec4(1.,.72,.3,a*f*(.10+.06*s));}"}));
+pil.scale.set(Math.min(TR.w,TR.d)*.42,1,Math.min(TR.w,TR.d)*.42);pil.position.set(TR.cx,3.5,TR.cz);root.add(pil);let ringT=0;
 // ---- 屋根 (寄棟: 本体 + 西の張り出し。1 号館と同じ線の入れ方。分解のときに上へ飛んで消える) ----
 const roof=new T.Group();root.add(roof);
 function hip(x0,z0,x1,z1,hh){const ov=.35*C,a=X(x0)-ov,b=X(x1)+ov,c=Z(z0)-ov,d=Z(z1)+ov,y=CH+.02,w=b-a,dd=d-c,P=[],F=[];let r1,r2;
@@ -335,8 +387,9 @@ let lift=0,liftT=0,roofA=1,foc=0,shake=0;G2.position.y=FH;roof.position.y=FH;
 const others=Object.values(RM).filter(o=>o!==TR);
 Object.values(RM).forEach(o=>{o.wall.base={a:o.wall.mat.uniforms.a.value,l:o.wall.ls.material.opacity}});
 const ease=x=>x<=0?0:x>=1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,dn=(t,a,b)=>ease((t-a)/(b-a));
-const fired=new Set(),CUE=[[.02,()=>{$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");an.glitch();an.powerUp()}],[.7,()=>an.scanStart(2.6)],[3.3,()=>an.scanDone()],[3.8,()=>{an.whoosh();an.servo()}],[4.1,()=>lock2()],[4.5,()=>{shake=.8;wave(FH+GAP+.35,0x8fe6ff);wave(.36,0x48c8ff,7)}],[5.4,()=>an.lockOn()],[6.8,()=>an.routeTone()],[9,()=>{an.welcome();wave(.36,0xffb347,11)}]];
-const v3=new T.Vector3(),look=new T.Vector3(),tgt=new T.Vector3();let ended=false,t0=performance.now();
+const fired=new Set(),CUE=[[.02,()=>{$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.012;snd("boot");snd("drone",12.5)}],[.7,()=>snd("scan",2.6)],[3.3,()=>{snd("scanDone");decode($("stage"),"STRUCTURE LOCKED")}],[4.05,()=>snd("lift")],[4.5,()=>{shake=.8;ab=.007;wave(FH+GAP+.35,0x8fe6ff);wave(.36,0x48c8ff,7)}],[5.4,()=>snd("target")],[6.6,()=>{ab=.004}],[6.8,()=>snd("route")],[9,()=>{snd("welcome");ab=.005;wave(.36,0xffb347,11);decode($("bigT"),$("bigT").dataset.t||$("bigT").textContent,1.1)}]];
+window.__CUE=[[.02,"boot"],[.02,"drone",12.5],[.7,"scan",2.6],[3.3,"scanDone"],[4.05,"lift"],[5.4,"target"],[6.8,"route"],[9,"welcome"]];
+const v3=new T.Vector3(),look=new T.Vector3(),tgt=new T.Vector3();let ended=false,t0=performance.now(),lastStage="";
 function end(){if(ended)return;ended=true;if(window.parent===window){const b=document.createElement("button");b.textContent=LANG==="ja"?"↻ もう一度見る":"↻ Replay";b.style.cssText="position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9;font:600 15px -apple-system,Hiragino Sans,sans-serif;color:#02060c;background:#8fe6ff;border:0;padding:12px 22px;cursor:pointer;box-shadow:0 0 18px rgba(72,200,255,.6)";b.onclick=()=>location.reload();document.body.appendChild(b);$("skip").style.display="none";return}
  document.body.classList.add("out");setTimeout(()=>post({end:1}),450)}
 $("skip").onclick=e=>{e.stopPropagation();end()};
@@ -361,7 +414,7 @@ function frame(n){const t=(n-t0)/1000,e=n/1000;
  otherFloor.traverse(m=>{const M=m.material;if(!M||others.some(o=>o.wall.mat===M||o.wall.ls.material===M))return;if(M.__o==null)M.__o=M.uniforms&&M.uniforms.a?M.uniforms.a.value:M.opacity;const k=1-foc*.8;if(M.uniforms&&M.uniforms.a)M.uniforms.a.value=M.__o*k;else if(M.uniforms==null)M.opacity=M.__o*k});
  // 道 (6.8–9)
  const ra=dn(t,VT.route,VT.route+.8)*(1-dn(t,VT.welcome,VT.welcome+.8));routeL.material.opacity=ra;dot.material.opacity=ra;dotG.material.opacity=ra*.8;
- if(ra>0){const pts=routePts();routeL.geometry.setFromPoints(pts);routeL.computeLineDistances();routeL.material.dashOffset=-e*.8;dotU=(dotU+.006)%1;const cv=new T.CatmullRomCurve3(pts,false,"catmullrom",0);dot.position.copy(cv.getPointAt(dotU));dotG.position.copy(dot.position);if(ra>.5&&Math.random()<.04)an.blip()}
+ if(ra>0){const pts=routePts();routeL.geometry.setFromPoints(pts);routeL.computeLineDistances();routeL.material.dashOffset=-e*.8;dotU=(dotU+.006)%1;const cv=new T.CatmullRomCurve3(pts,false,"catmullrom",0);dot.position.copy(cv.getPointAt(dotU));dotG.position.copy(dot.position);if(ra>.5&&Math.random()<.035)snd("blip")}
  // カメラ (1 号館と同じ動き)
  const portrait=innerWidth<innerHeight,c=dn(t,VT.focus,VT.focus+1.6)*(1-dn(t,VT.welcome,VT.welcome+1.8));
  tgt.set(TR.cx,root.position.y+(TF===1?0:G2.position.y)+1-(portrait?2.6:.6),TR.cz);look.set(0,1.6,0).lerp(tgt,c*.8);
@@ -372,10 +425,17 @@ function frame(n){const t=(n-t0)/1000,e=n/1000;
  if(bloom)bloom.strength=(.5+foc*.05)*(.93+.07*Math.sin(e*37)*Math.sin(e*11.3)+(Math.random()<.015?-.25:0));
  // 照準
  const lk=dn(t,VT.focus,VT.focus+.9);v3.set(TR.cx,root.position.y+(TF===1?0:G2.position.y)+CH/2,TR.cz).project(cam);
- $("reticle").style.transform=`translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight}px) translate(-50%,-50%) scale(${(.6+c*.4)*(1+(1-lk)*1.4)})`;$("reticle").style.opacity=c;$("reticle").classList.toggle("lock",lk>=1&&t<VT.welcome);
+ $("reticle").style.transform=`translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight}px) translate(-50%,-50%) scale(${(.6+c*.4)*(1+(1-lk)*1.4)})`;$("reticle").style.opacity=c;$("reticle").classList.toggle("lock",lk>=1&&t<VT.welcome);if(lk>=1&&!window.__lk){window.__lk=1;ab=.006}
+ // 仕上げ効果・火花・光の柱・解析ログ
+ ab*=.94;if(window.__fx){__fx.uniforms.amt.value=.0015+ab;__fx.uniforms.tm.value=e%10}
+ spM.opacity=sc>0&&sc<1?.9:0;if(spM.opacity>0){for(let i=0;i<SPN;i++){const q=PER[(Math.random()*PER.length)|0],u=Math.random();spP[i*3]=q[0]+(q[2]-q[0])*u;spP[i*3+1]=hy+(Math.random()-.5)*.08;spP[i*3+2]=q[1]+(q[3]-q[1])*u}spG.attributes.position.needsUpdate=true}
+ pil.material.uniforms.a.value=foc;pil.material.uniforms.t.value=e;pil.position.y=(TF===1?0:G2.position.y)+3.5;
+ if(foc>.5&&e-ringT>.9){ringT=e;const m=new T.Mesh(new T.RingGeometry(.96,1,64),new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.8,blending:add,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(TR.cx,(TF===1?0:G2.position.y)+.04,TR.cz);root.add(m);waves.push({m,t:e,maxR:Math.min(TR.w,TR.d)*.6})}
+ while(teleN<TEL.length&&t>=TEL[teleN][0]){const[,k,v]=TEL[teleN++];const d=document.createElement("div");d.innerHTML=`<span>${k}</span><i></i><b>${v}</b>`;tele.insertBefore(d,tele.lastChild);snd("blip")}
+ tele.classList.toggle("on",t>.8&&t<VT.room-.1);$("tbar").style.width=(Math.min(1,t/VT.focus)*100)+"%";
  // HUD
- $("hud").style.opacity=dn(t,0,.6);$("grant").classList.toggle("on",t>.15&&t<2.3);$("roomCard").classList.toggle("on",t>VT.room&&t<VT.welcome-.2);$("big").classList.toggle("on",t>VT.welcome&&t<VT.end);
- $("stage").textContent=t<2.3?"ACCESS GRANTED":t<VT.orbit?"PROJECTING":t<VT.focus?"STRUCTURE LOCKED":t<VT.welcome?"YOUR ROOM · "+EN[ROOM]:"WELCOME";
+ $("hud").style.opacity=dn(t,0,.6);$("grant").classList.toggle("on",t>.15&&t<2.3);{const on=t>VT.room&&t<VT.welcome-.2;if(on&&!$("roomCard").classList.contains("on")){[...$("roomPlan").querySelectorAll("rect,polygon")].forEach((el,i)=>{try{const L=el.getTotalLength();el.style.transition="none";el.style.strokeDasharray=L;el.style.strokeDashoffset=L;el.getBoundingClientRect();el.style.transition=`stroke-dashoffset 1.2s cubic-bezier(.6,0,.2,1) ${i*.05}s`;el.style.strokeDashoffset=0}catch(_){}});decode($("roomEn"),EN[ROOM],.6);decode($("roomMeta"),$("roomMeta").dataset.t||$("roomMeta").textContent,.8)}$("roomCard").classList.toggle("on",on)}$("big").classList.toggle("on",t>VT.welcome&&t<VT.end);
+ {const sl=t<2.3?"ACCESS GRANTED":t<VT.orbit?"PROJECTING":t<VT.focus?"STRUCTURE LOCKED":t<VT.welcome?"YOUR ROOM · "+EN[ROOM]:"WELCOME";if(sl!==lastStage){lastStage=sl;decode($("stage"),sl)}}
  $("pct").textContent=String(Math.round(Math.min(1,sc)*100)).padStart(3,"0");$("clock").textContent=new Date().toLocaleTimeString("ja-JP",{hour12:false});
  if(t>VT.end){end();if(window.parent!==window)return}
  if(!ended||window.parent===window){comp?comp.render():R.render(sc0,cam)}
