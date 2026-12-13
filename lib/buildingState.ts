@@ -11,6 +11,8 @@ export interface PartState { on: boolean; at: number; src: "log" | "hook"; mode?
 export type Occ = "stay" | "soon" | "vacant";
 export interface RoomLive {
   id: string; slug: string; name: string; holo: string | null; occ: Occ;
+  /** 棟 (1 = Crane Nest / 2 = Crane Nest 2) と、Crane Nest 2 の建物ホログラム (public/holo/building2.html) の部屋の鍵 */
+  bld?: 1 | 2; holo2?: string | null;
   parts: Partial<Record<Part, PartState>>;
   /** その部屋にある機器 (無いものは画面に出さない) */
   has: Part[];
