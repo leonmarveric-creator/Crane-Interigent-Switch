@@ -123,7 +123,7 @@ export function bridgePos(p: LL): { t: number; lat: number } {
   const lat = Math.abs(q[0] * b[1] - q[1] * b[0]) / Math.sqrt(L2);
   return { t, lat };
 }
-export interface BoostState { phase: "off" | "on" | "done"; lastT: number | null; dir: 1 | -1 | 0 }
+export interface BoostState { phase: "off" | "on" | "done"; lastT: number | null; dir: 1 | -1 | 0; passN?: number; farN?: number; why?: string }
 export const BOOST_INIT: BoostState = { phase: "off", lastT: null, dir: 0 };
 /** 起動する距離 (橋の入口の手前 m) と 速さ (km/h) */
 export const BOOST_BEFORE_M = 300, BOOST_MIN_KMH = 50;
@@ -143,8 +143,13 @@ export function boostStep(s: BoostState, p: LL, kmh: number | null): { s: BoostS
     const nearM = t > -pre && t < 0.04 && dir === 1, nearI = t < 1 + pre && t > 0.96 && dir === -1;
     if (lat < 120 && fast && (nearM || nearI)) return { s: { ...n, phase: "on" }, event: "start" };
   } else if (s.phase === "on") {
+    // GPS のぶれ (橋のトラスの下・海の上で 1 回だけ大きく飛ぶ) で早く終わらないように、続いたときだけ終わりにする
+    //   渡り切った: 2 回続けて / 橋から離れた (300m): 3 回続けて。橋の途中 (t 0.1〜0.9) で離れたのは 5 回続けて
     const passed = (s.dir === 1 && t > 1.01) || (s.dir === -1 && t < -0.01) || (s.dir === 0 && (t > 1.01 || t < -0.01));
-    if (passed || lat > 300) return { s: { ...n, phase: "done" }, event: "end" };
+    const passN = passed ? (s.passN ?? 0) + 1 : 0, farN = lat > 300 ? (s.farN ?? 0) + 1 : 0;
+    const farNeed = t > 0.1 && t < 0.9 ? 5 : 3;
+    if (passN >= 2 || farN >= farNeed) return { s: { ...n, phase: "done", passN: 0, farN: 0, why: `${passN >= 2 ? "pass" : "far"} t=${t.toFixed(2)} lat=${Math.round(lat)}` }, event: "end" };
+    return { s: { ...n, passN, farN }, event: null };
   } else if (lat > 1500 || t < -0.5 || t > 1.5) {
     return { s: { ...n, phase: "off" }, event: null };
   }

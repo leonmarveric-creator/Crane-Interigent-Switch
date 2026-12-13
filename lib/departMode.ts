@@ -13,6 +13,8 @@ import ROUTES from "@/public/cabin/routes.json";
 export interface DepartState {
   phase: DepartPhase; until: number; ended: number | null; started: number;
   place: string; placeName: string | null; lang: GLang; roomSlug: string | null;
+  /** ゲストが言語を選んだ時刻 (ms・無ければ 0)。画面より新しければ、画面もその言語に */
+  langAt: number;
   eta: DepartEta | null;
   /** 車で流れている曲 (送迎中だけ)。track は np.id が have と違うときだけ (歌詞が大きいので) */
   np: { id: string; pos: number; dur: number; on: boolean; at: number } | null;
@@ -95,7 +97,7 @@ export async function departState(rid: string, now = Date.now(), have: string | 
   const flightNo = typeof (r as any).flight_no === "string" && (r as any).flight_no.trim() ? String((r as any).flight_no).trim().toUpperCase().slice(0, 12) : null;
   const terminal = drop?.terminal === "1" || drop?.terminal === "2" ? drop.terminal : place === "kix2" ? "2" : place === "kix" ? "1" : null;
   return {
-    phase: w.phase, until: w.until, ended: w.ended, started, place, placeName: trip.placeName, lang, roomSlug: room?.slug ?? null,
+    phase: w.phase, until: w.until, ended: w.ended, started, place, placeName: trip.placeName, lang, langAt: Date.parse((r as any).lang_set_at ?? "") || 0, roomSlug: room?.slug ?? null,
     eta, np, track,
     drop: drop || flightNo ? { terminal, flightAt: drop?.flightAt ?? null, flightNo, intent: drop?.intent ?? null, pax: drop?.pax ?? null } : null,
     train: departTrain(place, drop?.intent, !!drop?.flightAt),

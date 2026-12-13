@@ -57,6 +57,8 @@ export function fxLogEnd(k: string, how: "ok" | "stall" | "lost" = "ok") {
   add({ k, t: r.t0, s, fps: r.n ? Math.round((r.sum / r.n) * 10) / 10 : 0, min: r.n ? r.min : 0, slow: r.slow, cap: r.cap, q: r.q, safe: r.safe || undefined, end: how });
 }
 /** 前回、演出の途中で画面ごと落ちていた (cabinSafe が起動時に見つけたとき) */
+/** 一言の記録 (例: BOOST がなぜ終わったか)。k に中身を入れる (40 文字まで) */
+export function fxLogNote(k: string) { add({ k: k.slice(0, 40), t: Date.now(), s: 0, fps: 0, min: 0, slow: 0, cap: 0 }); }
 export function fxLogCrash(k: string, at: number) { add({ k, t: at, s: 0, fps: 0, min: 0, slow: 0, cap: 60, end: "crash" }); }
 function add(x: FxRec) { const a = rd(); a.push({ ...x, dev: dev(), trip: trip || undefined }); wr(a); }
 
