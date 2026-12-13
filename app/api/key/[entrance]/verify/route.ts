@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { holoRoomOf, introName } from "@/lib/cabinHolo";
+import { holoRoomOf, holo2RoomOf, introName, INTRO2_PAGE } from "@/lib/cabinHolo";
 import { toCabinRoom } from "@/lib/cabinData";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { signSession, roomCookieName, signScopedSession } from "@/lib/roomSession";
@@ -93,8 +93,11 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
   const checkOut = new Date(r.check_out).getTime();
   const keyExp = checkOut + SESSION_GRACE_MS;
   // コンシェルジュの入口で、4 桁が合ったあとに出す短いホログラム (Crane Nest の季節のお部屋だけ)。確認できた本人にだけ返す
+  // Crane Nest 2 のお部屋は intro2.html (2 号館版)
   const hk = room ? holoRoomOf(toCabinRoom(room)) : null;
-  const intro = hk ? { room: hk, name: introName(name || r.guest_name || r.entrance_name) } : null;
+  const h2 = !hk && room ? holo2RoomOf(room) : null;
+  const iname = introName(name || r.guest_name || r.entrance_name);
+  const intro = hk ? { room: hk, name: iname } : h2 ? { room: h2, name: iname, page: INTRO2_PAGE } : null;
   const res = NextResponse.json({ ok: true, intro });
   const cookieBase = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
   res.cookies.set(entranceCookieName(entrance.slug), signScopedSession(ENTRANCE_SCOPE, r.id, keyExp), {
