@@ -15,6 +15,8 @@ import { roomPowerFx } from "@/lib/roomPowerFx";
 
 /** public/holo/building.html の版 (building.js を作り直したら合わせる) */
 export const BUILDING_V = "418ef50b8e";
+/** public/holo/building2.html (Crane Nest 2) の版。作り直したら合わせる */
+export const BUILDING2_V = "cn2-1";
 const POLL_MS = 20000;
 /** 便槽 (地下) は 1 日ごとにしか変わらないので 5 分ごと */
 const TANK_MS = 300000;
@@ -32,12 +34,17 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
   const x = TX[lang] ?? TX.ja;
   const [open, setOpen] = useState(true), [data, setData] = useState<{ rooms: RoomLive[]; hooks: { setup: boolean; n: number } } | null>(null), [msg, setMsg] = useState(""), [tank, setTank] = useState<TankLive | null>(null);
   const tankRef = useRef<TankLive | null>(null);
+  /* 棟の切り替え (Crane Nest ⇄ Crane Nest 2)。ホログラムと部屋の一覧がその棟だけになる */
+  const [bld, setBld] = useState<1 | 2>(1);
+  const bldRef = useRef<1 | 2>(1);
+  useEffect(() => { try { if (localStorage.getItem("cnLiveBld") === "2") { setBld(2); bldRef.current = 2; } } catch { /* */ } }, []);
+  const pickBld = (b: 1 | 2) => { ready.current = false; bldRef.current = b; setBld(b); try { localStorage.setItem("cnLiveBld", String(b)); } catch { /* */ } };
   const box = useRef<HTMLDivElement>(null), fr = useRef<HTMLIFrameElement>(null), ready = useRef(false), vis = useRef(true);
   useEffect(() => { try { if (localStorage.getItem("cnLiveOpen") === "0") setOpen(false); } catch { /* */ } }, []);
   const toggle = () => setOpen((o) => { try { localStorage.setItem("cnLiveOpen", o ? "0" : "1"); } catch { /* */ } return !o; });
   const post = (m: Record<string, unknown>) => { try { fr.current?.contentWindow?.postMessage({ holo: 1, ...m }, location.origin); } catch { /* */ } };
-  const toHolo = (rooms: RoomLive[]) => rooms.filter((r) => r.holo).map((r) => ({
-    k: r.holo, occ: r.occ, alert: r.alert, unknown: !Object.keys(r.parts).length,
+  const toHolo = (rooms: RoomLive[]) => rooms.filter((r) => (bldRef.current === 2 ? r.holo2 : r.holo)).map((r) => ({
+    k: bldRef.current === 2 ? r.holo2 : r.holo, occ: r.occ, alert: r.alert, unknown: !Object.keys(r.parts).length,
     ceil: !!r.parts.ceil?.on, wa: !!r.parts.wa?.on, ac: !!r.parts.ac?.on, acMode: r.parts.ac?.mode === "heat" ? "heat" : "cool", galaxy: !!r.parts.galaxy?.on, nest: !!r.parts.nest?.on,
   }));
   /* 演出: 季節の部屋 (春夏秋冬) はその部屋の 3D ホログラム、ほかの部屋は輪の演出。ASTRAEA の声つき */
@@ -70,7 +77,7 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
     const cap = j.capacityLiters || 300;
     const t: TankLive = { pct: Number(sm.pct) || 0, liters: Number(j.currentLiters) || 0, cap, status: sm.status === "alert" || sm.status === "caution" ? sm.status : "safe",
       caution: (sm.cautionLine ?? cap * .7) / cap, alert: (sm.alertLine ?? cap * .8) / cap, smell: (sm.smellLine ?? cap * .9) / cap, days: typeof sm.forecastDays === "number" ? sm.forecastDays : null };
-    tankRef.current = t; setTank(t); if (ready.current) post({ tank: t });
+    tankRef.current = t; setTank(t); if (ready.current && bldRef.current === 1) post({ tank: t });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void loadTank(); const t = setInterval(loadTank, TANK_MS); return () => clearInterval(t); }, [loadTank]);
   useEffect(() => {
@@ -79,7 +86,7 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
     document.addEventListener("visibilitychange", onVis);
     const el = box.current; let io: IntersectionObserver | null = null;
     if (el && typeof IntersectionObserver !== "undefined") { io = new IntersectionObserver(([e]) => { vis.current = e.isIntersecting; post({ pause: !e.isIntersecting }); if (e.isIntersecting) void load(); }); io.observe(el); }
-    const onMsg = (e: MessageEvent) => { if (e.origin !== location.origin || e.source !== fr.current?.contentWindow || !e.data?.ready) return; ready.current = true; void load(); if (tankRef.current) post({ tank: tankRef.current }); else void loadTank(); };
+    const onMsg = (e: MessageEvent) => { if (e.origin !== location.origin || e.source !== fr.current?.contentWindow || !e.data?.ready) return; ready.current = true; void load(); if (bldRef.current === 2) return; if (tankRef.current) post({ tank: tankRef.current }); else void loadTank(); };
     window.addEventListener("message", onMsg);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); io?.disconnect(); window.removeEventListener("message", onMsg); };
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,7 +98,7 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
     const r = data.rooms.find((x) => x.holo) ?? data.rooms[0];
     fx({ kind: f, room: r.name, holo: r.holo, parts: f === "on" ? r.has.filter((p) => p === "ac" || p === "ceil") : r.has, was: Object.fromEntries(r.has.map((p) => [p, p === "ac" || p === "ceil" || !!r.parts[p]?.on])), acMode: r.parts.ac?.mode === "heat" ? "heat" : "cool", note: "DEMO" });
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (data && ready.current) post({ rooms: toHolo(data.rooms) }); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data && ready.current) post({ rooms: toHolo(data.rooms) }); }, [data, bld]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hook = async () => {
     setMsg("…");
@@ -113,7 +120,10 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
   return (
     <div ref={box} className="clip-bevel mb-4 overflow-hidden border border-cyan-400/15 bg-[#02060c]">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <span className="font-mono text-[10px] tracking-[0.28em] text-cyan-300/80">◈ {x.title}</span>
+        <span className="flex items-center gap-2"><span className="font-mono text-[10px] tracking-[0.28em] text-cyan-300/80">◈ {x.title}</span>
+          <span className="flex overflow-hidden rounded-full border border-cyan-300/25 text-[10.5px]">
+            {([1, 2] as const).map((b) => <button key={b} onClick={() => pickBld(b)} className={`px-2 py-0.5 ${bld === b ? "bg-cyan-300/80 text-[#02101a] font-semibold" : "text-cyan-200/70"}`}>{b === 1 ? "Crane Nest" : "Crane Nest 2"}</button>)}
+          </span></span>
         <div className="flex items-center gap-2">
           {alerts.length > 0 && <span className="animate-pulse rounded-full bg-rose-500/25 px-2 py-0.5 text-[11px] font-semibold text-rose-200">⚠ {alerts.map((r) => r.name).join("・")}</span>}
           <button onClick={toggle} className="rounded-full border border-cyan-300/25 px-2.5 py-0.5 text-[11px] text-cyan-200/80" aria-expanded={open}>{open ? x.hide : x.show}</button>
@@ -121,11 +131,11 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
       </div>
       {open && (
         <div className="relative w-full" style={{ aspectRatio: "16 / 10", maxHeight: 420 }}>
-          <iframe ref={fr} title={x.title} src={`/holo/building.html?v=${BUILDING_V}`} className="absolute inset-0 h-full w-full border-0" loading="lazy" />
+          <iframe ref={fr} title={x.title} key={bld} src={bld === 2 ? `/holo/building2.html?v=${BUILDING2_V}` : `/holo/building.html?v=${BUILDING_V}`} className="absolute inset-0 h-full w-full border-0" loading="lazy" />
         </div>
       )}
       <div className="flex flex-col gap-1.5 px-3 py-2.5">
-        {data?.rooms.map((r) => (
+        {data?.rooms.filter((r) => (r.bld ?? 1) === bld).map((r) => (
           <div key={r.id} className={`flex flex-wrap items-center gap-1.5 rounded px-1.5 py-1 ${r.alert ? "bg-rose-500/10 ring-1 ring-rose-400/50" : ""}`}>
             <b className="min-w-[2.2em] text-sm text-white">{r.name}</b>
             <span className={`text-[10.5px] ${r.occ === "stay" ? "text-emerald-300" : r.occ === "soon" ? "text-amber-300" : "text-white/40"}`}>{x[r.occ]}</span>
@@ -134,7 +144,7 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
             {r.alert && <span className="text-[10.5px] font-semibold text-rose-300">⚠ {x.alert}</span>}
           </div>
         ))}
-        {tank && (
+        {tank && bld === 1 && (
           <a href="/admin/tank" className={`flex flex-wrap items-center gap-1.5 rounded px-1.5 py-1 ${tank.status === "alert" ? "bg-rose-500/10 ring-1 ring-rose-400/50" : ""}`}>
             <b className="min-w-[2.2em] text-sm text-white">{x.tank}</b>
             <span className={`rounded px-1.5 py-0.5 text-[10.5px] ${tank.status === "alert" ? "bg-rose-500/25 text-rose-100" : tank.status === "caution" ? "bg-amber-400/20 text-amber-100" : "bg-cyan-300/15 text-cyan-50"}`}>{tank.pct}%</span>
