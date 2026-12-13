@@ -121,7 +121,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <div class="ov" id="ovArr"><small>ARRIVED · CRANE NEST 2</small><div class="h">Welcome home</div><p>お部屋の灯りをともしました。ごゆっくりどうぞ</p></div>
 
 <div id="demo"><button class="tg" id="dTg">DEMO ▾</button><div class="ls">
- <button data-d="wel">① 乗った瞬間のウェルカム</button><button data-d="holo">② 部屋紹介（ホログラム・ブルーム）</button><button data-d="bridge">③ 連絡橋の花道</button><button data-d="prep">④ 着く前にお部屋を準備</button><button data-d="arr">⑤ 到着</button><button data-d="close">✕ 送迎画面に戻る</button></div></div>
+ <button data-d="wel">① 乗った瞬間のウェルカム</button><button data-d="holo">② 部屋紹介（ホログラム・ブルーム）</button><button data-d="bridge">③ 連絡橋の花道</button><button data-d="prep">④ 着く前にお部屋を準備</button><button data-d="sat">⑤ Starlink Wi-Fi（衛星リンク）</button><button data-d="wcf">⑥ WELCOME（パスポート登録後）</button><button data-d="arr">⑦ 到着</button><button data-d="close">✕ 送迎画面に戻る</button></div></div>
 <div id="rot">iPad を横向きにしてご覧ください ↻</div>
 
 <script>
@@ -158,9 +158,16 @@ const D={wel:()=>{closeAll();$("ovWel").classList.add("on");burst=90;setTimeout(
  holo:()=>{closeAll();const f=document.createElement("iframe");f.src="/cabin/holo/cn2.html";f.allow="autoplay";$("ovHolo").appendChild(f);$("ovHolo").classList.add("on");HF=f},
  bridge:()=>{closeAll();$("ovBridge").classList.add("on");startBridge()},
  prep:()=>{closeAll();[["rWa","ON",1200],["rSky","ON",2600]].forEach(([id,v,ms])=>setTimeout(()=>{$(id).textContent=v;$(id).classList.remove("w");burst=25},ms));$("nextT").textContent="お部屋の灯りをともしています ✿"},
+ sat:()=>air("/cabin/air/satlink2.html?l=ja&theme=bloom"),
+ wcf:()=>air("/cabin/air/welcome.html?l=ja&nm=Kaku&cc=JP&np=1&theme=bloom"),
  arr:()=>{closeAll();$("ovArr").classList.add("on");burst=120},close:closeAll};
 document.querySelectorAll("#demo .ls button").forEach(b=>b.onclick=()=>{D[b.dataset.d]();$("demo").classList.remove("open")});$("dTg").onclick=()=>$("demo").classList.toggle("open");
 document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(o.id!=="ovHolo")o.classList.remove("on"),stopBridge()}));
+// 送迎画面の演出 (衛星リンク・WELCOME など) を、ブルームの色で全画面に (本番と同じページに ?theme=bloom を付けるだけ)
+function air(src){closeAll();const f=document.createElement("iframe");f.src=src;f.allow="autoplay";$("ovHolo").appendChild(f);$("ovHolo").classList.add("on")}
+window.__cabAirDone=()=>setTimeout(closeAll,1200);
+// Wi-Fi の QR (サンプル用のダミー。本番は送迎画面が本物を渡す)
+window.__cabWifi=(()=>{const n=25;let m="";for(let y=0;y<n;y++)for(let x=0;x<n;x++){const f=(a,b)=>x>=a&&x<a+7&&y>=b&&y<b+7,fd=(a,b)=>{const u=x-a,v=y-b;return u===0||v===0||u===6||v===6||(u>=2&&u<=4&&v>=2&&v<=4)};m+=f(0,0)?(fd(0,0)?"1":"0"):f(n-7,0)?(fd(n-7,0)?"1":"0"):f(0,n-7)?(fd(0,n-7)?"1":"0"):(Math.random()<.48?"1":"0")}return{n,m,ssid:"CraneNest2-Guest",pass:"(サンプル)"}})();
 // 部屋紹介のホログラムとのやりとり (本番の送迎画面と同じ: ready → start、声・効果音はこちらで鳴らす)
 let HF=null;const AU=[];addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.holo!==1||!HF||e.source!==HF.contentWindow)return;const m=e.data;
  if(m.ready)HF.contentWindow.postMessage({holo:1,start:1,room:"matsu",lang:"ja",ac:"cool",theme:"bloom",eta:20},location.origin);
