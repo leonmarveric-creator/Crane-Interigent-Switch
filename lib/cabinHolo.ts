@@ -43,8 +43,10 @@ export function holoWindow(remainS: number): "wait" | "now" | "late" {
   return remainS > need + HOLO_EARLY_S ? "wait" : remainS < need - HOLO_LATE_S ? "late" : "now";
 }
 
-const VOICES = ["boot", "scan", "orbit", "explode", "f_haru", "f_natsu", "f_aki", "f_fuyu", "r1", "r2", "room_cool", "room_heat", "room_none", "welcome"];
-const SFX = ["boot", "scan", "split", "lock", "route", "room", "welcome"];
+const VOICES = ["boot", "scan", "orbit", "explode", "f_haru", "f_natsu", "f_aki", "f_fuyu", "r1", "r2", "room_cool", "room_heat", "room_none", "welcome",
+  // Crane Nest 2 版 (public/cabin/holo/cn2.html)
+  "c2_scan", "c2_welcome", ...["matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [`c2_f_${k}`, `c2_r_${k}`])];
+const SFX = ["boot", "scan", "split", "lock", "route", "room", "welcome", "c2boot", "c2scan", "c2split", "c2lock", "c2route", "c2room", "c2welcome"];
 /** 声・効果音 (iPad と iPhone に先に保存する) */
 export const HOLO_AUDIO = [...VOICES.map((k) => `/cabin/audio/holo/${k}.mp3`), ...SFX.map((k) => `/cabin/audio/holo/sfx-${k}.mp3`)];
 /** ホログラムのページから来てよい音の名前 (それ以外は鳴らさない) */
@@ -66,6 +68,13 @@ export const INTRO_PAGE = "/holo/intro.html";
 /** Crane Nest 2 版の入口ホログラム (public/holo/intro2.html)。部屋の鍵は slug の room- を外したもの */
 export const INTRO2_PAGE = "/holo/intro2.html";
 export const HOLO2_ROOMS = ["matsu", "take", "hayashi", "ume", "ni"] as const;
+/** 車内の部屋紹介 (Crane Nest 2 版)。声・効果音は 1 号館と同じ道 (c2_* / sfx-c2*) */
+export const HOLO2_PAGE = "/cabin/holo/cn2.html";
+/** 車内の部屋紹介を出せるお部屋: 1 号館の季節のお部屋 または 2 号館のお部屋 */
+export type CabinHoloRoom = HoloRoom | (typeof HOLO2_ROOMS)[number];
+export function cabinHoloOf(room: { en?: string | null; slug?: string | null; building?: string | null } | null | undefined): CabinHoloRoom | null {
+  return holoRoomOf(room) ?? (holo2RoomOf(room) as CabinHoloRoom | null);
+}
 export function holo2RoomOf(room: { slug?: string | null; building?: string | null } | null | undefined): string | null {
   if (!room?.slug || !/2/.test(String(room.building || ""))) return null;
   const k = String(room.slug).trim().toLowerCase().replace(/^room-/, "");
