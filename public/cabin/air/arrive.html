@@ -786,52 +786,52 @@ async function r2Tour(my){const TY=18,RED=0xff4d5e,BLU=0x2f7bff;await wait(600);
  // 歩く光
  {const wk=new THREE.Points(new THREE.BufferGeometry().setFromPoints([V(0,0,0)]),new THREE.PointsMaterial({color:0xffffff,size:20,sizeAttenuation:false,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,map:REGDOT()}));G.add(wk);const t2=performance.now();wk.userData.tick=()=>{const u=((performance.now()-t2)/3800)%1;wk.position.copy(cu.getPoint(u)).add(V(0,2,0))}}
  LB[1].on=false;lab(V(0,TY+14,-73),"GOAL · りんくうタウン駅","改札 · TICKET GATE","ICOCA / Suica でそのまま",false);
- await wait(4200);if(run!==my)return;LB.forEach(o=>o.on=false);G.visible=false}
+ await wait(3150);if(run!==my)return;LB.forEach(o=>o.on=false);G.visible=false}
 
 /* ドローン: メインの建物のまわりを回ってから近づく (全部の場面) */
 async function droneOrbit(my){const C=(S.mainC||V(0,12,0)).clone(),R0=S.orbR||320,H0=S.orbH||170;const a0=Math.atan2(cam.position.z-C.z,cam.position.x-C.x);
  if(S.place){const W0=V(C.x+Math.cos(a0)*R0*1.5,R0*1.05,C.z+Math.sin(a0)*R0*1.5);$("hS").textContent="ARRIVAL POINT";setShot(u=>{const k=sm(u/3.2);return{p:W0.clone().lerp(V(C.x+Math.cos(a0)*R0*1.25,R0*.85,C.z+Math.sin(a0)*R0*1.25),k),l:C.clone().setY(0),k:.06}});COS.forEach(o=>o.on=true);
   $("welS").textContent="ARRIVAL POINT · 到着地点";$("welT").innerHTML=`<span style="font-size:32px;letter-spacing:.22em">${S.place[0]}</span>`+`<div style="font-size:22px;letter-spacing:.12em;margin-top:10px;color:#ffe2b8">${S.place[1][LG]||S.place[1].en}</div>`;$("wel").classList.add("on");snd("welcome",.6);hxMsg(S.place[0]);
-  await wait(3200);$("wel").classList.remove("on");if(run!==my)return;COS.forEach(o=>o.on=false)}
+  await wait(2080);$("wel").classList.remove("on");if(run!==my)return;COS.forEach(o=>o.on=false)}
  /* 短く・洗練: 1 回転 (約 12 秒) → 斜めに滑り込む 110° の弧 + 高さを下げる (5.2 秒) → ロックして素早く寄る (1.8 秒)。合計 約 7 秒 (到着地点の表示 3.2 秒と合わせて 約 10 秒) */
  $("hS").textContent="DRONE · APPROACH";hxGlitch();snd("route",.6);fx.grain(1.6);nz(0,5.2,.05,300,2200,.7,"lowpass");
  hxAcq(()=>C.clone(),S.title,"MAIN STRUCTURE",()=>cam.position);
  const da=Math.PI*.6,ease3=x=>{x=Math.max(0,Math.min(1,x));return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
  setShot(u=>{const k=ease3(u/5.2),a=a0+k*da,r=R0*(1-.38*k),h=H0*(1-.45*k)+C.y*.9;return{p:V(C.x+Math.cos(a)*r,h,C.z+Math.sin(a)*r),l:C.clone().add(V(0,-C.y*.4*(1-k),0)),k:.1}});
- await wait(3500);if(run!==my)return;hxLock("STRUCTURE LOCKED · "+S.title);snd("lock",.6);hxGlitch();
- await wait(1700);if(run!==my)return;
+ await wait(2275);if(run!==my)return;hxLock("STRUCTURE LOCKED · "+S.title);snd("lock",.6);hxGlitch();
+ await wait(1105);if(run!==my)return;
  const a1=a0+da;setShot(u=>{const k=ease3(u/1.8),r=R0*.62*(1-.2*k),h=H0*.55*(1-.12*k)+C.y*.9;return{p:V(C.x+Math.cos(a1+k*.12)*r,h,C.z+Math.sin(a1+k*.12)*r),l:C.clone(),k:.12}});
- await wait(1800);hxFree()}
+ await wait(1170);hxFree()}
 async function playDest(my){const air=!!S.air,tt={zh:["✈ 去机场的路线","📷 把这张图存到手机","🧳 忘记的东西检查"],en:["✈ Way to the airport","📷 Save this picture","🧳 Belongings check"],ko:["✈ 공항 가는 길","📷 이 그림 저장하기","🧳 소지품 확인"],ja:["✈ 空港までの道順","📷 この絵をスマホに保存","🧳 忘れ物チェック"]}[LG];
  $("a1").textContent=tt[0];$("a2").textContent=tt[1];$("a3").textContent=tt[2];$("recK").textContent=air?"TERMINAL":"STATION";$("recV").textContent=air?S.gate:(S.stn||"RINKU")+" · "+S.gate;
  const rows=chk(air?[["POWER CORE","OK"],["HOLO PROJECTOR ARRAY","OK"],["SITE MODEL · KIX "+S.gate,"LOADED"],["RUNWAY · ILS","ONLINE"],["FLIGHT "+GU.fl+"","ON TIME","g"],["CRANE NEST · 1号車","INBOUND","g"]]:[["POWER CORE","OK"],["HOLO PROJECTOR ARRAY","OK"],["SITE MODEL · "+(S.stn||"RINKU"),"LOADED"],["ROUTE · "+S.gate,"MAPPED"],[S.stn?"JR · KANKU RAPID":"TRAIN · KIX","ON TIME","g"],["CRANE NEST · 1号車","INBOUND","g"]]);
  $("hK").textContent="ASTRAEA · SITE SCAN";$("hud").classList.add("on");for(let i=0;i<rows.length;i++){await wait(140);rows[i].classList.add("on");fx.tick()}
  $("hS").textContent="HOLO SCAN · ↑";setShot(SC==="hin"?u=>({p:V(-240+u*30,50+u*24,200-u*10),l:V(-20,10+u*8,-50),k:.05}):SC==="r2"?u=>({p:V(-470+u*30,60+u*24,330-u*10),l:V(-60,30+u*12,-30),k:.05}):SC==="r1"?u=>({p:V(440-u*30,60+u*24,360-u*10),l:V(40,30+u*12,-30),k:.05}):u=>({p:V(-460+u*40,40+u*22,400-u*20),l:V(0,10+u*10,0),k:.05}));
- await bootFx(my,"rise",QUICK?2600:6000);if(run!==my)return;scanInfo(my);snd("split",.7);$("hS").textContent="STRUCTURE LOCKED";hxGlitch();hxMsg("STRUCTURE LOCKED · "+S.cos.length+" TARGETS");
- /* 間に合わないとき (qk=1): 寄り道の説明 (ターゲット・ドローン・道順) は飛ばして、車が着くところから */if(!QUICK){for(let i=0;i<S.cos.length;i++){const c=S.cos[i];const o=callout(c[0],c[2],c[1],c[3],false);await wait(500);if(run!==my)return;o.on=true;snd("lock",.5)}
- COS.forEach(o=>o.on=false);await droneOrbit(my);if(run!==my)return;COS.forEach(o=>o.on=true);
+ await bootFx(my,"rise",QUICK?2600:4200);if(run!==my)return;scanInfo(my);snd("split",.7);$("hS").textContent="STRUCTURE LOCKED";hxGlitch();hxMsg("STRUCTURE LOCKED · "+S.cos.length+" TARGETS");
+ /* 間に合わないとき (qk=1): 寄り道の説明 (ターゲット・ドローン・道順) は飛ばして、車が着くところから */if(!QUICK){for(let i=0;i<S.cos.length;i++){const c=S.cos[i];const o=callout(c[0],c[2],c[1],c[3],false);await wait(320);if(run!==my)return;o.on=true;snd("lock",.5)}
+ COS.forEach(o=>o.on=false);if(SC!=="r1"&&SC!=="r2"){await droneOrbit(my);if(run!==my)return}/* りんくうは道順の案内があるのでドローンの周回は省く */COS.forEach(o=>o.on=true);
  if(S.path){const f=flow(S.path,GC,260,.12);f.material.uniforms.o.value=1;snd("route",.7)}
  if(SC==="r2"){await r2Tour(my);if(run!==my)return}else if(SC==="r1"){const r1s=SC==="r1";await wait(900);if(run!==my)return;$("hS").textContent=r1s?"ROUTE · ESCALATOR → STATION":"ROUTE · EXIT 5 → STATION";hxGlitch();setShot(r1s?u=>{const k=sm(u/2.2);return{p:V(270-k*30,340-k*20,-20+k*6),l:V(30,0,-40),k:.06}}:u=>{const k=sm(u/2.2);return{p:V(-250+k*20,330-k*20,-235+k*15),l:V(-60,0,-45),k:.06}});
   {const P=S.path,L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+P[i].distanceTo(P[i-1]));const TL=L[L.length-1];const wk=new THREE.Points(new THREE.BufferGeometry().setFromPoints([V(0,0,0)]),new THREE.PointsMaterial({color:0xffe2a8,size:18,sizeAttenuation:false,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,map:REGDOT()}));model.add(wk);const t0=performance.now();
    wk.userData.tick=()=>{const u=((performance.now()-t0)/3600)%1,d=u*TL;let j=1;while(j<P.length-1&&L[j]<d)j++;const w=(d-L[j-1])/(L[j]-L[j-1]||1);wk.position.copy(P[j-1].clone().lerp(P[j],Math.min(1,w))).add(V(0,3,0));if(Math.random()<.02)fx.tick()}}
   snd("route",.7);hxMsg(r1s?"ESCALATOR → 2F DECK → STATION":"EXIT 5 ELEVATOR → 2F DECK → STATION");await wait(5600);if(run!==my)return}}
- await wait(1200);
+ await wait(600);
  // 車が着く
  if(carRaw){car=carPts(S.carS||9);car.rotation.y=air?Math.PI:0;carGo=(performance.now()-T0)/1000;}hxAcq(()=>S.curb.clone().setY(8),air?"KIX · TERMINAL "+S.gate:(S.stn||"RINKU")+" · "+S.gate,air?"DEPARTURES · CURB":"DROP POINT",()=>car?car.position:cam.position);
  orbit=false;if(S.shots){const gs=(performance.now()-T0)/1000;setShot(u=>{const k=sm(u/6),c=car?car.position:S.curb;return{p:S.curb.clone().add(V(210-k*100,95-k*40,230-k*95)),l:c.clone().add(V(0,6,0)),k:.06}})}else{setShot(u=>{const c=car?car.position:S.curb,ry=car?car.rotation.y:0,d=V(Math.cos(ry),0,-Math.sin(ry)),k=sm(u/6);return{p:c.clone().addScaledVector(d,-130+50*k).add(V(-d.z*70,120-40*k,d.x*70)),l:c.clone().addScaledVector(d,20),k:.06}})}
- await wait(5200);if(run!==my)return;snd("room",.8);$("rec").classList.add("on");const ca=callout(S.curb.clone().setY(12),"ARRIVED","CRANE NEST · 1号車","",true);ca.on=true;$("hS").textContent="ARRIVED";hxLock("DESTINATION REACHED · CRANE NEST 1",true);
+ await wait(4000);if(run!==my)return;snd("room",.8);$("rec").classList.add("on");const ca=callout(S.curb.clone().setY(12),"ARRIVED","CRANE NEST · 1号車","",true);ca.on=true;$("hS").textContent="ARRIVED";hxLock("DESTINATION REACHED · CRANE NEST 1",true);
  await say(air?"outSeat-0":"byeTrain-4");if(run!==my)return;
  // 飛び立つ / 電車
  if(!QUICK){COS.forEach(o=>o.on=false);
  if(air){mover=plane(S.planeS||7);mover.position.set(-280,4,-170);fx.jet()}else{mover=new THREE.Group();for(let i=0;i<5;i++){const b=new THREE.Group();b.add(new THREE.Mesh(new THREE.BoxGeometry(22,4,4),glassM(WC,.9)));b.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(22,4,4)),lineM(WC,1)));b.position.x=i*23;mover.add(b)}mover.position.set(40,S.stn?S.track:18,-73);model.add(mover);if(!S.stn)S.track=20;fx.train()}
  mvGo=(performance.now()-T0)/1000;hxAcq(()=>mover.position,air?""+GU.fl+" · TAKE-OFF":S.stn?"JR · KANKU RAPID":"NANKAI · TO KIX",air?"HKG · ON TIME":S.stn?"TO KIX · ON TIME":"PLATFORM 1 · 2",()=>S.curb);if(S.shots)setShot(u=>u<4.5?{p:V(60,6,-128),l:mover.position.clone().add(V(0,4,0)),k:.12}:{p:mover.position.clone().add(V(-140,30+mover.position.y*.15,120)),l:mover.position.clone().add(V(40,0,0)),k:.06});else{camTgt=V(air?-120:120,200,420);camLTgt=V(air?60:200,air?60:20,-150)}
- await wait(1500);await say(air?(S.gate==="T1"?"byeAir-15":"byeAir-9"):"byeTrain-5");if(run!==my)return;
+ await wait(700);await say(air?(S.gate==="T1"?"byeAir-15":"byeAir-9"):"byeTrain-5");if(run!==my)return;
  await wait(2500);}
  // 絵 (くっきり)
- hxFree();hxGlitch();orbit=true;camTgt=null;camLTgt=null;if(S.shots)setShot(u=>({p:V(-220+u*5,320,560),l:V(0,10,0),k:.06}));snd("welcome",.8);$("welT").textContent=air?"HAVE A NICE FLIGHT":"HAVE A SAFE JOURNEY";$("wel").classList.add("on");await wait(2600);$("wel").classList.remove("on");
+ hxFree();hxGlitch();orbit=true;camTgt=null;camLTgt=null;if(S.shots)setShot(u=>({p:V(-220+u*5,320,560),l:V(0,10,0),k:.06}));snd("welcome",.8);$("welT").textContent=air?"HAVE A NICE FLIGHT":"HAVE A SAFE JOURNEY";$("wel").classList.add("on");await wait(1900);$("wel").classList.remove("on");
  let ii=0;$("p1").src=IM[0];$("pN").textContent=`01 / ${String(IM.length).padStart(2,"0")}`;$("pic").classList.add("on");snd("split",.6);
  const swap=()=>{if(run!==my)return;ii=(ii+1)%IM.length;const a=$("p2");a.src=IM[ii];a.style.opacity=1;fx.grain(.6);setTimeout(()=>{$("p1").src=IM[ii];a.style.opacity=0},1250);$("pN").textContent=`${String(ii+1).padStart(2,"0")} / ${String(IM.length).padStart(2,"0")}`;setTimeout(swap,6500)};setTimeout(swap,6500);
- if(QUICK){$("acts").classList.add("on");snd("lock",.6)}/* 間に合わないとき: ボタン (道順・QR) を先に出す */await wait(800);await say(air?"bye-2":"bye-10");if(run!==my)return;await lastWords(my,air);if(run!==my)return;$("acts").classList.add("on");snd("lock",.6);
+ $("acts").classList.add("on");snd("lock",.6);/* ボタン (道順・QR・忘れ物) はお別れの言葉より先に出す (降りる前に見られるように) */await wait(800);await say(air?"bye-2":"bye-10");if(run!==my)return;await lastWords(my,air);if(run!==my)return;$("acts").classList.add("on");snd("lock",.6);
  if(!air&&!S.stn){const N={zh:["🧭 去车站的详细导航","扫码保存到手机，随时再看"],ja:["🧭 駅までの詳しいナビを見る","スマホで読み取ると、あとで何度でも見られます"],en:["🧭 Step-by-step navi to the gate","Scan to keep it on your phone"],ko:["🧭 역까지 자세한 내비","스캔해서 휴대폰에 저장"]}[LG];$("navT").textContent=N[0];$("qrT").textContent=N[1];$("pic").classList.remove("on");$("nav").classList.add("on");snd("room",.7)}await wait(1800);$("cap").classList.remove("on");try{parent.__cabAirDone&&parent.__cabAirDone()}catch(e){}$("again").style.display="block"}
 const PARTS=(()=>{const AM="255,179,71",GR="140,255,190",CY="95,227,255",OR="255,120,60",T2=6.283;
   const S={eng:[],mg:[],pcu:[],bat:[],hv:[],exh:[],drv:[],tank:[]};
