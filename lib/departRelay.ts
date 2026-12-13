@@ -3,19 +3,19 @@ export type DepartureCue = { kind: "voice" | "fx" | "ticks" | "stop"; name?: str
 type Send = (event: string, payload: Record<string, unknown>) => boolean;
 type SenderOptions = { trip: () => string | null; now: () => number; session: () => string; send: Send };
 type AudioScene = "depart" | "satlink2";
-type ReceiverOptions = { trip: () => string | null; now: () => number; ready: () => boolean; send: Send; player: { prepare(scene?: AudioScene): Promise<boolean>; voice(name: string): unknown; fx(name: string, args: number[]): unknown; ticks(durationMs: number, intervalMs: number): unknown; stop(): void } };
+type ReceiverOptions = { trip: () => string | null; now: () => number; ready: () => boolean; /** 鳴らせない理由 (記録用): hidden = 画面が裏 / sound = 音が止まっている */ why?: () => string; send: Send; player: { prepare(scene?: AudioScene): Promise<boolean>; voice(name: string): unknown; fx(name: string, args: number[]): unknown; ticks(durationMs: number, intervalMs: number): unknown; stop(): void } };
 const FRESH = 5000;
 function fresh(at: unknown, now: number) { return typeof at === "number" && Number.isFinite(at) && at <= now + 5000 && now - at <= FRESH; }
 
 export function createDepartureSender(o: SenderOptions) {
-  let session = "", trip = "", seq = 0, active = false, waitingSince = 0, sentSince = 0;
+  let session = "", trip = "", seq = 0, active = false, waitingSince = 0, sentSince = 0, lastWhy = "";
   let resolve: ((ready: boolean) => void) | null = null, timer: ReturnType<typeof setTimeout> | null = null;
   function finish(ok: boolean) { if (timer) clearTimeout(timer); timer = null; const f = resolve; resolve = null; active = ok; f?.(ok); }
   function cancel() { if (session && trip) o.send("dep", { t: trip, s: session, n: ++seq, at: o.now(), kind: "stop" }); finish(false); session = ""; trip = ""; waitingSince = 0; sentSince = 0; }
   return {
     prepare(scene: AudioScene = "depart"): Promise<boolean> {
       if (scene !== "depart" && scene !== "satlink2") return Promise.resolve(false);
-      cancel(); const id = o.trip(); if (!id) return Promise.resolve(false);
+      cancel(); lastWhy = ""; const id = o.trip(); if (!id) return Promise.resolve(false);
       trip = id; session = o.session(); seq = 0; if (!session) return Promise.resolve(false);
       return new Promise((done) => {
         resolve = done; timer = setTimeout(() => { cancel(); }, 6000);
@@ -24,7 +24,7 @@ export function createDepartureSender(o: SenderOptions) {
     },
     receive(event: string, p: any) {
       if (event !== "dep-ready" || !p || p.t !== trip || p.s !== session || !fresh(p.at, o.now()) || o.trip() !== trip) return;
-      if (resolve) { finish(p.ready === true); return; }
+      if (resolve) { lastWhy = p.ready === true ? "" : String(p.why || "no").slice(0, 12); finish(p.ready === true); return; }
       if (active && Number.isSafeInteger(p.n) && p.n >= sentSince && p.n <= seq) {
         if (p.ready !== true) { cancel(); return; }
         waitingSince = 0; sentSince = 0;
@@ -38,6 +38,8 @@ export function createDepartureSender(o: SenderOptions) {
       return ok;
     },
     stop: cancel,
+    /** 最後にスマホが「鳴らせない」と答えた理由 (返事が無ければ "") */
+    why: () => lastWhy,
   };
 }
 
@@ -55,14 +57,15 @@ export function createDepartureReceiver(o: ReceiverOptions) {
         seen.add(p.s); if (seen.size > 32) seen.delete(seen.values().next().value!); lastOffer = now;
         if (session) stop(); session = p.s; trip = p.t; last = p.n; count = 0; windowStart = now; windowCount = 0; const own = ++generation;
         void (async () => {
-          let ok = false, timeout: ReturnType<typeof setTimeout> | undefined;
+          let ok = false, timeout: ReturnType<typeof setTimeout> | undefined, why = "";
           try {
-            if (o.ready()) ok = await Promise.race([o.player.prepare(scene), new Promise<boolean>((done) => { timeout = setTimeout(() => done(false), 4500); })]);
-          } catch { /* keep local sound */ }
+            if (o.ready()) { ok = await Promise.race([o.player.prepare(scene), new Promise<boolean>((done) => { timeout = setTimeout(() => { why = "slow"; done(false); }, 4500); })]); if (!ok && !why) why = "prep"; }
+            else why = o.why?.() || "notready";
+          } catch { why = "error"; /* keep local sound */ }
           finally { if (timeout) clearTimeout(timeout); }
           if (own !== generation || session !== p.s || o.trip() !== trip) return;
           if (!ok) stop(); else prepared = true;
-          o.send("dep-ready", { t: p.t, s: p.s, at: o.now(), ready: !!ok });
+          o.send("dep-ready", { t: p.t, s: p.s, at: o.now(), ready: !!ok, ...(ok ? {} : { why }) });
         })();
         return;
       }

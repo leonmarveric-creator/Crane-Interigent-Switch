@@ -213,7 +213,7 @@ export function startRemoteVoice(tripId: string, h: {
       } else departure.receive(event, payload);
     },
   });
-  const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(),
+  const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(), why: () => (!live ? "off" : hidden() ? "hidden" : !voiceReady() ? "sound" : ""),
     send: (event, payload) => secure.send(event, payload),
     player: {
       prepare: async (scene) => { if (!AC || !voiceReady() || hidden()) return false; departurePlayer ||= createDepartureAudioPlayer({ audioContext: AC, onVoiceStart: h.onStart, onVoiceEnd: h.onEnd }); return departurePlayer.prepare(scene); },
