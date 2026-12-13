@@ -459,7 +459,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const ap = trip && trip.dir === "out" ? PP[trip.placeKey] : undefined, toArr = ap ? dist(ll, ap) : toDest;
     const stnC = trip?.dir === "out" ? STN_C[trip.placeKey] : undefined;
     if (kmh != null && kmh < 4) { if (!stopAt) stopAt = tNow; } else stopAt = 0;
-    if (!arrived && (toArr < (ap ? 80 : 200) || (stnC && dist(ll, stnC) < 350 && stopAt && tNow - stopAt > 5000))) arrive();
+    // 到着地点を登録してあるときは、駅のまわり 350 m ではなく「登録した場所から 150 m 以内で 5 秒止まった」だけにする (手前の信号待ちで早く出ないように)
+    const nearStop = !!stnC && (ap ? toArr < 150 : dist(ll, stnC) < 350);
+    if (!arrived && (toArr < (ap ? 80 : 200) || (nearStop && stopAt && tNow - stopAt > 5000))) arrive();
   }
   function cap(k: PoiKey) {
     const [i, t, s] = T.poi[k]; setText("capI", i); setText("capT", t); setText("capS", s);
