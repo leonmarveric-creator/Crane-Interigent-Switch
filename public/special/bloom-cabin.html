@@ -55,7 +55,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .ov .h{font:600 clamp(48px,8vw,92px) var(--serif);font-style:italic;line-height:1.05;background:linear-gradient(90deg,#fff,var(--rose2),var(--gold),var(--rose2),#fff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 4s linear infinite;filter:drop-shadow(0 0 22px rgba(240,170,180,.4))}
 @keyframes sh{to{background-position:300% 0}}
 .ov p{margin:0;font-size:16px;color:var(--rose2);letter-spacing:.12em}
-#ovHolo{background:#0d0709}#ovHolo iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ovHolo{background:#0d0709}body:has(#ovHolo.on) #pt{opacity:0;transition:opacity .4s}#ovHolo iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #bridge{position:absolute;inset:0;width:100%;height:100%}
 #ovBridge .tx{position:relative;margin-top:auto;margin-bottom:9vh}
 /* デモの切り替え (本番では出さない) */
@@ -101,7 +101,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     <g id="car"><circle r="22" fill="#f0aab4" fill-opacity=".18"/><circle r="11" fill="#fff"/><path d="M-5 3 L0 -6 L5 3 Z" fill="#a8475a"/></g>
    </svg>
    <div class="hud"><small>ROUTE · BLOOM DRIVE</small><b id="from">関西空港 → CRANE NEST 2</b></div>
-   <div class="next"><small>NEXT</small><span id="nextT">まもなく連絡橋。花道の演出があります</span></div>
+   <div class="next"><small>NEXT</small><span id="nextT">まもなく連絡橋。スカイゲートブーストです</span></div>
    <div class="eta"><div class="n" id="etaN">28</div><div class="u"><b>分で到着</b><span id="etaK">23.4 km · 晴れ 12℃</span><div class="bar"><s id="etaB" style="width:0"></s></div></div></div>
   </div>
   <div class="side">
@@ -121,7 +121,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 <div class="ov" id="ovArr"><small>ARRIVED · CRANE NEST 2</small><div class="h">Welcome home</div><p>お部屋の灯りをともしました。ごゆっくりどうぞ</p></div>
 
 <div id="demo"><button class="tg" id="dTg">DEMO ▾</button><div class="ls">
- <button data-d="wel">① 乗った瞬間のウェルカム</button><button data-d="holo">② 部屋紹介（ホログラム・ブルーム）</button><button data-d="bridge">③ 連絡橋の花道</button><button data-d="prep">④ 着く前にお部屋を準備</button><button data-d="sat">⑤ Starlink Wi-Fi（衛星リンク）</button><button data-d="wcf">⑥ WELCOME（パスポート登録後）</button><button data-d="arr">⑦ 到着</button><button data-d="close">✕ 送迎画面に戻る</button></div></div>
+ <button data-d="wel">① 乗った瞬間のウェルカム</button><button data-d="holo">② 部屋紹介（ホログラム・ブルーム）</button><button data-d="bridge">③ スカイゲートブースト（花びらの橋）</button><button data-d="prep">④ 着く前にお部屋を準備</button><button data-d="sat">⑤ Starlink Wi-Fi（衛星リンク）</button><button data-d="wcf">⑥ WELCOME（パスポート登録後）</button><button data-d="arr">⑦ 到着</button><button data-d="close">✕ 送迎画面に戻る</button></div></div>
 <div id="rot">iPad を横向きにしてご覧ください ↻</div>
 
 <script>
@@ -138,7 +138,7 @@ for(let i=0;i<26;i++)P.push(np(true));
 setInterval(()=>{$("clk").textContent=new Date().toTimeString().slice(0,5)},1000);$("clk").textContent=new Date().toTimeString().slice(0,5);
 // ---- 地図の車 (ゆっくり進む・花びらの跡) ----
 const road=$("road"),done=$("done"),car=$("car"),tr=$("trail"),L=road.getTotalLength();done.style.strokeDasharray=L;let prog=0;
-const NEXT=[[0,"まもなく連絡橋。花道の演出があります"],[.3,"りんくうタウンを通ります"],[.55,"お部屋の準備を始めました"],[.85,"まもなく Crane Nest 2 です 🌸"]];
+const NEXT=[[0,"まもなく連絡橋。スカイゲートブーストです"],[.3,"りんくうタウンを通ります"],[.55,"お部屋の準備を始めました"],[.85,"まもなく Crane Nest 2 です 🌸"]];
 (function mv(){requestAnimationFrame(mv);prog=Math.min(1,prog+.00006);const pt=road.getPointAtLength(prog*L),pt2=road.getPointAtLength(Math.min(L,prog*L+2));car.setAttribute("transform",`translate(${pt.x} ${pt.y}) rotate(${Math.atan2(pt2.y-pt.y,pt2.x-pt.x)*180/Math.PI+90})`);done.style.strokeDashoffset=L*(1-prog);
  if(Math.random()<.25){const c=document.createElementNS("http://www.w3.org/2000/svg","circle");c.setAttribute("cx",pt.x+(Math.random()-.5)*14);c.setAttribute("cy",pt.y+(Math.random()-.5)*14);c.setAttribute("r",2+Math.random()*3);c.setAttribute("fill",Math.random()<.7?"#f6b3bf":"#f3c98b");c.innerHTML='<animate attributeName="opacity" from=".9" to="0" dur="2.4s" fill="freeze"/>';tr.appendChild(c);if(tr.children.length>90)tr.firstChild.remove()}
  $("etaN").textContent=Math.max(1,Math.ceil(28*(1-prog)));$("etaK").textContent=(23.4*(1-prog)).toFixed(1)+" km · 晴れ 12℃";$("etaB").style.width=prog*100+"%";
@@ -156,7 +156,7 @@ const vr=$("vr"),vx=vr.getContext("2d");(function rg(n){requestAnimationFrame(rg
 function closeAll(){document.querySelectorAll(".ov").forEach(o=>o.classList.remove("on"));$("ovHolo").innerHTML="";HF=null;try{AU.forEach(a=>a.pause())}catch(_){}stopBridge()}
 const D={wel:()=>{closeAll();$("ovWel").classList.add("on");burst=90;setTimeout(()=>$("ovWel").classList.remove("on"),5200)},
  holo:()=>{closeAll();const f=document.createElement("iframe");f.src="/cabin/holo/cn2.html";f.allow="autoplay";$("ovHolo").appendChild(f);$("ovHolo").classList.add("on");HF=f},
- bridge:()=>{closeAll();$("ovBridge").classList.add("on");startBridge()},
+ bridge:()=>air("/cabin/air/boost.html?dir=in&lim=80&l=ja&hum=1&theme=bloom&v=2"),
  prep:()=>{closeAll();[["rWa","ON",1200],["rSky","ON",2600]].forEach(([id,v,ms])=>setTimeout(()=>{$(id).textContent=v;$(id).classList.remove("w");burst=25},ms));$("nextT").textContent="お部屋の灯りをともしています ✿"},
  sat:()=>air("/cabin/air/satlink2.html?l=ja&theme=bloom"),
  wcf:()=>air("/cabin/air/welcome.html?l=ja&nm=Kaku&cc=JP&np=1&theme=bloom"),
