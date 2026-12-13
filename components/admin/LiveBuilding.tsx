@@ -16,7 +16,7 @@ import { roomPowerFx } from "@/lib/roomPowerFx";
 /** public/holo/building.html の版 (building.js を作り直したら合わせる) */
 export const BUILDING_V = "418ef50b8e";
 /** public/holo/building2.html (Crane Nest 2) の版。作り直したら合わせる */
-export const BUILDING2_V = "cn2-1";
+export const BUILDING2_V = "cn2-2";
 const POLL_MS = 20000;
 /** 便槽 (地下) は 1 日ごとにしか変わらないので 5 分ごと */
 const TANK_MS = 300000;
