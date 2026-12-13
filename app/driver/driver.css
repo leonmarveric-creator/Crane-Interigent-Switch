@@ -835,3 +835,18 @@ body.pcab-on .drv{visibility:hidden}
 .drv .sg-fln{background:none;border:0;padding:0;color:#e6efff;font:inherit;font-size:14px;text-decoration:underline dotted rgba(230,239,255,.4);text-underline-offset:4px}
 .drv .sg-flw.add{margin-left:0;border-color:rgba(111,224,255,.5);background:rgba(111,224,255,.1);color:#dff7ff}
 .drv .sg-fli{width:150px;min-height:38px;padding:0 10px;border-radius:9px;border:1px solid rgba(111,224,255,.5);background:#0b1626;color:#fff;font-size:16px;text-transform:uppercase}
+
+/* 🎵 送迎バーの曲の切り替え */
+.cabbar .muscard { position:absolute; left:6px; right:6px; bottom:calc(100% + 10px); display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:20px; background:linear-gradient(160deg,rgba(10,28,52,.98),rgba(6,12,24,.98)); border:1px solid rgba(95,227,255,.6); box-shadow:0 0 26px rgba(95,227,255,.25); z-index:2; }
+.cabbar .muscard .mushd { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cabbar .muscard .mushd b { font-size:15px; color:#dff8ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cabbar .muscard .mushd button { min-height:32px; padding:0 10px; }
+.cabbar .muscard .musmeta { font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cabbar .muscard .musctl { display:grid; grid-template-columns:1fr 1.3fr 1fr 1fr; gap:8px; }
+.cabbar .muscard .musctl button { min-height:52px; font-size:22px; border-color:rgba(95,227,255,.45); background:#0c1a2e; color:#bff6ff; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1; }
+.cabbar .muscard .musctl button small { font-size:10px; }
+.cabbar .muscard .musctl .pp { background:#123a5c; font-size:26px; }
+.cabbar .muscard .musctl .shuf.on, .mplayer .shuf.on, .mfull .shuf.on { background:#3a2a08; border-color:#f0c26a; color:#ffe2a8; }
+.cabbar .muscard .muslg { display:flex; gap:6px; }
+.cabbar .muscard .muslg button { flex:1; min-height:34px; font-size:12px; border-color:rgba(95,227,255,.3); background:#08121f; color:#9fc6d8; }
+.cabbar .muscard .muslg button.on { background:#123a5c; color:#fff; border-color:#5fe3ff; }
