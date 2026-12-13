@@ -222,6 +222,14 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const r = await Promise.resolve(hooks.onSay(trip.id, url, text, signal)).catch(() => false);
     return r !== false;
   };
+  /* 演出 (到着・出発・Starlink など) が始まるとき: 道案内の声・AI の声を止める。
+     スマホは少し遅れて鳴ることがあるので、iPad では話し終わった声でも 7 秒以内ならスマホ側を止める (声が重ならないように) */
+  let tailCtl: AbortController | null = null, tailAt = 0;
+  function hush() {
+    cancelCurrentVoice?.();
+    if (tailCtl && Date.now() - tailAt < 7000) tailCtl.abort(); tailCtl = null;
+    try { ai.hush(); } catch { /* AI がまだ無い */ }
+  }
   const say = (k: string) => {
     const voiceTrip = trip;
     voiceN++;
@@ -255,7 +263,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
         voice.onloadedmetadata = () => { if (Number.isFinite(voice.duration) && voice.duration > 0) arm(voice.duration * 1000 + 5000); };
         arm(60000); voice.src = src(k); playSafe(voice, () => ac(), () => finish(true));
       });
-      } finally { if (cancelCurrentVoice === cancel) cancelCurrentVoice = null; }
+      } finally { if (cancelCurrentVoice === cancel) cancelCurrentVoice = null; tailCtl = controller; tailAt = Date.now(); }
     }).then(() => { voiceN = Math.max(0, voiceN - 1); });
     return Q;
   };
@@ -870,7 +878,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let aiQuiet = false, aiHumor = false, startedAt = 0, npId: string | null = null;
   const arriveNew = () => { if ((window as any).__CAB_LITE) return true; try { return localStorage.getItem("cabArrive") !== "old"; } catch { return true; } }; // スマホだけのときは、いつも演出あり
   let gInfo: { name: string | null; flight: string | null; pax: number | null; dep?: string | null } | null = null;
-  const air = createAirport({ host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
+  const air = createAirport({ hush: () => hush(), host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
     root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || phoneTransitOn() || nearArr(),

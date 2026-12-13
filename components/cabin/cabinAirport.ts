@@ -14,6 +14,8 @@ const GUIDE_L: Record<GLang, string> = { zh: "zh-hans", ja: "ja", en: "en", ko: 
 
 export interface AirportCtx {
   host: () => HTMLElement;               // 重ねる場所 (.stage)
+  /** 演出が始まる直前: 送迎画面の声 (道案内・AI) を止める (重ねない) */
+  hush?: () => void;
   lang: () => GLang;
   ac: () => AudioContext | null;          // iPad アプリの AudioContext (タップで解錠済み)
   duck: (sec: number) => void;            // スマホの音楽を小さくする (秒)
@@ -53,6 +55,7 @@ export function createAirport(c: AirportCtx) {
   }
   /** 演出ごとに新しい iframe (前の演出のメモリを持ち越さない) */
   function frame() {
+    try { c.hush?.(); } catch { /* */ }
     mount(); if (!el) return null;
     if (!fr) { fr = document.createElement("iframe"); fr.title = "airport"; fr.allow = "autoplay"; el.insertBefore(fr, el.firstChild); }
     return fr;

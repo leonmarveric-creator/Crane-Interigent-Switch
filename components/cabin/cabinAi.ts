@@ -49,7 +49,7 @@ export interface AiCtx {
   holo: () => void;                // 地図の枠にホログラム (お父さんのスマホのボタン)
   airport: (c: string) => void;    // ✈ 空港案内 (比較 / 降りたあとの道順) を iPad に重ねる
 }
-export interface Ai { dispose(): void; /** 旅立ちモードのお知らせ (お見送りの出発の演出のあと)。kix = 関空へ直接 */ depMode(kix: boolean, onStart?: () => void): Promise<boolean>; /** 1 号車の出発シーケンスが忘れ物チェックを話すので、出発のひと言と「お部屋に忘れ物は？」を済んだことにする */ departDone(): void; tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; arrivalPending(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
+export interface Ai { dispose(): void; /** 演出が始まるとき: 話している声 (と、スマホで少し遅れて鳴っている声) を止める */ hush(): void; /** 旅立ちモードのお知らせ (お見送りの出発の演出のあと)。kix = 関空へ直接 */ depMode(kix: boolean, onStart?: () => void): Promise<boolean>; /** 1 号車の出発シーケンスが忘れ物チェックを話すので、出発のひと言と「お部屋に忘れ物は？」を済んだことにする */ departDone(): void; tick(): void; /** BOOST の準備のセリフを必ず出す (話し終わったら戻る) */ prep(): Promise<boolean>; event(e: "arrive" | "song" | "boostEnd"): void; reset(): void; preload(): void; urls(): string[]; command(cmd: { c: string; n: number } | null): void; busy(): boolean; arrivalPending(): boolean; /** お父さんの指示 (乗車時のお部屋の準備など) を話す順番待ち */ waiting(): boolean; /** お見送りの出発: 忘れ物チェックを今すぐ (話し終わったら true) */ forgot(): Promise<boolean>; closeMenu(): void; unlock(): void }
 
 const rainy = (c: number) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
 const JST = (ms: number) => new Date(ms + 9 * 3600e3);
@@ -91,6 +91,13 @@ export function createAi(c: AiCtx): Ai {
     return speak(aiAudio(id, i), line, { duck: opt.duck, arrival: opt.arrival, credit: line.film ? `INSPIRED BY · ${line.film}` : undefined });
   }
   /** 1 つのセリフを話す (声 + 字幕)。st = パネルの右上の小さな文字 / credit = 映画の元ネタ (字幕が消えるまで出しておく) */
+  /* 演出が始まるとき: 話している声を止める。スマホは少し遅れて鳴っていることがあるので、話し終わって 7 秒以内の声もスマホで止める (声が重ならないように) */
+  let tailCtl: AbortController | null = null, tailAt = 0;
+  function hush() {
+    if (tailCtl && Date.now() - tailAt < 7000) tailCtl.abort(); tailCtl = null;
+    if (!speaking) return;
+    remoteAbort?.abort(); remoteAbort = null; stopVoice(el); finishVoice?.();
+  }
   async function speak(url: string, line: Record<GLang, string>, opt: { duck?: boolean; st?: string; credit?: string; arrival?: boolean } = {}) {
     if (!life.active || speaking) return false;
     const session = voiceSession;
@@ -144,6 +151,7 @@ export function createAi(c: AiCtx): Ai {
       el.onloadedmetadata = () => { if (Number.isFinite(el.duration) && el.duration > 0) arm(Math.max(20000, el.duration * 1000 + 5000)); };
       arm(20000); el.src = blobs[url] || url; playSafe(el, () => c.ac(), end);
     });
+    tailCtl = controller; tailAt = Date.now();
     if (!isCurrent(session)) return false;
     // 字幕は話し終わってもしばらく残す (読むのがゆっくりな人のために・長い文ほど長く)
     const my = ++subTok, hold = Math.min(9000, 3500 + [...line[lang]].length * (lang === "en" ? 25 : 60));
@@ -450,5 +458,5 @@ export function createAi(c: AiCtx): Ai {
     src?.disconnect(); an?.disconnect();
     Object.values(blobs).forEach((url) => URL.revokeObjectURL(url));
   }
-  return { dispose, depMode, departDone: () => { done.add("depart"); done.add("outCheck"); }, tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, arrivalPending: () => arrivalActive && arrivalTrip === c.state().tripId, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
+  return { dispose, hush, depMode, departDone: () => { done.add("depart"); done.add("outCheck"); }, tick, event, prep, reset, preload, urls, command, forgot, waiting: () => cmdWait > 0, busy: () => speaking, arrivalPending: () => arrivalActive && arrivalTrip === c.state().tripId, closeMenu, unlock: () => unlockAudio(el, urls()[0]) };
 }
