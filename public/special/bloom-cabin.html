@@ -161,8 +161,13 @@ const D={wel:()=>{closeAll();$("ovWel").classList.add("on");burst=90;setTimeout(
  sat:()=>air("/cabin/air/satlink2.html?l=ja&theme=bloom"),
  wcf:()=>air("/cabin/air/welcome.html?l=ja&nm=Kaku&cc=JP&np=1&theme=bloom"),
  arr:()=>{closeAll();$("ovArr").classList.add("on");burst=120},close:closeAll};
-document.querySelectorAll("#demo .ls button").forEach(b=>b.onclick=()=>{D[b.dataset.d]();$("demo").classList.remove("open")});$("dTg").onclick=()=>$("demo").classList.toggle("open");
+document.querySelectorAll("#demo .ls button").forEach(b=>b.onclick=()=>{unlock();D[b.dataset.d]();$("demo").classList.remove("open")});$("dTg").onclick=()=>$("demo").classList.toggle("open");
+document.addEventListener("pointerdown",unlock,{once:true});
 document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(o.id!=="ovHolo")o.classList.remove("on"),stopBridge()}));
+// 音: iPad / iPhone は指で触れたときにしか音を出せないので、DEMO を押した瞬間に AudioContext を用意して演出ページに渡す
+//   (演出ページは parent.__cabAC を使う。これが無いと iPad では音の準備で止まって、画面が始まらない)
+function unlock(){try{if(!window.__cabAC){const C=window.AudioContext||window.webkitAudioContext;window.__cabAC=new C()}window.__cabAC.resume();const b=window.__cabAC.createBuffer(1,1,22050),n=window.__cabAC.createBufferSource();n.buffer=b;n.connect(window.__cabAC.destination);n.start(0)}catch(_){}}
+const BUF={};async function playUrl(u,vol){const ac=window.__cabAC;if(!ac)return;try{if(!BUF[u])BUF[u]=fetch(u).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ng)=>ac.decodeAudioData(b,ok,ng)));const buf=await BUF[u];const n=ac.createBufferSource(),g=ac.createGain();g.gain.value=vol;n.buffer=buf;n.connect(g).connect(ac.destination);n.start();AU.push({pause:()=>{try{n.stop()}catch(_){}}})}catch(_){}}
 // 送迎画面の演出 (衛星リンク・WELCOME など) を、ブルームの色で全画面に (本番と同じページに ?theme=bloom を付けるだけ)
 function air(src){closeAll();const f=document.createElement("iframe");f.src=src;f.allow="autoplay";$("ovHolo").appendChild(f);$("ovHolo").classList.add("on")}
 window.__cabAirDone=()=>setTimeout(closeAll,1200);
@@ -171,7 +176,7 @@ window.__cabWifi=(()=>{const n=25;let m="";for(let y=0;y<n;y++)for(let x=0;x<n;x
 // 部屋紹介のホログラムとのやりとり (本番の送迎画面と同じ: ready → start、声・効果音はこちらで鳴らす)
 let HF=null;const AU=[];addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.holo!==1||!HF||e.source!==HF.contentWindow)return;const m=e.data;
  if(m.ready)HF.contentWindow.postMessage({holo:1,start:1,room:"matsu",lang:"ja",ac:"cool",theme:"bloom",eta:20},location.origin);
- else if(m.say||m.sfx){try{const a=new Audio("/cabin/audio/"+(m.say||m.sfx)+".mp3");a.volume=m.sfx?.75:1;a.play().catch(()=>{});AU.push(a)}catch(_){}}
+ else if(m.say||m.sfx){playUrl("/cabin/audio/"+(m.say||m.sfx)+".mp3",m.sfx?.75:1)}
  else if(m.end){setTimeout(closeAll,600)}});
 // ---- 橋の花道 ----
 let braf=0;function stopBridge(){cancelAnimationFrame(braf)}
