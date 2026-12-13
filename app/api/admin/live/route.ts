@@ -69,7 +69,7 @@ export async function GET() {
     for (const p of Object.keys(parts) as Part[]) if (!has.includes(p)) delete parts[p];
     const occ = occupancy(resv.filter((x) => (x.assigned_room_id || x.room_id) === r.id), now);
     const cr = cur.get(r.id);
-    return { id: r.id, slug: String(r.slug), name: c.kanji && /[㐀-鿿]/.test(c.kanji) ? c.kanji : String(r.display_name || r.slug), holo: holoRoomOf(c), occ, parts, has, alert: needsAlert(occ, parts), guest: cr ? gs[cr.id] ?? null : null,
+    return { id: r.id, slug: String(r.slug), name: c.kanji && /[㐀-鿿]/.test(c.kanji) ? c.kanji : String(r.display_name || r.slug), holo: holoRoomOf(c), bld: /2/.test(String(r.building || "")) ? 2 : 1, holo2: /2/.test(String(r.building || "")) ? String(r.slug).replace(/^room-/, "") : null, occ, parts, has, alert: needsAlert(occ, parts), guest: cr ? gs[cr.id] ?? null : null,
       stay: cr ? { in: cr.check_in, out: cr.late_checkout_at || cr.check_out, name: (cr.guest_name || cr.entrance_name || null) as string | null } : null };
   });
   out.sort((a, b) => (a.holo ? ["haru", "natsu", "aki", "fuyu"].indexOf(a.holo) : 9) - (b.holo ? ["haru", "natsu", "aki", "fuyu"].indexOf(b.holo) : 9) || a.slug.localeCompare(b.slug));
