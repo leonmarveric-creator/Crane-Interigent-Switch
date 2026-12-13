@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- 車内 iPad (HIROSHI DRIVE) の部屋紹介ホログラム・Crane Nest 2 版 (約 46 秒)。1 号館 (index.html + holo.js) と同じ流れ・同じ受け渡し。
      音はこのページでは鳴らさず、親に「この声 / この効果音」と知らせて iPhone から流す (声 = /cabin/audio/holo/c2_*.mp3 ほか、効果音 = sfx-c2*.mp3)。
-     建物の形は public/holo/building2.html と同じ。単体で開くと確認用 (?room=matsu|take|hayashi|ume|ni&lang=ja&ac=cool|heat|none、タップで音つき) --><html lang="ja"><head><script>/* ホログラムの画質: q=std (そのまま) / lite (画質 1 倍) / ul (画質 0.6 倍・30 コマ・光のにじみ無し)。window.__Q か URL の q */
+     theme=bloom (スペシャルゲスト・ブルーム) は花びらとローズゴールド・やさしい声 (b_*.mp3 / sfx-b*.mp3)。
+     建物の形は public/holo/building2.html と同じ。単体で開くと確認用 (?room=matsu|take|hayashi|ume|ni&lang=ja&ac=cool|heat|none&theme=bloom、タップで音つき) --><html lang="ja"><head><script>/* ホログラムの画質: q=std (そのまま) / lite (画質 1 倍) / ul (画質 0.6 倍・30 コマ・光のにじみ無し)。window.__Q か URL の q */
 (function(){var s=(window.__Q||location.search||"")+"",m=s.match(/[?&]q=(std|lite|ul)/),q=m?m[1]:(/[?&](lite|lt)=?1?/.test(s)?"lite":"std");window.__HQ=q;
  var X=/[?&]xs=1/.test(s);if(q!=="std"){var pr=X?0.7:q==="ul"?0.6:1;try{Object.defineProperty(window,"devicePixelRatio",{get:function(){return pr},configurable:true})}catch(e){}
   var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(t)){o=Object.assign({},o||{},{antialias:false,powerPreference:"low-power"})}return gc.call(this,t,o)}}
@@ -143,6 +144,8 @@ body{background:var(--void);color:var(--ink);font-family:var(--jp)}
 @media (max-width:640px){#sys{display:none}#subJa{font-size:13.5px}}
 #roomCard{bottom:calc(120px + env(safe-area-inset-bottom,0px))}#sub{bottom:24px}#ticker{display:none}
 #reticle .lbl{top:calc(100% - 34px)}
+
+
 </style></head><body>
 <div id="app"></div>
 <div class="fx"></div>
@@ -298,7 +301,7 @@ const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search);
 const PAR=window.parent!==window?window.parent:null,post=m=>{try{PAR&&PAR.postMessage({holo:1,...m},location.origin)}catch(_){}};
 const EN={matsu:"MATSU",take:"TAKE",hayashi:"HAYASHI",ume:"UME",ni:"NI"};
 const DT={boot:0,scan:3,orbit:10,explode:16,focus:21,route:24.5,room:30,welcome:38,end:46};
-let LANG="ja",ACM="cool",ETA=null,ROOM="matsu",TR=null,TF=1,run=false,t0=0;
+let LANG="ja",ACM="cool",ETA=null,ROOM="matsu",TR=null,TF=1,run=false,t0=0,BLOOM=false;
 // ---- 字幕 (声は英語。字幕は選んだ言語 + 小さく英語) ----
 const ZG={boot:{ja:"ASTRAEA\u3001\u8D77\u52D5\u3002\u30DB\u30ED\u30B0\u30E9\u30E0\u306E\u6295\u5F71\u3092\u59CB\u3081\u307E\u3059\u3002",zh:"ASTRAEA \u542F\u52A8\u3002\u5F00\u59CB\u5168\u606F\u6295\u5F71\u3002",ko:"ASTRAEA \uAC00\uB3D9. \uD640\uB85C\uADF8\uB7A8 \uD22C\uC601\uC744 \uC2DC\uC791\uD569\uB2C8\uB2E4.",en:"ASTRAEA online. Initializing holographic projection."},scan:{ja:"Crane Nest \u3092\u6295\u5F71\u4E2D\u30022 \u968E\u5EFA\u3066\u3001\u30B2\u30B9\u30C8\u30EB\u30FC\u30E0\u306F 4 \u90E8\u5C4B\u3067\u3059\u3002",zh:"\u6B63\u5728\u6295\u5F71 Crane Nest\u3002\u4E24\u5C42\u697C\uFF0C\u5171\u56DB\u95F4\u5BA2\u623F\u3002",ko:"Crane Nest \uD22C\uC601 \uC911. 2\uCE35 \uAC74\uBB3C, \uAC1D\uC2E4\uC740 4\uAC1C\uC785\uB2C8\uB2E4.",en:"Projecting Crane Nest. Two floors. Four guest rooms."},orbit:{ja:"\u69CB\u9020\u3092\u56FA\u5B9A\u3002\u304A\u90E8\u5C4B\u306E\u8A2D\u5099\u3092\u30B9\u30AD\u30E3\u30F3\u3057\u3066\u3044\u307E\u3059\u3002",zh:"\u7ED3\u6784\u9501\u5B9A\u3002\u6B63\u5728\u626B\u63CF\u623F\u95F4\u8BBE\u5907\u3002",ko:"\uAD6C\uC870 \uACE0\uC815. \uAC1D\uC2E4 \uC124\uBE44\uB97C \uC2A4\uCE94\uD558\uACE0 \uC788\uC2B5\uB2C8\uB2E4.",en:"Structure locked. Scanning room systems."},explode:{ja:"\u30D5\u30ED\u30A2\u3092\u5206\u96E2\u3057\u307E\u3059\u3002",zh:"\u5206\u79BB\u697C\u5C42\u3002",ko:"\uCE35\uC744 \uBD84\uB9AC\uD569\uB2C8\uB2E4.",en:"Separating floors."},f_haru:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u6625\u300D\u30011 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u6625\u300D\uFF0C\u5728\u4E00\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u6625(\uD558\uB8E8)\u300D, 1\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Haru. First floor."},f_natsu:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u590F\u300D\u30012 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u590F\u300D\uFF0C\u5728\u4E8C\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u590F(\uB098\uCE20)\u300D, 2\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Natsu. Second floor."},f_aki:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u79CB\u300D\u30012 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u79CB\u300D\uFF0C\u5728\u4E8C\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u79CB(\uC544\uD0A4)\u300D, 2\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Aki. Second floor."},f_fuyu:{ja:"\u898B\u3064\u3051\u307E\u3057\u305F\u3002\u3042\u306A\u305F\u306E\u304A\u90E8\u5C4B\u306F\u300C\u51AC\u300D\u30012 \u968E\u3067\u3059\u3002",zh:"\u5DF2\u9501\u5B9A\u3002\u60A8\u7684\u623F\u95F4\u662F\u300C\u51AC\u300D\uFF0C\u5728\u4E8C\u697C\u3002",ko:"\uCC3E\uC558\uC2B5\uB2C8\uB2E4. \uACE0\uAC1D\uB2D8\uC758 \uAC1D\uC2E4\uC740 \u300C\u51AC(\uD6C4\uC720)\u300D, 2\uCE35\uC785\uB2C8\uB2E4.",en:"Target acquired. Your room, Fuyu. Second floor."},r1:{ja:"\u30EB\u30FC\u30C8\u3092\u8868\u793A\u3002\u7384\u95A2\u3092\u5165\u3063\u3066\u3001\u5DE6\u304C\u304A\u90E8\u5C4B\u3067\u3059\u3002",zh:"\u663E\u793A\u8DEF\u7EBF\u3002\u8FDB\u95E8\u540E\uFF0C\u5DE6\u8FB9\u5C31\u662F\u60A8\u7684\u623F\u95F4\u3002",ko:"\uACBD\uB85C \uD45C\uC2DC. \uD604\uAD00\uC73C\uB85C \uB4E4\uC5B4\uAC00\uBA74 \uC67C\uCABD\uC774 \uAC1D\uC2E4\uC785\uB2C8\uB2E4.",en:"Plotting your route. Through the entrance, and your door is on the left."},r2:{ja:"\u30EB\u30FC\u30C8\u3092\u8868\u793A\u3002\u7384\u95A2\u304B\u3089\u968E\u6BB5\u3092\u4E0A\u304C\u3063\u3066\u3001\u307E\u3063\u3059\u3050\u304A\u90E8\u5C4B\u3078\u3002",zh:"\u663E\u793A\u8DEF\u7EBF\u3002\u4ECE\u7384\u5173\u4E0A\u697C\u68AF\uFF0C\u76F4\u8D70\u5230\u60A8\u7684\u623F\u95F4\u3002",ko:"\uACBD\uB85C \uD45C\uC2DC. \uD604\uAD00\uC5D0\uC11C \uACC4\uB2E8\uC744 \uC62C\uB77C \uACE7\uC7A5 \uAC1D\uC2E4\uB85C.",en:"Plotting your route. Entrance, up the stairs, then straight to your door."},room_cool:{ja:"\u30A8\u30A2\u30B3\u30F3\u304C 26\u2103 \u3067\u304A\u90E8\u5C4B\u3092\u51B7\u3084\u3057\u3066\u3044\u307E\u3059\u3002\u9375\u3092\u958B\u3051\u305F\u77AC\u9593\u306B\u660E\u304B\u308A\u304C\u3064\u304D\u307E\u3059\u3002",zh:"\u7A7A\u8C03\u6B63\u4EE5 26\u2103 \u4E3A\u623F\u95F4\u964D\u6E29\u3002\u5F00\u9501\u7684\u77AC\u95F4\uFF0C\u706F\u5C31\u4F1A\u4EAE\u3002",ko:"\uC5D0\uC5B4\uCEE8\uC774 26\u2103\uB85C \uAC1D\uC2E4\uC744 \uC2DD\uD788\uACE0 \uC788\uC2B5\uB2C8\uB2E4. \uBB38\uC744 \uC5EC\uB294 \uC21C\uAC04 \uBD88\uC774 \uCF1C\uC9D1\uB2C8\uB2E4.",en:"The air conditioning is already cooling your room to 26\xB0C. Your light will come on the moment you unlock the door."},room_heat:{ja:"\u30A8\u30A2\u30B3\u30F3\u304C 24\u2103 \u3067\u304A\u90E8\u5C4B\u3092\u6696\u3081\u3066\u3044\u307E\u3059\u3002\u9375\u3092\u958B\u3051\u305F\u77AC\u9593\u306B\u660E\u304B\u308A\u304C\u3064\u304D\u307E\u3059\u3002",zh:"\u7A7A\u8C03\u6B63\u4EE5 24\u2103 \u4E3A\u623F\u95F4\u4F9B\u6696\u3002\u5F00\u9501\u7684\u77AC\u95F4\uFF0C\u706F\u5C31\u4F1A\u4EAE\u3002",ko:"\uC5D0\uC5B4\uCEE8\uC774 24\u2103\uB85C \uAC1D\uC2E4\uC744 \uB370\uC6B0\uACE0 \uC788\uC2B5\uB2C8\uB2E4. \uBB38\uC744 \uC5EC\uB294 \uC21C\uAC04 \uBD88\uC774 \uCF1C\uC9D1\uB2C8\uB2E4.",en:"The air conditioning is already warming your room to 24\xB0C. Your light will come on the moment you unlock the door."},room_none:{ja:"\u304A\u90E8\u5C4B\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u3059\u3002\u9375\u3092\u958B\u3051\u305F\u77AC\u9593\u306B\u660E\u304B\u308A\u304C\u3064\u304D\u307E\u3059\u3002",zh:"\u623F\u95F4\u5DF2\u51C6\u5907\u597D\u3002\u5F00\u9501\u7684\u77AC\u95F4\uFF0C\u706F\u5C31\u4F1A\u4EAE\u3002",ko:"\uAC1D\uC2E4 \uC900\uBE44\uAC00 \uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uBB38\uC744 \uC5EC\uB294 \uC21C\uAC04 \uBD88\uC774 \uCF1C\uC9D1\uB2C8\uB2E4.",en:"Your room is ready. Your light will come on the moment you unlock the door."},welcome:{ja:"\u3059\u3079\u3066\u306E\u6E96\u5099\u304C\u6574\u3044\u307E\u3057\u305F\u3002Crane Nest \u3078\u3088\u3046\u3053\u305D\u3002",zh:"\u4E00\u5207\u51C6\u5907\u5C31\u7EEA\u3002\u6B22\u8FCE\u6765\u5230 Crane Nest\u3002",ko:"\uBAA8\uB4E0 \uC900\uBE44\uAC00 \uB05D\uB0AC\uC2B5\uB2C8\uB2E4. Crane Nest\uC5D0 \uC624\uC2E0 \uAC83\uC744 \uD658\uC601\uD569\uB2C8\uB2E4.",en:"All systems ready. Welcome to Crane Nest."}};
 const KO={matsu:"松(마츠)",take:"竹(다케)",hayashi:"林(하야시)",ume:"梅(우메)",ni:"荷(니)"};
@@ -310,6 +313,13 @@ Object.assign(ZG,{c2_scan:{ja:"Crane Nest 2 を投影中。2 階建て、ゲス�
  c2_r_ume:{ja:"ルートを表示。玄関から階段を上がって右、すぐのお部屋です。",zh:"显示路线。从玄关上楼梯后右转，就在前面。",ko:"경로를 표시합니다. 현관에서 계단을 올라 오른쪽, 바로 앞이 객실입니다.",en:"Plotting your route. Entrance, up the stairs, then right. Your door is just ahead."},
  c2_r_ni:{ja:"ルートを表示。玄関から階段を上がって右、突き当たりがお部屋です。",zh:"显示路线。从玄关上楼梯后右转，走到尽头就是您的房间。",ko:"경로를 표시합니다. 현관에서 계단을 올라 오른쪽, 막다른 곳이 객실입니다.",en:"Plotting your route. Entrance, up the stairs, then right, all the way to the end."}});
 [["matsu","松",1,"Matsu"],["take","竹",1,"Take"],["hayashi","林",2,"Hayashi"],["ume","梅",2,"Ume"],["ni","荷",2,"Ni"]].forEach(([k,j,f,e])=>ZG["c2_f_"+k]={ja:`見つけました。あなたのお部屋は「${j}」、${f} 階です。`,zh:`已锁定。您的房间是「${j}」，在${f===1?"一":"二"}楼。`,ko:`찾았습니다. 고객님의 객실은 「${KO[k]}」, ${f}층입니다.`,en:`Target acquired. Your room, ${e}. ${f===1?"First":"Second"} floor.`});
+Object.assign(ZG,{b_boot:{ja:"こんにちは、ようこそ。あなたのために、特別な準備をしていました。",zh:"您好，欢迎光临。我为您准备了一些特别的东西。",ko:"안녕하세요, 어서 오세요. 당신을 위해 특별한 준비를 해 두었어요.",en:"Hello, and welcome. I've been preparing something special, just for you."},
+ b_scan:{ja:"ここが Crane Nest 2。今夜の、あなたの日本のおうちです。",zh:"这里是 Crane Nest 2，今晚您在日本的家。",ko:"여기가 Crane Nest 2. 오늘 밤, 당신의 일본 집이에요.",en:"This is Crane Nest Two. Your little home in Japan, for tonight."},
+ b_orbit:{ja:"すべてを、あなたの到着に合わせて整えています。",zh:"每一个细节，都为您的到来准备好了。",ko:"모든 것을 당신의 도착에 맞춰 준비하고 있어요.",en:"Every detail, made ready for your arrival."},
+ b_explode:{ja:"中をお見せしますね。",zh:"带您看看里面吧。",ko:"안을 보여 드릴게요.",en:"Let me show you inside."},
+ b_f_matsu:{ja:"こちらです。あなたのお部屋は「松」、1 階です。",zh:"就是这里。您的房间是「松」，在一楼。",ko:"바로 여기예요. 당신의 객실은 「松(마츠)」, 1층이에요.",en:"And here it is. Your room, Matsu, on the first floor."},
+ b_room_cool:{ja:"お部屋はもう涼しく、快適です。ドアを開けた瞬間、灯りがやさしくお迎えします。",zh:"房间已经凉爽舒适。打开门的那一刻，灯光会温柔地迎接您。",ko:"객실은 이미 시원하고 쾌적해요. 문을 여는 순간, 불빛이 부드럽게 맞이해 드릴 거예요.",en:"Your room is already cool and comfortable. The lights will softly welcome you, the moment you open the door."},
+ b_welcome:{ja:"来てくださって、本当にうれしいです。Crane Nest 2 へようこそ。",zh:"非常高兴您能来。欢迎来到 Crane Nest 2。",ko:"와 주셔서 정말 기뻐요. Crane Nest 2에 오신 것을 환영해요.",en:"We're so happy you're here. Welcome to Crane Nest Two."}});
 const sub=$("sub");let subT=0;
 function say(k){post({say:"holo/"+k});const z=ZG[k]||{};const tx=z[LANG]||z.en||"";$("subJa").textContent=tx;$("subEn").textContent=LANG==="en"?"":(z.en||"");sub.classList.add("on");clearTimeout(subT);subT=setTimeout(()=>sub.classList.remove("on"),1200+tx.length*(LANG==="en"?70:190));local("holo/"+k)}
 function sfx(k){post({sfx:"holo/sfx-"+k});local("holo/sfx-"+k)}
@@ -318,13 +328,15 @@ let LOC=false;function local(k){if(!LOC)return;try{const a=new Audio("/cabin/aud
 // 声のリング
 const vr=$("vring"),vx=vr.getContext("2d"),vb=new Uint8Array(128);
 function ring(e){const w=vr.width,c=w/2;vx.clearRect(0,0,w,w);const on=sub.classList.contains("on");for(let r=0;r<vb.length;r++)vb[r]=on?Math.max(0,150+90*Math.sin(e*13+r*.7)*Math.sin(e*5.3+r*.21)-r*2):0;let s=0;for(let r=2;r<40;r++)s+=vb[r];s/=38*255;vx.lineCap="round";
- for(let r=0;r<64;r++){const o=r/64*Math.PI*2-Math.PI/2,a=vb[2+(r<32?r:63-r)]/255,l=w*.3,cc=l+4+a*w*.17;vx.strokeStyle=`rgba(143,230,255,${.25+a*.75})`;vx.lineWidth=2;vx.beginPath();vx.moveTo(c+Math.cos(o)*l,c+Math.sin(o)*l);vx.lineTo(c+Math.cos(o)*cc,c+Math.sin(o)*cc);vx.stroke()}
- vx.strokeStyle="rgba(72,200,255,.8)";vx.lineWidth=1.5;vx.beginPath();vx.arc(c,c,w*.24,e*1.4,e*1.4+Math.PI*1.4);vx.stroke();vx.fillStyle=`rgba(143,230,255,${.25+s*2.5})`;vx.beginPath();vx.arc(c,c,w*(.1+s*.3),0,Math.PI*2);vx.fill()}
+ for(let r=0;r<64;r++){const o=r/64*Math.PI*2-Math.PI/2,a=vb[2+(r<32?r:63-r)]/255,l=w*.3,cc=l+4+a*w*.17;vx.strokeStyle=BLOOM?`rgba(255,214,220,${.25+a*.75})`:`rgba(143,230,255,${.25+a*.75})`;vx.lineWidth=2;vx.beginPath();vx.moveTo(c+Math.cos(o)*l,c+Math.sin(o)*l);vx.lineTo(c+Math.cos(o)*cc,c+Math.sin(o)*cc);vx.stroke()}
+ vx.strokeStyle=BLOOM?"rgba(240,170,180,.8)":"rgba(72,200,255,.8)";vx.lineWidth=1.5;vx.beginPath();vx.arc(c,c,w*.24,e*1.4,e*1.4+Math.PI*1.4);vx.stroke();vx.fillStyle=BLOOM?`rgba(255,214,220,${.25+s*2.5})`:`rgba(143,230,255,${.25+s*2.5})`;vx.beginPath();vx.arc(c,c,w*(.1+s*.3),0,Math.PI*2);vx.fill()}
 // ---- 文字のデコード ----
 const GL="ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+<>/\\";
 function decode(el,txt,dur){dur=dur||.55;const s0=performance.now(),n=txt.length;el.__dec=s0;(function step(){if(el.__dec!==s0)return;const k=Math.min(1,(performance.now()-s0)/1000/dur);let o="";for(let i=0;i<n;i++){const c=txt[i];o+=(c===" "||i<k*n*1.15-2)?c:GL[(Math.random()*GL.length)|0]}el.textContent=o;if(k<1)requestAnimationFrame(step);else el.textContent=txt})()}
 // ---- 起動チェック・下の流れる文字 ----
+const SYSB=[["WARM LIGHT · 和の灯り","READY"],["ROOM CLIMATE","COMFORT"],["STARRY SKY · GALAXY","STANDBY"],["FLOWER PROTOCOL","ON"],["GUEST PROFILE","SPECIAL"],["WELCOME SEQUENCE","PREPARED"],["SMART LOCK","READY"]];
 const SYS=[["POWER CORE","OK"],["HOLO PROJECTOR ARRAY","OK"],["ELEVATION · FLOOR PLAN 1F/2F","LOADED"],["INTERIOR MODEL · CN2","LOADED"],["CLIMATE LINK · AC","ONLINE"],["LIGHT LINK · 和の灯り","ONLINE"],["SMART LOCK LINK","SECURE"]];
+const TICKB=["ASTRAEA // SPECIAL GUEST · BLOOM","PREPARED WITH CARE · FOR YOU","CRANE NEST 2 · IZUMISANO · OSAKA","SOFT LIGHT · STARRY SKY · YOUR ROOM","WELCOME HOME"];
 const TICK=["ASTRAEA // ARCHITECTURAL PROJECTION","SOURCE: ELEVATION · FLOOR PLAN 1F/2F · INTERIOR MODEL","CRANE NEST 2 · 2 FLOORS · 5 GUEST ROOMS · LOUNGE","ROUTING GUEST PATH · ENTRANCE → ROOM","ROOM SYSTEMS ONLINE · AC / LIGHT / LOCK"];
 // ---- 画面効果 (色のにじみ・粒子・周辺減光)。軽量のときは無し ----
 let ab=0;
@@ -386,21 +398,45 @@ function buildCard(){const LI={ja:0,en:1,zh:2,ko:3}[LANG]??1,r=TR.r,m2=(r[2]-r[0
  el("polygon",{points:F.poly.map(p=>p.join(",")).join(" "),fill:"rgba(72,200,255,.05)",stroke:"rgba(143,230,255,.45)","stroke-width":.04});
  F.parts.forEach(([t,q])=>{if(t==="hall")return;el("rect",{x:q[0],y:q[1],width:q[2]-q[0],height:q[3]-q[1],fill:"none",stroke:"rgba(143,230,255,.3)","stroke-width":.03,"stroke-dasharray":t==="stair"?".12 .08":"none"})});
  F.rooms.forEach(q=>{const[x0,z0,x1,z1]=q.r,me=q.k===ROOM;el("rect",{x:x0,y:z0,width:x1-x0,height:z1-z0,fill:me?"rgba(255,179,71,.28)":"rgba(72,200,255,.05)",stroke:me?"#ffb347":"rgba(143,230,255,.55)","stroke-width":me?.07:.03});if(me){const t=el("text",{x:(x0+x1)/2,y:(z0+z1)/2+.32,"text-anchor":"middle","font-size":.9,fill:"#ffd59a"});t.textContent=q.n}})}
+// ---- ブルーム (スペシャルゲスト): ローズゴールドと花びら ----
+let PET=null,BASE=[.28,.78,1],FOCC=[1,.7,.28];
+function applyBloom(){if(BLOOM)return;BLOOM=true;document.documentElement.classList.add("bloom");BASE=[1,.74,.8];FOCC=[1,.86,.66];
+ document.querySelectorAll("style").forEach(st=>{st.textContent=st.textContent.replace(/72,200,255/g,"240,170,180").replace(/143,230,255/g,"255,214,220").replace(/120,210,255/g,"250,190,200").replace("--holo:#48c8ff","--holo:#f0aab4").replace("--holo2:#8fe6ff","--holo2:#ffd6dc").replace("--gold:#ffb347","--gold:#ffc49a").replace("--green:#7dffb2","--green:#ffe3a6")});
+ document.querySelectorAll("svg [stroke],svg[stroke]").forEach(e=>{const v=(e.getAttribute("stroke")||"").toLowerCase();if(v==="#48c8ff")e.setAttribute("stroke","#f0aab4");else if(v==="#8fe6ff")e.setAttribute("stroke","#ffd6dc");else if(v==="#ffb347")e.setAttribute("stroke","#ffc49a")});
+ document.querySelector(".tl small").textContent="ASTRAEA · SPECIAL GUEST";
+ const hsl={};sc.traverse(m=>{const ms=Array.isArray(m.material)?m.material:m.material?[m.material]:[];ms.forEach(M=>{
+  const tint=c=>{c.getHSL(hsl);if(hsl.h>.42&&hsl.h<.7&&hsl.s>.2)c.setHSL(.965,Math.min(1,hsl.s*.55),Math.min(.86,hsl.l*1.06))};
+  if(M.color)tint(M.color);if(M.uniforms){for(const k in M.uniforms){const v=M.uniforms[k].value;if(v&&v.isColor)tint(v)}}
+  if(M.fragmentShader){const f=M.fragmentShader.replace(/vec3\(\.28,\.78,1\.\)/g,"vec3(1.,.74,.8)").replace(/vec3\(\.32,\.8,1\.\)/g,"vec3(1.,.78,.82)").replace(/vec3\(\.25,\.75,1\.\)/g,"vec3(1.,.72,.78)").replace(/vec4\(\.3,\.8,1\.,/g,"vec4(1.,.76,.8,");if(f!==M.fragmentShader){M.fragmentShader=f;M.needsUpdate=true}}})});
+ // 花びら
+ const cv=document.createElement("canvas");cv.width=cv.height=64;const x=cv.getContext("2d");x.translate(32,32);x.rotate(-.5);const g=x.createRadialGradient(0,-4,2,0,0,28);g.addColorStop(0,"rgba(255,240,246,1)");g.addColorStop(.6,"rgba(255,170,205,.9)");g.addColorStop(1,"rgba(255,120,175,0)");x.fillStyle=g;x.beginPath();x.moveTo(0,26);x.bezierCurveTo(22,10,18,-18,4,-24);x.lineTo(0,-18);x.lineTo(-4,-24);x.bezierCurveTo(-18,-18,-22,10,0,26);x.fill();
+ const N=window.__HQ==="std"?420:160,pp=new Float32Array(N*3),G=new T.BufferGeometry();G.setAttribute("position",new T.BufferAttribute(pp,3));
+ const st=[];for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=7+Math.random()*3;pp[i*3]=Math.cos(a)*r;pp[i*3+1]=Math.random()*8;pp[i*3+2]=Math.sin(a)*r;st.push({a,r,y:pp[i*3+1],s:.3+Math.random()*.7,q:PER[(Math.random()*PER.length)|0],u:Math.random(),o:Math.random()*6})}
+ const pm=new T.PointsMaterial({map:new T.CanvasTexture(cv),size:.5,transparent:true,opacity:.95,depthWrite:false,color:0xffd0dc,alphaTest:.02});PET={pts:new T.Points(G,pm),st,N};root.add(PET.pts);
+ base.userData.pts.material.color.set(0xffd3e4)}
+function petals(t,e,hy,sc){if(!PET)return;const p=PET.pts.geometry.attributes.position.array;for(let i=0;i<PET.N;i++){const s=PET.st[i];let tx,ty,tz;
+  if(sc>0&&sc<1&&i%3!==2){// 走査中: 花びらが建物のふちへ集まり、建物を形づくる
+   const q=s.q;tx=q[0]+(q[2]-q[0])*s.u;tz=q[1]+(q[3]-q[1])*s.u;ty=Math.max(0,hy-.3-((i*13)%10)/10*1.2);const k=.05+.04*s.s;p[i*3]+=(tx-p[i*3])*k;p[i*3+1]+=(ty-p[i*3+1])*k;p[i*3+2]+=(tz-p[i*3+2])*k}
+  else{// ふだん: 建物のまわりをゆっくり舞い、少しずつ落ちていく
+   s.a+=.0025*(.6+s.s)*(t>38?3:1);const r=s.r+Math.sin(e*.5+s.o)*.6;tx=Math.cos(s.a)*r;tz=Math.sin(s.a)*r;s.y-=.006*s.s;if(t>38&&t<41)s.y+=.05*s.s;if(s.y<0)s.y=8+Math.random()*2;if(s.y>11)s.y=0;ty=s.y+Math.sin(e*1.3+s.o)*.15;
+   p[i*3]+=(tx-p[i*3])*.03;p[i*3+1]+=(ty-p[i*3+1])*.05;p[i*3+2]+=(tz-p[i*3+2])*.03}}
+ PET.pts.geometry.attributes.position.needsUpdate=true;PET.pts.material.opacity=.9*dn(t,1,3)}
 // ---- 部屋を決めて始める ----
 let others=[];
-function setup(o){ROOM=RM[o.room]&&!RM[o.room].lg?o.room:ROOM;LANG=["ja","zh","ko","en"].includes(o.lang)?o.lang:"en";ACM=["cool","heat","none"].includes(o.ac)?o.ac:"cool";ETA=o.eta??ETA;
+function setup(o){if(o.theme==="bloom")applyBloom();ROOM=RM[o.room]&&!RM[o.room].lg?o.room:ROOM;LANG=["ja","zh","ko","en"].includes(o.lang)?o.lang:"en";ACM=["cool","heat","none"].includes(o.ac)?o.ac:"cool";ETA=o.eta??ETA;
  TR=RM[ROOM];TF=TR.y<1?1:2;others=Object.values(RM).filter(x=>x!==TR);Object.values(RM).forEach(x=>{x.wall.base=x.wall.base||{a:x.wall.mat.uniforms.a.value,l:x.wall.ls.material.opacity}});
  pil.scale.set(Math.min(TR.w,TR.d)*.42,1,Math.min(TR.w,TR.d)*.42);pil.position.set(TR.cx,3.5,TR.cz);
- const big=$("big");big.querySelector("b").textContent="WELCOME TO CRANE NEST 2";big.querySelector("span").textContent={ja:"お部屋の準備ができています",zh:"您的房间已准备就绪",ko:"객실 준비가 완료되었습니다",en:"Your room is ready"}[LANG];
- buildCard();buildCallouts();$("sys").innerHTML="";fired.clear();t0=performance.now();run=true}
+ const big=$("big");big.querySelector("b").textContent=BLOOM?"WELCOME, SPECIAL GUEST":"WELCOME TO CRANE NEST 2";big.querySelector("small").textContent=BLOOM?"CRANE NEST 2 · FOR YOU":"ARRIVAL SEQUENCE COMPLETE";big.querySelector("span").textContent=(BLOOM?{ja:"あなたのためのお部屋が整いました",zh:"为您准备的房间已就绪",ko:"당신을 위한 객실이 준비되었어요",en:"Your room is ready, just for you"}:{ja:"お部屋の準備ができています",zh:"您的房间已准备就绪",ko:"객실 준비가 완료되었습니다",en:"Your room is ready"})[LANG];
+ makeCue();buildCard();buildCallouts();$("sys").innerHTML="";fired.clear();t0=performance.now();run=true}
 // ---- 時間割 (1 号館と同じ時刻) ----
 const fired=new Set();
-const CUE=[[.05,()=>{$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.012;sfx("c2boot")}],[.5,()=>say("boot")],
- ...SYS.map(([a,b],i)=>[.7+i*.42,()=>{const li=document.createElement("li");li.innerHTML=`<span>${a}</span><i></i><b>${b}</b>`;$("sys").appendChild(li);setTimeout(()=>li.classList.add("ok"),260)}]),
- [3,()=>sfx("c2scan")],[5.8,()=>say("c2_scan")],[9.6,()=>sfx("c2room")],[11.4,()=>say("orbit")],[15.55,()=>sfx("c2split")],[16.3,()=>say("explode")],[16.0,()=>{shake=.8;ab=.007;wave(FH+GAP+.35,0x8fe6ff);wave(.36,0x48c8ff,7)}],
- [21,()=>sfx("c2lock")],[22.3,()=>say("c2_f_"+ROOM)],[24.5,()=>sfx("c2route")],[26.1,()=>say("c2_r_"+ROOM)],[30,()=>{$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.006;sfx("c2room")}],[30.8,()=>say("room_"+ACM)],
- [38,()=>{sfx("c2welcome");ab=.005;wave(.36,0xffb347,11);decode($("big").querySelector("b"),"WELCOME TO CRANE NEST 2",1.1)}],[38.8,()=>say("c2_welcome")]];
-window.__CUE2=CUE.map(c=>c[0]);
+const S_=k=>BLOOM?{c2boot:"bboot",c2scan:"bscan",c2room:"broom",c2split:"bsplit",c2lock:"block",c2route:"broute",c2welcome:"bwelcome"}[k]:k,V_=k=>!BLOOM?k:k==="boot"?"b_boot":k==="c2_scan"?"b_scan":k==="orbit"?"b_orbit":k==="explode"?"b_explode":k==="c2_welcome"?"b_welcome":/^c2_f_/.test(k)?k.replace("c2_f_","b_f_"):/^room_/.test(k)?"b_"+k:k;
+let CUE=[];function makeCue(){CUE=[[.05,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.012}sfx(S_("c2boot"))}],[.5,()=>say(V_("boot"))],
+ ...(()=>BLOOM?SYSB:SYS)().map(([a,b],i)=>[.7+i*.42,()=>{const li=document.createElement("li");li.innerHTML=`<span>${a}</span><i></i><b>${b}</b>`;$("sys").appendChild(li);setTimeout(()=>li.classList.add("ok"),260)}]),
+ [3,()=>sfx(S_("c2scan"))],[5.8,()=>say(V_("c2_scan"))],[9.6,()=>sfx(S_("c2room"))],[11.4,()=>say(V_("orbit"))],[15.55,()=>sfx(S_("c2split"))],[16.3,()=>say(V_("explode"))],[16.0,()=>{shake=BLOOM?.25:.8;ab=BLOOM?.002:.007;wave(FH+GAP+.35,BLOOM?0xffd6dc:0x8fe6ff);wave(.36,BLOOM?0xf0aab4:0x48c8ff,7)}],
+ [21,()=>sfx(S_("c2lock"))],[22.3,()=>say(V_("c2_f_"+ROOM))],[24.5,()=>sfx(S_("c2route"))],[26.1,()=>say("c2_r_"+ROOM)],[30,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.006}sfx(S_("c2room"))}],[30.8,()=>say(V_("room_"+ACM))],
+ [38,()=>{sfx(S_("c2welcome"));ab=BLOOM?.002:.005;wave(.36,BLOOM?0xffc49a:0xffb347,11);decode($("big").querySelector("b"),BLOOM?"WELCOME, SPECIAL GUEST":"WELCOME TO CRANE NEST 2",1.1)}],[38.8,()=>say(V_("c2_welcome"))]]}makeCue();
+
 let lift=0,roofA=1,foc=0,shake=0,lastStage="",ended=false;G2.position.y=FH;roof.position.y=FH;
 const ease=x=>x<=0?0:x>=1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,dn=(t,a,b)=>ease((t-a)/(b-a));
 const v3=new T.Vector3(),look=new T.Vector3(),tgt=new T.Vector3();
@@ -415,8 +451,8 @@ function frame(n){requestAnimationFrame(frame);if(!run){clip.constant=root.posit
  const rA=t>DT.explode&&t<DT.welcome+1?0:1;roofA+=(rA-roofA)*.06;roof.position.y=G2.position.y+(GAP*.7)*lift+.02;roof.userData.o.forEach(([m,o])=>m.opacity=o*roofA);
  const ft=t>DT.focus&&t<DT.welcome+1?1:0;foc+=(ft-foc)*.06;const otherFloor=TF===1?G2:G1;
  others.forEach(o=>{const k=o.g.parent===otherFloor?1-foc*.85:1-foc*.7;o.wall.mat.uniforms.a.value=o.wall.base.a*k;o.wall.ls.material.opacity=o.wall.base.l*k});
- TR.wall.mat.uniforms.a.value=TR.wall.base.a*(1+foc*.6);TR.wall.mat.uniforms.c.value.setRGB(.28+.72*foc,.78-.08*foc,1-.72*foc);TR.wall.ls.material.color.setRGB(.28+.72*foc,.78,1-.6*foc);TR.wall.ls.material.opacity=TR.wall.base.l+foc*.5;
- TR.fp.material.color.setHex(0xffb347);TR.fp.material.opacity=foc*(.1+.04*Math.sin(e*4));
+ TR.wall.mat.uniforms.a.value=TR.wall.base.a*(1+foc*.6);TR.wall.mat.uniforms.c.value.setRGB(BASE[0]+(FOCC[0]-BASE[0])*foc,BASE[1]+(FOCC[1]-BASE[1])*foc,BASE[2]+(FOCC[2]-BASE[2])*foc);TR.wall.ls.material.color.setRGB(BASE[0]+(FOCC[0]-BASE[0])*foc,BASE[1]+(FOCC[1]-BASE[1])*foc,BASE[2]+(FOCC[2]-BASE[2])*foc);TR.wall.ls.material.opacity=TR.wall.base.l+foc*.5;
+ TR.fp.material.color.setHex(BLOOM?0xffc0b0:0xffb347);TR.fp.material.opacity=foc*(.1+.04*Math.sin(e*4));
  otherFloor.traverse(m=>{const M=m.material;if(!M||others.some(o=>o.wall.mat===M||o.wall.ls.material===M))return;if(M.__o==null)M.__o=M.uniforms&&M.uniforms.a?M.uniforms.a.value:M.opacity;const k=1-foc*.8;if(M.uniforms&&M.uniforms.a)M.uniforms.a.value=M.__o*k;else if(M.uniforms==null)M.opacity=M.__o*k});
  // 和の灯り: 部屋の時間は少し光る (STANDBY)
  if(TR.wa){TR.wa.material.opacity=foc*(.35+.1*Math.sin(e*9));TR.waG.material.opacity=foc*.35}
@@ -435,12 +471,13 @@ function frame(n){requestAnimationFrame(frame);if(!run){clip.constant=root.posit
  $("reticle").style.transform=`translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight}px) translate(-50%,-50%) scale(${(.6+c*.4)*(1-hh*.6)*(1+(1-lk)*1.4)})`;$("reticle").style.opacity=c*(1-hh*.6);$("reticle").classList.toggle("lock",lk>=1&&t<DT.welcome);if(lk>=1&&!window.__lk){window.__lk=1;ab=.006}
  ab*=.94;if(window.__fx){__fx.uniforms.amt.value=.0015+ab;__fx.uniforms.tm.value=e%10}
  spM.opacity=sc>0&&sc<1?.9:0;if(spM.opacity>0){for(let i=0;i<SPN;i++){const q=PER[(Math.random()*PER.length)|0],u=Math.random();spP[i*3]=q[0]+(q[2]-q[0])*u;spP[i*3+1]=hy+(Math.random()-.5)*.08;spP[i*3+2]=q[1]+(q[3]-q[1])*u}spG.attributes.position.needsUpdate=true}
- pil.material.uniforms.a.value=foc;pil.material.uniforms.t.value=e;pil.position.y=(TF===1?0:G2.position.y)+3.5;
+ pil.material.uniforms.a.value=foc*(BLOOM?.8:1);pil.material.uniforms.t.value=e;pil.position.y=(TF===1?0:G2.position.y)+3.5;
  if(foc>.5&&e-ringT>1.2){ringT=e;const m=new T.Mesh(new T.RingGeometry(.96,1,64),new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.8,blending:add,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(TR.cx,(TF===1?0:G2.position.y)+.04,TR.cz);root.add(m);waves.push({m,t:e,maxR:Math.min(TR.w,TR.d)*.6})}
+petals(t,e,hy,sc);
  callouts(dn(t,DT.focus+1.5,DT.focus+3.5)*(1-dn(t,DT.welcome-1,DT.welcome)));ring(e);
  $("hud").style.opacity=dn(t,0,1.2);$("sys").classList.toggle("on",t<10.2);$("roomCard").classList.toggle("on",t>DT.room&&t<DT.welcome);$("big").classList.toggle("on",t>DT.welcome&&t<DT.end);
- {const sl=t<DT.scan?"INITIALIZING":t<DT.orbit?"PROJECTING":t<DT.focus?"STRUCTURE LOCKED":t<DT.welcome?"ROOM "+EN[ROOM]+" · READY":"WELCOME";if(sl!==lastStage){lastStage=sl;decode($("stage"),sl)}}
- $("pct").textContent=String(Math.round(Math.min(1,sc)*100)).padStart(3,"0");$("ticker").textContent=TICK[Math.floor(e/3.2)%TICK.length];$("clock").textContent=new Date().toLocaleTimeString("ja-JP",{hour12:false});$("eta").textContent=ETA==null?"--":String(ETA);
+ {const sl=BLOOM?(t<DT.scan?"PREPARING FOR YOU":t<DT.orbit?"BLOOMING":t<DT.focus?"YOUR HOME TONIGHT":t<DT.welcome?"ROOM "+EN[ROOM]+" · READY":"WELCOME"):(t<DT.scan?"INITIALIZING":t<DT.orbit?"PROJECTING":t<DT.focus?"STRUCTURE LOCKED":t<DT.welcome?"ROOM "+EN[ROOM]+" · READY":"WELCOME");if(sl!==lastStage){lastStage=sl;decode($("stage"),sl)}}
+ $("pct").textContent=String(Math.round(Math.min(1,sc)*100)).padStart(3,"0");$("ticker").textContent=(BLOOM?TICKB:TICK)[Math.floor(e/3.2)%TICK.length];$("clock").textContent=new Date().toLocaleTimeString("ja-JP",{hour12:false});$("eta").textContent=ETA==null?"--":String(ETA);
  if(t>DT.end&&!ended){ended=true;run=false;post({end:1});if(!PAR)showReplay()}
  comp?comp.render():R.render(SC,cam)}
 const SC=sc;
@@ -451,7 +488,7 @@ window.__start=o=>setup(Object.assign({room:ROOM,lang:LANG,ac:ACM},o||{}));windo
 requestAnimationFrame(frame);post({ready:1});
 // 単体で開いたとき (確認用): ?room=&lang=&ac= で、タップすると音つきで始まる
 if(!PAR){const b=document.createElement("button");b.textContent="TAP TO START";b.style.cssText="position:fixed;inset:0;z-index:9;background:rgba(2,6,12,.75);color:#8fe6ff;border:0;font:600 20px var(--hud);letter-spacing:.4em;cursor:pointer";document.body.appendChild(b);
- b.onclick=()=>{b.remove();LOC=!/[?&]mute=1/.test(location.search);setup({room:Q.get("room")||"matsu",lang:Q.get("lang")||"ja",ac:Q.get("ac")||"cool",eta:12})};if(/[?&]auto=1/.test(location.search))b.click()}
+ b.onclick=()=>{b.remove();LOC=!/[?&]mute=1/.test(location.search);setup({room:Q.get("room")||"matsu",lang:Q.get("lang")||"ja",ac:Q.get("ac")||"cool",eta:12,theme:Q.get("theme")||""})};if(/[?&]auto=1/.test(location.search))b.click()}
 })();
 </script>
 </body></html>
