@@ -867,3 +867,6 @@ body.pcab-on .drv{visibility:hidden}
   .drv .cabbar > button small{white-space:nowrap}
   .drv .cabbar > button.endb{flex:1.35 1 0;white-space:nowrap;font-size:12.5px}
 }
+/* ✈ 空港までの道順: りんくう → 第1 / 第2 を増やしたので、名前と ▶ を 1 行に (カードを低く) */
+.drv .cabbar .aircard .airdrop button{flex-direction:row;gap:4px;min-height:44px;font-size:12.5px;white-space:nowrap}
+.drv .cabbar .aircard .airdrop button em{margin-left:2px}
