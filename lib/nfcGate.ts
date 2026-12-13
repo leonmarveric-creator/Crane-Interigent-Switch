@@ -165,7 +165,7 @@ const IJ=${JSON.stringify(INTRO_JS)},IP=${JSON.stringify(INTRO_PAGE)};let pre=fa
 function warm(){if(!pre){pre=true;try{fetch(IJ).catch(()=>{});fetch(IP).catch(()=>{})}catch(e){}}try{if(!window.__cnAC){const C=window.AudioContext||window.webkitAudioContext;if(C)window.__cnAC=new C()}if(window.__cnAC&&window.__cnAC.state!=="running")window.__cnAC.resume()}catch(e){}}
 ["touchend","click","keydown","focusin"].forEach(ev=>document.addEventListener(ev,warm,{passive:true}));
 function intro(x){return new Promise(ok=>{let rm=false;try{rm=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}if(!x||!x.room||rm)return ok();
- const f=document.createElement("iframe");f.src=IP+"?room="+encodeURIComponent(x.room)+"&lang="+L;f.title="Crane Nest";f.setAttribute("allow","autoplay");f.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9;background:#02060c";
+ const f=document.createElement("iframe");f.src=(x.page==="/holo/intro2.html"?x.page:IP)+"?room="+encodeURIComponent(x.room)+"&lang="+L;f.title="Crane Nest";f.setAttribute("allow","autoplay");f.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9;background:#02060c";
  let done=false,ready=false;const fin=()=>{if(done)return;done=true;window.removeEventListener("message",on);ok()};
  const on=e=>{if(e.origin!==location.origin||e.source!==f.contentWindow||!e.data||e.data.intro!==1)return;if(e.data.ready){ready=true;try{f.contentWindow.postMessage({intro:1,name:x.name||""},location.origin)}catch(_){}}if(e.data.end)fin()};
  window.addEventListener("message",on);document.body.appendChild(f);setTimeout(()=>{if(!ready)fin()},4500);setTimeout(fin,17000)})}

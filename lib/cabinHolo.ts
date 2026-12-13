@@ -63,6 +63,14 @@ export function holoRoomOf(room: { en?: string | null; building?: string | null 
 /** intro.js を作り直したら v を合わせる (public/holo/intro.html と同じ) */
 export const INTRO_JS = "/holo/intro.js?v=12cf7c14ae";
 export const INTRO_PAGE = "/holo/intro.html";
+/** Crane Nest 2 版の入口ホログラム (public/holo/intro2.html)。部屋の鍵は slug の room- を外したもの */
+export const INTRO2_PAGE = "/holo/intro2.html";
+export const HOLO2_ROOMS = ["matsu", "take", "hayashi", "ume", "ni"] as const;
+export function holo2RoomOf(room: { slug?: string | null; building?: string | null } | null | undefined): string | null {
+  if (!room?.slug || !/2/.test(String(room.building || ""))) return null;
+  const k = String(room.slug).trim().toLowerCase().replace(/^room-/, "");
+  return (HOLO2_ROOMS as readonly string[]).includes(k) ? k : null;
+}
 /** 演出に出すお名前 (ご予約のお名前の最初の 1 語。漢字などはそのまま 12 文字まで)。無ければ null */
 export function introName(raw: string | null | undefined): string | null {
   const s = String(raw ?? "").replace(/[<>&"]/g, "").trim();
