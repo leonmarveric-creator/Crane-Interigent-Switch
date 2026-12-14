@@ -1,0 +1,70 @@
+/**
+ * ✿ スペシャルゲスト「夜桜」の名前入りの演出と ASTRAEA のセリフ (components/cabin/cabinSpecial.ts が使う)。
+ *   声: public/cabin/audio/sp/<set>-<番号>.mp3 (英語の ASTRAEA)。字幕はゲストの言語 + 日本語。
+ *   名前で呼ぶ声は「声の組」ごとに作る (英語の読み上げは中国語の名前を正しく読めないので、読み方を書き直して作る)。
+ *   予約の名前が組の match に当たればその組、当たらなければ名前を呼ばない組 (any) を使う。
+ *     1 = 乗ってすぐ (名前が花びらから咲く) / 2 = 遠くから来てくれてありがとう / 3 = スカイゲートブリッジの手前
+ *     4 = お部屋の準備ができた / 5 = 到着 (家紋) / 6 = 記念カード
+ */
+export type SpN = 1 | 2 | 3 | 4 | 5 | 6;
+export interface SpLine { zh: string; ja: string; en: string }
+export interface SpSet {
+  id: string;
+  /** 予約の名前 (entrance_name / guest_name) に当たる */
+  match: RegExp | null;
+  /** 花びらで描く名前 (無ければ予約の名前) */
+  draw?: string;
+  /** 到着の画面の「GUEST」の欄 */
+  call?: string;
+  /** 記念カードの名前 (無ければ予約の名前) */
+  card?: string;
+  /** 記念カードの「旅」の欄 (無ければ便の出発地から) */
+  route?: string;
+  /** 到着の大きな英語のひとこと */
+  home: string;
+  lines: Record<SpN, SpLine>;
+}
+
+export const SP_SETS: SpSet[] = [
+  {
+    id: "xinyi", match: /心一|xin\s*-?\s*yi|xinyi/i, draw: "袁心一", call: "心一 · XIN YI", card: "袁心一", route: "天津 → 上海 → 大阪", home: "Welcome home, Xin Yi",
+    lines: {
+      1: { zh: "欢迎你，心一。今晚的这条路，只为你而准备。", ja: "ようこそ、心一さん。今夜の道は、あなたのためだけに用意しました。", en: "Welcome, Xin Yi. Tonight's road has been prepared, just for you." },
+      2: { zh: "心一，从天津远道而来，将近九个小时的旅程。谢谢你，走了这么远来看我们。", ja: "心一さん、天津から9時間近くの長い旅。遠くから来てくれて、ありがとう。", en: "All the way from Tianjin, Xin Yi. Nearly nine hours of travel. Thank you for coming so far." },
+      3: { zh: "心一，前方是天空之门大桥。今晚，它是只属于你的樱花之路。", ja: "心一さん、この先はスカイゲートブリッジ。今夜は、あなただけの桜の道です。", en: "Xin Yi, ahead of us is the Sky Gate Bridge. Tonight, it becomes a road of cherry blossoms, only for you." },
+      4: { zh: "心一，你的房间已经准备好了。柔和的花灯，正在等你。", ja: "心一さん、お部屋の準備ができました。やわらかな花あかりが、お待ちしています。", en: "Xin Yi, your room is ready. A soft blossom glow is waiting for you." },
+      5: { zh: "我们到了，心一。欢迎回家。", ja: "着きました、心一さん。おかえりなさい。", en: "We've arrived, Xin Yi. Welcome home." },
+      6: { zh: "心一，这是今晚的小小纪念。扫一扫，把这个夜晚带走吧。", ja: "心一さん、今夜の小さな記念です。読み取って、この夜を持ち帰ってください。", en: "A little keepsake of tonight, Xin Yi. Scan the code, and take this night with you." },
+    },
+  },
+  {
+    id: "any", match: null, home: "Welcome home",
+    lines: {
+      1: { zh: "欢迎你。今晚的这条路，只为你而准备。", ja: "ようこそ。今夜の道は、あなたのためだけに用意しました。", en: "Welcome. Tonight's road has been prepared, just for you." },
+      2: { zh: "谢谢你远道而来。欢迎来到日本。今晚，请好好放松。", ja: "遠くから来てくれて、ありがとう。ようこそ日本へ。今夜はゆっくりどうぞ。", en: "Thank you for coming so far. Welcome to Japan. Please, relax and enjoy the night." },
+      3: { zh: "前方是天空之门大桥。今晚，它是只属于你的樱花之路。", ja: "この先はスカイゲートブリッジ。今夜は、あなただけの桜の道です。", en: "Ahead of us is the Sky Gate Bridge. Tonight, it becomes a road of cherry blossoms, only for you." },
+      4: { zh: "你的房间已经准备好了。柔和的花灯，正在等你。", ja: "お部屋の準備ができました。やわらかな花あかりが、お待ちしています。", en: "Your room is ready. A soft blossom glow is waiting for you." },
+      5: { zh: "我们到了。欢迎回家。", ja: "着きました。おかえりなさい。", en: "We've arrived. Welcome home." },
+      6: { zh: "这是今晚的小小纪念。扫一扫，把这个夜晚带走吧。", ja: "今夜の小さな記念です。読み取って、この夜を持ち帰ってください。", en: "A little keepsake of tonight. Scan the code, and take this night with you." },
+    },
+  },
+];
+
+export function spSetFor(name: string | null | undefined): SpSet {
+  const n = (name ?? "").trim();
+  return SP_SETS.find((s) => s.match && n && s.match.test(n)) ?? SP_SETS[SP_SETS.length - 1];
+}
+/** 声のファイル (cabinEngine の say のキー: /cabin/audio/<key>.mp3) */
+export const spVoice = (set: SpSet, n: SpN) => `sp/${set.id}-${n}`;
+/** 字幕: 上 = ゲストの言語 / 下 = 日本語 (日本語のゲストは下を英語に) */
+export function spCap(set: SpSet, n: SpN, lang: string): { a: string; b: string } {
+  const L = set.lines[n];
+  if (lang === "zh") return { a: L.zh, b: L.ja };
+  if (lang === "ja") return { a: L.ja, b: L.en };
+  return { a: L.en, b: L.ja };
+}
+/** 記念カードの見出し (ゲストの言語 · 日本語) */
+export function spCardLabels(lang: string) {
+  const zh = lang === "zh";
+  return { date: zh ? "日期 · 日付" : "Date · 日付", flight: zh ? "航班 · 便" : "Flight · 便", route: zh ? "旅程 · 旅" : "Journey · 旅", room: zh ? "今晚的房间 · お部屋" : "Your room · お部屋", arrive: zh ? "抵达" : "arrived" };
+}
