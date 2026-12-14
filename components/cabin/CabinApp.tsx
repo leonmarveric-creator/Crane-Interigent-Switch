@@ -164,7 +164,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       if (!(await secure.prepare()) || !departureFrame(source, scene) || tripRef.current?.id !== id || departureSecure !== secure) { secure.stop(); return false; }
       const ready = await departure.prepare(scene);
       // スマホから鳴らせなかった理由を残す (hidden = スマホの画面が裏 / sound = スマホの音が止まっていた / 空 = 返事なし)
-      if (!ready) fxLogNote(`dep audio ${scene}: ${departure.why() || "no answer"}`);
+      fxLogNote(`dep audio ${scene}: ${ready ? "phone" : departure.why() || "no answer"}`);
       if (!ready || !departureFrame(source, scene) || departureSecure !== secure) {
         if (departureSecure === secure) departure.stop();
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -323,6 +323,22 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         }
       } catch { toast("地図の部品を読み込めませんでした（通信を確認してください）"); }
     })();
+    /* 演出のページを新しくしておく (iPad): cabin-sw.js は「保存したページを先に出して、裏で新しくする」ので、
+       直したページは 1 回遅れて出る。開いたとき・待機中 30 分ごとに、変わったページだけ読み直しておく (変わっていなければ確認だけ・数 KB) */
+    const FX_PAGES = ["/cabin/air/arrive.html", "/cabin/air/arrive-full.html", "/cabin/air/depart.html", "/cabin/air/arrive2.html", "/cabin/air/pickup.html", "/cabin/air/boost.html", "/cabin/air/satlink2.html", "/cabin/air/welcome.html", "/cabin/holo/index.html", "/cabin/holo/cn2.html"];
+    const refreshFxPages = async () => {
+      for (const u of FX_PAGES) {
+        if (!live || PHONE || tripRef.current) return;
+        try {
+          const h = await fetch(u, { method: "HEAD", cache: "no-store" }); const tag = h.headers.get("etag") || h.headers.get("last-modified") || "";
+          const k = "cabPg:" + u; if (!h.ok || !tag || localStorage.getItem(k) === tag) continue;
+          const r = await fetch(u, { cache: "no-cache" }); try { void r.body?.cancel(); } catch { /* */ }
+          await new Promise((ok) => setTimeout(ok, 5000)); // 裏の保存が終わるのを待つ
+          localStorage.setItem(k, tag);
+        } catch { /* 次の回で */ }
+      }
+    };
+    const fxPageT = setTimeout(() => void refreshFxPages(), 15000), fxPageIv = setInterval(() => void refreshFxPages(), 30 * 60e3);
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleResize = (delay: number) => {
       clearTimeout(resizeTimer);
@@ -335,6 +351,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     void tileCount().then(setSaved);
     return () => {
       live = false;
+      clearTimeout(fxPageT); clearInterval(fxPageIv);
       clearTimeout(resizeTimer); departure.stop(); departureSecure?.stop();
       delete bridge.__departAudioPrepare; delete bridge.__departAudioCue;
       phoneMusic?.dispose(); phoneMusic = null;
@@ -395,7 +412,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       if (!j.device && !PHONE) { try { localStorage.removeItem("cabDev"); } catch { /* ignore */ } setDev(null); setNeedSetup(true); return; }
       if (j.device && j.device.name !== dev.name) { const d = { id: dev.id, name: j.device.name }; setDev(d); try { localStorage.setItem("cabDev", JSON.stringify(d)); } catch { /* ignore */ } }
       const e = eng.current; if (!e) return;
-      const t: CabinTrip | null = j.trip;
+      // スマホ用の車内画面 (?phone=1) を HIROSHI DRIVE の外で単独で開いたとき (確認用) は、本物の送迎には参加しない。
+      //   参加すると、声を二重に送ったり「済んだ印」を付けたりして、本物の iPad・スマホのじゃまをする
+      const solo = PHONE && window.parent === window;
+      const t: CabinTrip | null = solo ? null : j.trip;
       if (t) {
         const first = e.tripId() !== t.id;
         tripRef.current = t;
@@ -619,6 +639,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     document.addEventListener("pointerdown", wake, true); document.addEventListener("touchend", wake, true);
     return () => { document.removeEventListener("pointerdown", wake, true); document.removeEventListener("touchend", wake, true); };
   }, []);
+  // 演出の上の「タップで音を出す」ボタンから呼ぶ (最初の「画面をタップ」が演出のうしろに隠れているとき)
+  useEffect(() => { (window as any).__cabTap = () => tap(); });
   const tap = () => { playbackSession(); if (tapped) return; setTapped(true); eng.current?.unlock(); dhRef.current?.unlock(); try { (document.documentElement as any).webkitRequestFullscreen?.(); } catch { /* ignore */ } };
 
   return (

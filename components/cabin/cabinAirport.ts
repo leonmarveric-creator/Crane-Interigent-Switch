@@ -8,7 +8,7 @@ import QRCode from "qrcode";
 import type { GLang } from "@/lib/cabinGeo";
 import { holoQs } from "@/lib/cabinHolo";
 import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
-import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
+import { fxLogStart, fxLogEnd, fxLogNote } from "@/lib/cabinFxLog";
 
 const GUIDE_L: Record<GLang, string> = { zh: "zh-hans", ja: "ja", en: "en", ko: "ko" };
 
@@ -53,11 +53,51 @@ export function createAirport(c: AirportCtx) {
     el.classList.add("fix"); document.body.appendChild(el); // 画面全体 (iPad / iPhone の縦・横に合わせる)
     (el.querySelector(".airx") as HTMLElement).onclick = () => close();
   }
+  /* スマホを回したとき (縦 ⇄ 横): 演出の枠はすぐには作り直さない。回している最中に 3D を作り直すと、車内画面の並べ替えと重なって iPhone が落ちやすい。
+     いったん今の大きさのまま画面に合わせて縮めて見せ、1.2 秒落ち着いてから 1 回だけ新しい大きさにする (iPad は今までどおり) */
+  let fw = 0, fh = 0, rzT = 0;
+  function fitFrame(settle = false) {
+    const f = fr; if (!f || !(window as any).__CAB_LITE) return;
+    const W = window.innerWidth, H = window.innerHeight; if (!W || !H) return;
+    if (!fw || settle) { fw = W; fh = H; }
+    f.style.left = "50%"; f.style.top = "50%"; f.style.right = "auto"; f.style.bottom = "auto"; f.style.width = fw + "px"; f.style.height = fh + "px";
+    f.style.transform = `translate(-50%,-50%) scale(${Math.min(W / fw, H / fh)})`;
+  }
+  window.addEventListener("resize", () => { if (!fr || !(window as any).__CAB_LITE) return; fitFrame(); clearTimeout(rzT); rzT = window.setTimeout(() => fitFrame(true), 1200); });
+  /* 🔇 iPad の音の見張り: 演出の音は iPad から出す (出発と衛星リンクは、スマホが鳴らせるときはスマホから)。
+     iPad の音が止まっていると (開き直したあとまだ画面に触れていない・しばらく放っておいた など) 演出が無音になるので、
+     「タップで音を出す」ボタンを演出の上に出す (最初の「画面をタップ」は演出のうしろに隠れてしまうため)。記録にも残す */
+  let sndT = 0, sndIv = 0, sndEl: HTMLElement | null = null;
+  const cabAC = (): AudioContext | null => { try { return ((window as any).__cabAC as AudioContext) ?? null; } catch { return null; } };
+  function sndHide() { clearInterval(sndIv); sndIv = 0; sndEl?.classList.remove("on"); }
+  function sndWatch(k: string) {
+    clearTimeout(sndT); sndHide();
+    if ((window as any).__CAB_LITE) return; // スマホだけのときは HIROSHI DRIVE の「タップで音を出す」が受け持つ
+    sndT = window.setTimeout(() => {
+      if (!el?.classList.contains("on") || cur !== k) return;
+      const a = cabAC(), st = a ? String(a.state) : "none";
+      fxLogNote(`au ${k} ${st}`);
+      if (st === "running") return;
+      if (!sndEl) {
+        sndEl = document.createElement("button"); sndEl.className = "airsnd"; el.appendChild(sndEl);
+        sndEl.onclick = (e) => {
+          e.stopPropagation();
+          try { (window as any).__cabTap?.(); } catch { /* */ }
+          const b = cabAC() ?? c.ac(); (window as any).__cabAC = b;
+          try { void b?.resume(); if (b) { const s0 = b.createBufferSource(); s0.buffer = b.createBuffer(1, 1, 22050); s0.connect(b.destination); s0.start(0); } } catch { /* */ }
+          try { (fr?.contentWindow as any)?.__cabSound?.(); } catch { /* */ }
+          setTimeout(() => { if (cabAC()?.state === "running") { fxLogNote(`au ${k} tapped`); sndHide(); } }, 400);
+        };
+      }
+      sndEl.innerHTML = "🔇 <b>タップで音を出す</b><small>TAP FOR SOUND</small>"; sndEl.classList.add("on");
+      sndIv = window.setInterval(() => { if (!el?.classList.contains("on") || cabAC()?.state === "running") sndHide(); }, 1000);
+    }, 1500);
+  }
   /** 演出ごとに新しい iframe (前の演出のメモリを持ち越さない) */
   function frame() {
     try { c.hush?.(); } catch { /* */ }
     mount(); if (!el) return null;
-    if (!fr) { fr = document.createElement("iframe"); fr.title = "airport"; fr.allow = "autoplay"; el.insertBefore(fr, el.firstChild); }
+    if (!fr) { fr = document.createElement("iframe"); fr.title = "airport"; fr.allow = "autoplay"; el.insertBefore(fr, el.firstChild); fw = 0; fitFrame(); }
     return fr;
   }
   /** 見張り: 落ちた印・3D が止まったら閉じる・固まったら閉じる。k = どの演出か (安全モードの印に使う) */
@@ -65,6 +105,7 @@ export function createAirport(c: AirportCtx) {
   function guard(k: string) {
     if (cur) fxLogEnd(cur);
     cur = k; fxRun(k); endHow = "ok"; fxLogStart(k, () => (fr?.contentWindow as Window | null) ?? null, { safe: fxSafe(k) });
+    sndWatch(k);
     const w = window as any; w.__cabAirLost = () => { if (cur) fxMark(cur); endHow = "lost"; close(); };
     clearInterval(dogT); let low = 0; const t0 = Date.now();
     dogT = window.setInterval(() => {
@@ -93,7 +134,7 @@ export function createAirport(c: AirportCtx) {
   function close() {
     if (!el) return; if (cur) fxLogEnd(cur, endHow); cur = null; closedAt = Date.now();
     clearInterval(duckT); clearTimeout(closeT); clearTimeout(maxT); clearInterval(dogT); duckT = closeT = maxT = dogT = 0;
-    el.classList.remove("on", "scan");
+    el.classList.remove("on", "scan"); clearTimeout(sndT); sndHide(); clearTimeout(rzT);
     // 順番が大事 (iPhone で落ちないように): ① 3D と音をすぐ捨てる → ② 1.2 秒おいて (メモリが片づいてから) うしろの車内画面を描き直す
     const f = fr; fr = null; if (f) freeFrame(f);
     bridge();

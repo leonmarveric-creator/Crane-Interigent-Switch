@@ -491,7 +491,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const arrLead = () => (air.arrMode() === "unit01" ? 34 : AIR_LEAD_S);
   /** お見送りで到着の演出を走りながら始める少し前: ASTRAEA の雑談・観光案内を止めて、演出が遅れないようにする */
   function nearArr(): boolean {
-    if (!trip || trip.dir !== "out" || arrived || airEarly || trip.id.startsWith("demo") || !outScene() || !arriveNew()) return false;
+    if (!trip || !carLL || trip.dir !== "out" || arrived || airEarly || trip.id.startsWith("demo") || !outScene() || !arriveNew()) return false;
     return arrLeftS() < arrLead() + 30;
   }
   /** スマホでは直前の 3D が解放されてから次の到着演出を始める。送迎が変わったら待機を破棄する。 */
@@ -863,6 +863,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
   { const b = $("mLang"); if (b) b.onclick = (e) => { e.stopPropagation(); const m = root.querySelector("#mLangP"); langMenu(!m?.classList.contains("on")); }; }
   root.addEventListener("click", () => langMenu(false));
+  // 画面のどこかに触れたら、止まっていた音 (AudioContext) を戻す (iPad は指で触れたときしか音を再開できないことがある)
+  root.addEventListener("pointerdown", () => { try { if (ctx && ctx.state !== "running") void ctx.resume(); } catch { /* */ } }, true);
   const SEASONS = ["haru", "natsu", "aki", "fuyu"];
   const npv = createNowPlaying({
     root, stage, map: MAP,
@@ -975,6 +977,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /** 空港案内・出発/到着の演出・Starlink の枠を閉じたとき */
   function airClosed() {
     if (disposed) return;
+    if (relayoutLater) { relayoutLater = false; setTimeout(() => { if (!disposed && !air.on()) requestAnimationFrame(relayout); else if (!disposed) relayoutLater = true; }, 1800); }
     wcOn = false;
     const f = slNext; slNext = null;
     if (f) setTimeout(f, 1500);
@@ -1333,15 +1336,20 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const s = Math.min(window.innerWidth / W, window.innerHeight / H);
     stage.style.transform = `translate(-50%,-50%) scale(${s})`;
     const layoutChanged = was !== port + "" + stage.dataset.fit;
+    // スマホで演出 (出発・到着など) の途中に回したとき: うしろの車内画面 (地図・部品) の並べ替えは、演出が終わってからにする。
+    //   演出の 3D と地図の読み直しを同時にすると iPhone が落ちやすい (演出の間、うしろは見えていない)
+    if ((window as any).__CAB_LITE && layoutChanged && air.on()) { relayoutLater = true; return; }
     // スマホで向きが変わったときは、次のフレームで確定した寸法に一度だけ合わせる。
     if (!(window as any).__CAB_LITE || !layoutChanged) MAP.invalidateSize();
-    if (layoutChanged) requestAnimationFrame(() => {
-      if (disposed) return;
-      MAP.invalidateSize();
-      if (trip) { if (carLL) MAP.panTo(carLL, { animate: false }); else MAP.fitBounds(L.latLngBounds(R.pts.concat([room?.home ?? CRANE_NEST])).pad(0.18)); }
-      if (ptOn) startPtc();
-      npv.relayout();
-    });
+    if (layoutChanged) requestAnimationFrame(relayout);
+  }
+  let relayoutLater = false;
+  function relayout() {
+    if (disposed) return;
+    MAP.invalidateSize();
+    if (trip) { if (carLL) MAP.panTo(carLL, { animate: false }); else MAP.fitBounds(L.latLngBounds(R.pts.concat([room?.home ?? CRANE_NEST])).pad(0.18)); }
+    if (ptOn) startPtc();
+    npv.relayout();
   }
 
   /* ---------- 待機中の手動ガイド (⚙ から。お部屋と言語を選んで押したときだけ流れる) ---------- */
