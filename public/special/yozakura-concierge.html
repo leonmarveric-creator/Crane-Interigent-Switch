@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>Yozakura · concierge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+JP:wght@400;500;600&display=swap">
+<style>
+/* スペシャルゲスト「夜桜」: ゲストのスマホのコンシェルジュの見本 */
+:root{--ink:#f6eef2;--mute:#a9a6c8;--sakura:#ffc6d6;--gold:#e8cf98;--line:rgba(232,207,152,.3);
+ --serif:"Noto Serif JP","Noto Serif CJK JP","Hiragino Mincho ProN",serif;--latin:"Cormorant Garamond","Noto Serif CJK JP",serif;--sans:"Hiragino Sans","Noto Sans CJK JP",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html{background:#0a0e2a;overflow-x:hidden}body{margin:0;min-height:100vh;overflow-x:hidden;background:radial-gradient(120% 900px at 80% 0%,#2a2f6b,#141a48 45%,#0a0e2a 85%);color:var(--ink);font-family:var(--sans)}
+#pet{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+.wrap{position:relative;max-width:440px;margin:0 auto;padding:22px 16px 40px;z-index:2}
+.br{position:absolute;right:-30px;top:-14px;width:220px;height:120px;pointer-events:none;filter:drop-shadow(0 0 10px rgba(255,170,200,.4))}
+.hero{padding:26px 4px 18px}
+.hero small{display:block;font:500 10px var(--latin);letter-spacing:.5em;color:var(--gold)}
+.hero h1{margin:12px 0 4px;font:500 34px/1.2 var(--serif);letter-spacing:.12em;text-shadow:0 0 18px rgba(255,180,205,.45)}
+.hero p{margin:6px 0 0;font:14px/1.8 var(--serif);color:var(--mute)}
+.crest{width:26px;height:26px;vertical-align:-6px;margin-right:6px}
+.card{position:relative;margin-top:14px;border-radius:20px;padding:16px;background:linear-gradient(165deg,rgba(32,38,92,.78),rgba(14,18,52,.84));box-shadow:0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.06)}
+.card h4{margin:0 0 10px;font:500 10px var(--latin);letter-spacing:.42em;color:var(--gold)}
+.room{display:flex;align-items:center;gap:16px}.room .k{font:600 54px/1 var(--serif);text-shadow:0 0 20px rgba(255,180,205,.7)}
+.room div b{display:block;font:500 16px var(--serif)}.room div small{font:12.5px/1.7 var(--serif);color:var(--mute)}
+.lt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lt button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 4px 11px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);font:13px var(--serif)}
+.lt button i{font-style:normal;font-size:26px}.lt button small{font-size:10.5px;color:var(--mute)}
+.lt button.on{border-color:#ffc4ce;background:linear-gradient(160deg,rgba(255,196,206,.32),rgba(120,50,90,.3));box-shadow:0 0 20px rgba(255,170,190,.35)}
+.lt button em{position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;padding:2px 8px;border-radius:99px;background:#f4a6b6;color:#3a0f1a;white-space:nowrap}
+.tt{margin-top:10px;text-align:center;font:12.5px var(--serif);color:var(--sakura)}
+.ck{display:flex;align-items:center;gap:12px}.ck .ic{font-size:26px}.ck b{display:block;font:500 15px var(--serif)}.ck small{font:12px var(--serif);color:var(--mute)}
+.ck a{margin-left:auto;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#ffd1dc,#e8cf98);color:#2a1630;font:600 13px var(--serif);text-decoration:none;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini{padding:14px;border-radius:16px;background:rgba(14,18,52,.7);box-shadow:0 0 0 1px var(--line)}
+.mini i{font-style:normal;font-size:22px}.mini b{display:block;margin-top:6px;font:500 14px var(--serif)}.mini small{font:11.5px var(--serif);color:var(--mute)}
+.note{margin-top:16px;padding:14px 16px;border-radius:16px;border:1px dashed rgba(232,207,152,.35);font:13px/1.8 var(--serif);color:var(--mute)}
+.note b{color:var(--ink);font-weight:500}
+.foot{margin-top:22px;text-align:center;font:italic 500 16px var(--latin);color:var(--gold);letter-spacing:.12em}
+</style></head><body>
+<canvas id="pet"></canvas>
+<div class="wrap">
+ <svg class="br" viewBox="0 0 420 230" id="br"></svg>
+ <div class="hero"><small>PRIVATE ARRIVAL · CRANE NEST 2</small><h1><svg class="crest" viewBox="-12 -12 24 24" id="cr"></svg>袁心一 様</h1><p>欢迎来到日本。今晚的「松」之间，<br>已经为你准备好了。</p></div>
+ <div class="card"><h4>YOUR ROOM · TONIGHT</h4><div class="room"><div class="k">松</div><div><b>Crane Nest 2 · 1F</b><small>经过客厅，走到最里面就是你的房间。<br>到达前已为你打开暖气。</small></div></div></div>
+ <div class="card"><h4>到达时的房间灯光 · LIGHT</h4><div class="lt">
+  <button class="on" data-m="hana"><em>为你准备</em><i>🌸</i>花灯<small>樱花色的纸灯</small></button>
+  <button data-m="wa"><i>🏮</i>和风灯<small>温暖的纸灯</small></button>
+  <button data-m="nm"><i>💡</i>普通照明<small>明亮的顶灯</small></button></div>
+  <div class="tt" id="tt">🌸 开门的那一刻，花灯会为你慢慢绽放</div></div>
+ <div class="card"><div class="ck"><span class="ic">🛂</span><div><b>办理入住手续</b><small>登记护照（全员）</small></div><a href="#">开始 ›</a></div></div>
+ <div class="grid" style="margin-top:14px">
+  <div class="mini"><i>🔑</i><b>房间钥匙</b><small>智能锁 · 一键开门</small></div>
+  <div class="mini"><i>📶</i><b>Wi-Fi</b><small>CraneNest2-Guest</small></div>
+  <div class="mini"><i>🗺️</i><b>周边地图</b><small>便利店 · 餐厅</small></div>
+  <div class="mini"><i>🌙</i><b>今晚的星空</b><small>天花板星空投影</small></div></div>
+ <div class="note"><b>行灯的隐藏演出「樱」</b><br>只为特别的客人准备：房间的操作画面里，藏着一段像樱花一样慢慢变换颜色的灯光演出。</div>
+ <div class="foot">— Welcome home —</div>
+</div>
+<script>
+(function(){
+const crest=()=>{let s="";for(let i=0;i<5;i++)s+=`<path transform="rotate(${i*72})" d="M0 -1.6 C 2.6 -3.6 3.6 -7.6 1.2 -10.2 L 0 -8.9 L -1.2 -10.2 C -3.6 -7.6 -2.6 -3.6 0 -1.6Z" fill="rgba(255,198,214,.25)" stroke="#e8cf98" stroke-width=".9"/>`;return s+'<circle r="1.4" fill="#e8cf98"/>'};
+document.getElementById("cr").innerHTML=crest();
+let r=31;const rnd=()=>(r=(r*9301+49297)%233280)/233280;let s='<g fill="none" stroke="#2a1d30" stroke-linecap="round"><path d="M430 18 C 340 30 270 60 190 70 S 60 110 -10 150" stroke-width="9"/><path d="M300 46 C 270 90 250 120 210 150" stroke-width="5"/></g>';
+for(let i=0;i<34;i++){const k=rnd(),x=430-440*k+(rnd()-.5)*30,y=18+130*k+(rnd()-.5)*26,rr=5+rnd()*7;s+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(rnd()*72).toFixed(0)})" opacity="${(.55+rnd()*.45).toFixed(2)}">`;for(let j=0;j<5;j++)s+=`<ellipse transform="rotate(${j*72}) translate(0 ${(-rr*.55).toFixed(1)})" rx="${(rr*.42).toFixed(1)}" ry="${(rr*.58).toFixed(1)}" fill="${rnd()<.5?'#ffd7e2':'#ffc0d2'}"/>`;s+=`<circle r="${(rr*.18).toFixed(1)}" fill="#f6d27c"/></g>`}
+document.getElementById("br").innerHTML=s;
+const T={hana:"🌸 开门的那一刻，花灯会为你慢慢绽放",wa:"🏮 将以温暖的和风灯迎接你",nm:"💡 将以明亮的普通照明迎接你"};
+document.querySelectorAll(".lt button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".lt button").forEach(x=>x.classList.toggle("on",x===b));document.getElementById("tt").textContent=T[b.dataset.m]});
+const c=document.getElementById("pet"),x=c.getContext("2d");let W,H;const rs=()=>{W=c.width=innerWidth;H=c.height=innerHeight};addEventListener("resize",rs);rs();
+const P=Array.from({length:16},()=>({x:Math.random()*W,y:Math.random()*H,s:4+Math.random()*6,v:.3+Math.random()*.5,r:Math.random()*6,vr:(Math.random()-.5)*.03,ph:Math.random()*6}));
+(function f(){requestAnimationFrame(f);x.clearRect(0,0,W,H);for(const p of P){p.ph+=.015;p.y+=p.v;p.x+=Math.sin(p.ph)*.4;p.r+=p.vr;if(p.y>H+20){p.y=-20;p.x=Math.random()*W}
+ x.save();x.translate(p.x,p.y);x.rotate(p.r);x.scale(1,.6+.4*Math.abs(Math.sin(p.ph)));x.globalAlpha=.85;x.shadowColor="rgba(255,180,205,.7)";x.shadowBlur=6;const g=x.createLinearGradient(0,-p.s,0,p.s);g.addColorStop(0,"#fff");g.addColorStop(1,"#ffbfd1");x.fillStyle=g;x.beginPath();x.moveTo(0,p.s);x.bezierCurveTo(p.s*.95,p.s*.35,p.s*.75,-p.s*.6,p.s*.2,-p.s);x.lineTo(0,-p.s*.72);x.lineTo(-p.s*.2,-p.s);x.bezierCurveTo(-p.s*.75,-p.s*.6,-p.s*.95,p.s*.35,0,p.s);x.fill();x.restore()}})();
+})();
+</script>
+</body></html>

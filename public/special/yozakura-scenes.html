@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>Yozakura · scenes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+JP:wght@400;500;600&display=swap">
+<style>
+/* スペシャルゲスト「夜桜」の特別な演出の見本 (iPad 横 1180×820)。右下の SCENES で切り替え。?s=1〜6 で自動再生 */
+:root{--ink:#f6eef2;--mute:#a9a6c8;--sakura:#ffc6d6;--sakura2:#ff9fbd;--gold:#e8cf98;--line:rgba(232,207,152,.32);
+ --serif:"Noto Serif JP","Noto Serif CJK JP","Hiragino Mincho ProN","Yu Mincho",serif;--latin:"Cormorant Garamond","Noto Serif CJK JP",serif;--sans:"Hiragino Sans","Noto Sans CJK JP",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#05071a;color:var(--ink);font-family:var(--sans)}
+#stage{position:fixed;left:50%;top:50%;width:1180px;height:820px;transform-origin:50% 50%;overflow:hidden;border-radius:18px;background:radial-gradient(90% 70% at 75% 0%,#2a2f6b 0%,#141a48 38%,#0a0e2a 78%)}
+canvas.full{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.scene{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 1s}
+.scene.on{opacity:1;pointer-events:auto}
+.cap{position:absolute;left:0;right:0;font-family:var(--serif);text-align:center;transition:opacity .9s,transform .9s}
+.cap small{display:block;font:500 12px var(--latin);letter-spacing:.6em;color:var(--gold);margin-bottom:12px}
+.cap .zh{font:500 30px/1.5 var(--serif);letter-spacing:.14em;color:#fff;text-shadow:0 0 22px rgba(255,180,205,.5)}
+.cap .ja{font:15px/1.7 var(--serif);color:var(--mute);letter-spacing:.12em;margin-top:6px}
+.hide{opacity:0;transform:translateY(10px)}
+/* 右下: 場面の切り替え */
+#menu{position:absolute;right:16px;bottom:14px;z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#menu .tg{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(10,14,42,.85);color:var(--gold);font:600 11px var(--latin);letter-spacing:.3em;cursor:pointer}
+#menu .ls{display:none;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:rgba(10,14,42,.94);border:1px solid var(--line)}
+#menu.open .ls{display:flex}
+#menu .ls button{padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);font:14px var(--serif);text-align:left;cursor:pointer}
+body.rec #menu{display:none}
+/* 2: 地球 */
+#s2 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+/* 4: お部屋に灯り */
+#s4 svg{position:absolute;inset:0;width:100%;height:100%}
+/* 6: 記念カード */
+#s6{display:flex;align-items:center;justify-content:center;background:radial-gradient(70% 60% at 50% 45%,rgba(30,36,96,.6),rgba(6,8,26,.9))}
+.card{position:relative;width:760px;height:500px;border-radius:26px;overflow:hidden;background:linear-gradient(160deg,#1b2160,#0c1036 70%);box-shadow:0 0 0 1px rgba(232,207,152,.55),0 0 0 8px rgba(10,14,42,.9),0 0 0 9px rgba(232,207,152,.25),0 40px 90px rgba(0,0,0,.6);transform:translateY(60px) scale(.96);opacity:0;transition:transform 1.4s cubic-bezier(.2,.9,.2,1),opacity 1.2s}
+#s6.on .card{transform:none;opacity:1}
+.card canvas{position:absolute;left:28px;top:96px;width:430px;height:300px;border-radius:16px;box-shadow:0 0 0 1px var(--line)}
+.card .hd{position:absolute;left:28px;right:28px;top:30px;display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.card .hd b{font:500 22px var(--latin);letter-spacing:.18em;color:#fff;white-space:nowrap}.card .hd small{font:500 11px var(--latin);letter-spacing:.4em;color:var(--gold)}
+.card .info{position:absolute;left:484px;top:96px;right:28px}
+.card .nm{font:500 34px/1.2 var(--serif);letter-spacing:.12em;color:#fff;text-shadow:0 0 18px rgba(255,180,205,.45)}
+.card .rows{margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.card .rows div{font:13px/1.5 var(--serif);color:var(--mute)}.card .rows div b{display:block;font:500 15px var(--serif);color:var(--ink)}
+.card .qr{position:absolute;right:28px;bottom:26px;display:flex;align-items:center;gap:12px}
+.card .qr svg{width:86px;height:86px;background:#fff8f8;border-radius:10px;padding:6px}
+.card .qr span{font:13px/1.6 var(--serif);color:var(--sakura);text-align:right}
+.card .ft{position:absolute;left:28px;bottom:30px;font:italic 500 18px var(--latin);color:var(--gold);letter-spacing:.1em}
+.card .shine{position:absolute;top:-50%;left:-60%;width:40%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,240,245,.16),transparent);transform:rotate(18deg);animation:sh 4.5s 1.4s ease-in-out infinite}
+@keyframes sh{0%{left:-60%}55%,100%{left:130%}}
+.label{position:absolute;left:24px;top:18px;z-index:40;font:500 12px var(--latin);letter-spacing:.4em;color:var(--gold);opacity:.85}
+.label b{font:500 15px var(--serif);letter-spacing:.12em;color:#fff;margin-left:10px}
+</style></head><body>
+<div id="stage">
+ <canvas class="full" id="sky"></canvas>
+ <div class="label" id="lab"></div>
+ <!-- 1: 名前が花びらから咲く / 5: 到着の家紋 (花びらで描く) -->
+ <div class="scene" id="s1"><div class="cap hide" id="c1" style="bottom:150px"><small>ASTRAEA</small><div class="zh">欢迎你，袁心一。今晚的这条路，只为你而准备。</div><div class="ja">ようこそ、袁心一さま。今夜の道は、あなたのためだけに用意しました。</div></div></div>
+ <div class="scene" id="s5"><div class="cap hide" id="c5" style="bottom:120px"><small>ARRIVED · CRANE NEST 2</small><div class="zh" style="font-size:52px">我们到了。欢迎回家。</div><div class="ja" style="font:italic 500 26px var(--latin);color:var(--sakura)">Welcome home</div><div class="ja">お部屋に花あかりをともしました</div></div></div>
+ <!-- 2: 天津からの道のり (本物の WELCOME の地球に、出発した街を入れた版) -->
+ <div class="scene" id="s2"></div>
+ <div class="cap hide" id="c2" style="top:40px;z-index:31"><small>ASTRAEA</small><div class="zh" style="font-size:24px">从天津远道而来，将近九个小时的旅程。谢谢你，走了这么远来看我们。</div><div class="ja">天津から、9時間近くの長い旅。遠くから来てくれて、ありがとう。</div></div>
+ <!-- 3: 夜桜のトンネル -->
+ <div class="scene" id="s3"><canvas class="full" id="tun"></canvas><div class="cap hide" id="c3" style="top:60px"><small>ASTRAEA · SKY GATE BRIDGE</small><div class="zh">前方是天空之门大桥。今晚，它是只属于你的樱花之路。</div><div class="ja">この先はスカイゲートブリッジ。今夜は、あなただけの桜の道です。</div></div></div>
+ <!-- 4: お部屋に灯りがともる -->
+ <div class="scene" id="s4"><svg viewBox="0 0 1180 820" id="house"></svg><div class="cap hide" id="c4" style="bottom:70px"><small>ASTRAEA · YOUR ROOM 松</small><div class="zh">你的房间「松」，现在亮起来了。柔和的花灯，正在等你。</div><div class="ja">お部屋「松」に、いま灯りがともりました。やわらかな花あかりが、お待ちしています。</div></div></div>
+ <!-- 6: 旅の記念カード -->
+ <div class="scene" id="s6"><div class="card"><div class="shine"></div>
+  <div class="hd"><b>THE NIGHT YOU ARRIVED</b><small>CRANE NEST 2 · IZUMISANO</small></div>
+  <canvas id="cmap" width="860" height="600"></canvas>
+  <div class="info"><div class="nm">袁心一 様</div><div class="rows">
+   <div>日期 · 日付<b>2026.12.15　21:15 抵达</b></div><div>航班 · 便<b>FM9112 / MU729</b></div><div>旅程 · 旅<b>天津 → 上海 → 大阪</b></div><div>今晚的房间 · お部屋<b>Crane Nest 2 · 松</b></div></div></div>
+  <div class="ft">Welcome to Japan.</div>
+  <div class="qr"><span>扫码保存到手机<br>スマホに保存</span><svg viewBox="0 0 29 29" id="qr" shape-rendering="crispEdges"></svg></div>
+ </div></div>
+ <div class="cap hide" id="c6" style="bottom:22px;z-index:31"><small>ASTRAEA</small><div class="zh" style="font-size:20px">这是今晚的小小纪念。扫一扫，把这个夜晚带走吧。</div><div class="ja">今夜の小さな記念です。読み取って、この夜を持ち帰ってください。</div></div>
+ <canvas class="full" id="pet" style="z-index:30"></canvas>
+ <div id="menu"><button class="tg" id="tg">SCENES ▾</button><div class="ls">
+  <button data-s="1">① 名前が花びらから咲く</button><button data-s="2">② 天津からの道のり</button><button data-s="3">③ 夜桜のトンネル（連絡橋）</button>
+  <button data-s="4">④ お部屋に灯りがともる</button><button data-s="5">⑤ 到着：花びらが家紋に</button><button data-s="6">⑥ 旅の記念カード</button></div></div>
+</div>
+<script>
+(function(){
+const $=id=>document.getElementById(id),ST=$("stage");
+function fit(){const s=Math.min(innerWidth/1180,innerHeight/820);ST.style.transform=`translate(-50%,-50%) scale(${s})`}addEventListener("resize",fit);fit();
+const Q=new URLSearchParams(location.search);if(Q.get("rec"))document.body.classList.add("rec");
+// ---- 夜空 ----
+const sk=$("sky"),sx=sk.getContext("2d");sk.width=1180;sk.height=820;const STARS=Array.from({length:140},()=>({x:Math.random()*1180,y:Math.random()*600,r:Math.random()*1.3+.2,p:Math.random()*6}));
+// ---- 花びら (どの場面でも使う。target があると、そこへ飛んでいって形をつくる) ----
+const pc=$("pet"),px=pc.getContext("2d");pc.width=1180;pc.height=820;
+function petalPath(c,s){c.beginPath();c.moveTo(0,s);c.bezierCurveTo(s*.95,s*.35,s*.75,-s*.6,s*.2,-s);c.lineTo(0,-s*.72);c.lineTo(-s*.2,-s);c.bezierCurveTo(-s*.75,-s*.6,-s*.95,s*.35,0,s);c.closePath()}
+function sprite(s,blur){const p=Math.ceil(s*2.6+blur*3),cv=document.createElement("canvas");cv.width=cv.height=p*2;const c=cv.getContext("2d");c.translate(p,p);if(blur)c.filter=`blur(${blur}px)`;
+ c.shadowColor="rgba(255,180,205,.75)";c.shadowBlur=s*.9;const g=c.createLinearGradient(0,-s,0,s);g.addColorStop(0,"#ffffff");g.addColorStop(.5,"#ffe4ec");g.addColorStop(1,"#ffbfd1");petalPath(c,s);c.fillStyle=g;c.fill();
+ c.shadowBlur=0;c.lineWidth=Math.max(.5,s*.05);c.strokeStyle="rgba(232,207,152,.85)";c.stroke();return{cv,p}}
+const SP={far:sprite(5,1.4),mid:sprite(9,0),small:sprite(6,0),near:sprite(24,6)};
+let P=[];function amb(){P=[];[["far",16,.3,.5],["mid",10,.55,.9],["near",2,1.2,.55]].forEach(([k,n,v,a])=>{for(let i=0;i<n;i++)P.push({k,x:Math.random()*1180,y:Math.random()*820,v:v*(.7+Math.random()*.6),a,r:Math.random()*6,vr:(Math.random()-.5)*.025,ph:Math.random()*6,fl:Math.random()*6})})}amb();
+// 形の点 (文字・家紋) を取り出す
+function textPoints(txt,font,cx,cy,step){const c=document.createElement("canvas");c.width=1180;c.height=820;const x=c.getContext("2d");x.font=font;x.textAlign="center";x.textBaseline="middle";x.fillStyle="#fff";x.fillText(txt,cx,cy);
+ const d=x.getImageData(0,0,1180,820).data,pts=[];for(let y=0;y<820;y+=step)for(let xx=0;xx<1180;xx+=step){if(d[(y*1180+xx)*4+3]>128)pts.push([xx+(Math.random()-.5)*2,y+(Math.random()-.5)*2])}return pts}
+function crestPoints(cx,cy,R){const c=document.createElement("canvas");c.width=1180;c.height=820;const x=c.getContext("2d");x.translate(cx,cy);x.strokeStyle="#fff";x.lineWidth=7;
+ for(let i=0;i<5;i++){x.save();x.rotate(i*Math.PI*2/5);x.beginPath();x.moveTo(0,-R*.15);x.bezierCurveTo(R*.55,-R*.35,R*.45,-R*.97,R*.12,-R);x.lineTo(0,-R*.86);x.lineTo(-R*.12,-R);x.bezierCurveTo(-R*.45,-R*.97,-R*.55,-R*.35,0,-R*.15);x.stroke();x.restore()}
+ x.beginPath();x.arc(0,0,R*.16,0,7);x.stroke();const d=x.getImageData(0,0,1180,820).data,pts=[];for(let y=0;y<820;y+=7)for(let xx=0;xx<1180;xx+=7){if(d[(y*1180+xx)*4+3]>128)pts.push([xx,y])}return pts}
+let FORM=[];// {x,y,tx,ty,...}
+function formTo(pts,delayMax){FORM=pts.map((t,i)=>{const a=Math.random()*Math.PI*2,r=500+Math.random()*500;return{x:590+Math.cos(a)*r,y:410+Math.sin(a)*r,tx:t[0],ty:t[1],d:Math.random()*delayMax,r:Math.random()*6,s:.6+Math.random()*.5,st:0}})}
+function scatter(){FORM.forEach(f=>{f.st=2;const a=Math.atan2(f.y-410,f.x-590)+(Math.random()-.5);f.vx=Math.cos(a)*(2+Math.random()*4);f.vy=Math.sin(a)*(2+Math.random()*4)-1})}
+let formAt=0;
+// ---- 場面 ----
+let cur=0,T=[];let AU=null;const say=n=>{try{if(AU)AU.pause();AU=new Audio("/special/samples/v/yz"+n+".mp3");AU.play().catch(()=>{})}catch(e){}};const clr=()=>{T.forEach(clearTimeout);T=[];try{AU&&AU.pause()}catch(e){}},at=(ms,f)=>T.push(setTimeout(f,ms));
+function show(n){clr();cur=n;document.querySelectorAll(".scene").forEach(e=>e.classList.remove("on"));document.querySelectorAll(".cap").forEach(e=>e.classList.add("hide"));FORM=[];
+ const L=["","名前が花びらから咲く","天津からの道のり","夜桜のトンネル","お部屋に灯りがともる","到着：花びらが家紋に","旅の記念カード"];$("lab").innerHTML=`SCENE ${n}<b>${L[n]}</b>`;
+ const s=$("s"+n);s.classList.add("on");
+ if(n===1){formTo(textPoints("袁心一","600 230px 'Noto Serif JP','Noto Serif CJK JP',serif",590,330,9),1400);formAt=performance.now();at(4200,()=>{$("c1").classList.remove("hide");say(1)});at(8200,scatter);}
+ if(n===2){s.innerHTML=`<iframe src="/special/samples/yz-welcome.html?l=zh&nm=%E8%A2%81%E5%BF%83%E4%B8%80&cc=CN&np=1&theme=bloom&oc=Tianjin&olat=39.13&olng=117.2&oz=%E5%A4%A9%E6%B4%A5&oe=Tianjin" allow="autoplay"></iframe>`;at(9000,()=>{$("c2").classList.remove("hide");say(2)});at(16500,()=>$("c2").classList.add("hide"))}else $("s2").innerHTML="";
+ if(n===3){tunStart();at(1200,()=>{$("c3").classList.remove("hide");say(3)});at(9500,()=>$("c3").classList.add("hide"))}
+ if(n===4){houseStart();at(5200,()=>{$("c4").classList.remove("hide");say(4)})}
+ if(n===5){formTo(crestPoints(590,300,170),1600);formAt=performance.now();at(4300,()=>{$("c5").classList.remove("hide");say(5)})}
+ if(n===6){cardMap();at(1800,()=>{$("c6").classList.remove("hide");say(6)})}
+}
+document.querySelectorAll("#menu .ls button").forEach(b=>b.onclick=()=>{show(+b.dataset.s);$("menu").classList.remove("open")});$("tg").onclick=()=>$("menu").classList.toggle("open");
+// ---- 3: 夜桜のトンネル (橋の上を走る。両側に光る桜並木) ----
+const tc=$("tun"),tx=tc.getContext("2d");tc.width=1180;tc.height=820;let TREES=[],tunT0=0;
+function tunStart(){TREES=[];for(let i=0;i<13;i++){TREES.push({z:i/13,side:-1,seed:Math.random()});TREES.push({z:(i+.5)/13,side:1,seed:Math.random()})}tunT0=performance.now()}
+const treeSprite=(()=>{const c=document.createElement("canvas");c.width=c.height=400;const x=c.getContext("2d");
+ x.strokeStyle="#2b1d33";x.lineCap="round";x.lineWidth=16;x.beginPath();x.moveTo(200,400);x.bezierCurveTo(200,320,190,260,200,200);x.stroke();x.lineWidth=7;[[200,250,120,170],[200,240,290,160],[198,215,160,120],[202,210,250,110]].forEach(([a,b,cc,d])=>{x.beginPath();x.moveTo(a,b);x.quadraticCurveTo((a+cc)/2,b-30,cc,d);x.stroke()});
+ for(let i=0;i<420;i++){const a=Math.random()*Math.PI*2,r=Math.pow(Math.random(),.6)*140,X=200+Math.cos(a)*r*1.15,Y=150+Math.sin(a)*r*.75;x.fillStyle=Math.random()<.5?"rgba(255,215,228,.85)":"rgba(255,182,206,.8)";x.shadowColor="rgba(255,170,200,.9)";x.shadowBlur=8;x.beginPath();x.arc(X,Y,2+Math.random()*4.5,0,7);x.fill()}return c})();
+function tunFrame(now){const t=(now-tunT0)/1000,W=1180,H=820,hz=H*.42,vx=W/2;tx.clearRect(0,0,W,H);
+ const g=tx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0a0e2a");g.addColorStop(.42,"#1d2160");g.addColorStop(.43,"#0c1036");g.addColorStop(1,"#05071a");tx.fillStyle=g;tx.fillRect(0,0,W,H);
+ // 遠くの街の灯り
+ for(let i=0;i<90;i++){const x=(i*137.5)%W,y=hz-4-(i*29%18);tx.fillStyle=`rgba(246,210,124,${.25+.25*Math.sin(now/600+i)})`;tx.fillRect(x,y,2,2)}
+ // 海に映る光
+ tx.fillStyle="rgba(255,200,220,.05)";tx.beginPath();tx.moveTo(vx-30,hz);tx.lineTo(vx+30,hz);tx.lineTo(vx+400,H);tx.lineTo(vx-400,H);tx.fill();
+ // 道路
+ tx.fillStyle="#0e1236";tx.beginPath();tx.moveTo(vx-6,hz);tx.lineTo(vx+6,hz);tx.lineTo(W*.9,H);tx.lineTo(W*.1,H);tx.fill();
+ const spd=.42;for(let i=0;i<22;i++){const z=((i/22)-t*spd)%1,zz=z<0?z+1:z,k=1-zz,y=hz+(H-hz)*k*k,hw=(W*.4)*k*k;tx.fillStyle=`rgba(255,230,240,${.6*k})`;tx.fillRect(vx-2*k*k*4,y,4*k*k*4,8*k*k);
+  tx.fillStyle=`rgba(232,207,152,${.7*k})`;tx.fillRect(vx-hw-2,y,3,6*k*k+1);tx.fillRect(vx+hw-1,y,3,6*k*k+1)}
+ // 木 (奥から手前へ)
+ const sorted=TREES.map(o=>{let z=(o.z-t*spd*.5)%1;if(z<0)z+=1;return{...o,zz:z}}).sort((a,b)=>b.zz-a.zz);
+ for(const o of sorted){const k=1-o.zz;if(k<.02)continue;const sc=k*k*2.1,x=vx+o.side*(W*.1+W*.62*k*k),y=hz+(H-hz)*k*k;const w=400*sc,h=400*sc;tx.globalAlpha=Math.min(1,k*2.2);tx.drawImage(treeSprite,x-w/2,y-h,w,h);
+  const lg=tx.createRadialGradient(x,y-h*.62,0,x,y-h*.62,w*.6);lg.addColorStop(0,`rgba(255,190,215,${.25*k})`);lg.addColorStop(1,"rgba(255,190,215,0)");tx.fillStyle=lg;tx.fillRect(x-w,y-h*1.3,w*2,h*1.3);tx.globalAlpha=1}
+ // 光の筋
+ for(let i=0;i<30;i++){const a=i/30*Math.PI*2+t*.2,r0=60+((t*500+i*97)%700);tx.strokeStyle=`rgba(255,220,235,${.18*(r0/760)})`;tx.lineWidth=1.5;tx.beginPath();tx.moveTo(vx+Math.cos(a)*r0,hz+Math.sin(a)*r0*.6);tx.lineTo(vx+Math.cos(a)*(r0+60),hz+Math.sin(a)*(r0+60)*.6);tx.stroke()}
+ // 速さの表示
+ tx.font="500 13px 'Cormorant Garamond',serif";tx.fillStyle="rgba(232,207,152,.85)";tx.textAlign="left";tx.fillText("S K Y   G A T E   B R I D G E   ·   3 , 7 5 0 m",40,H-40);
+}
+// ---- 4: お部屋に灯りがともる (Crane Nest 2 の夜の姿) ----
+let h0=0;
+function houseStart(){h0=performance.now();const s=$("house");let b="";
+ b+=`<defs><radialGradient id="wg"><stop offset="0" stop-color="#fff2df"/><stop offset="1" stop-color="#ffb978" stop-opacity="0"/></radialGradient>
+  <radialGradient id="pg"><stop offset="0" stop-color="#ffe9f0"/><stop offset="1" stop-color="#ff9fbd" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#111640"/><stop offset="1" stop-color="#05071a"/></linearGradient></defs>`;
+ b+=`<rect y="600" width="1180" height="220" fill="url(#gr)"/>`;
+ // 家 (2 階建ての和風の家の影)
+ b+=`<g fill="#0d1033" stroke="rgba(232,207,152,.35)" stroke-width="1.2">
+  <path d="M330 600 V420 H850 V600Z"/><path d="M300 425 L590 330 L880 425Z"/><path d="M370 335 V250 H810 V335Z"/><path d="M345 255 L590 175 L835 255Z"/></g>`;
+ // 窓 (1 階: 松=右・竹=左 / 2 階: 林・梅・荷)
+ const win=(x,y,w,h,id)=>`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#1a1f52" stroke="rgba(232,207,152,.3)"/><g stroke="#0d1033" stroke-width="3">${[1,2,3].map(i=>`<line x1="${x+w*i/4}" y1="${y}" x2="${x+w*i/4}" y2="${y+h}"/>`).join("")}<line x1="${x}" y1="${y+h/2}" x2="${x+w}" y2="${y+h/2}"/></g><rect id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffcf9a" opacity="0"/></g>`;
+ b+=win(400,470,150,90,"w-take")+win(640,470,160,90,"w-matsu")+win(410,270,110,52,"w-hayashi")+win(540,270,110,52,"w-ume")+win(670,270,110,52,"w-ni");
+ b+=`<ellipse id="glow" cx="720" cy="515" rx="240" ry="150" fill="url(#wg)" opacity="0"/><ellipse id="glowp" cx="720" cy="515" rx="260" ry="160" fill="url(#pg)" opacity="0"/>`;
+ b+=`<rect x="565" y="520" width="50" height="80" fill="#1a1f52" stroke="rgba(232,207,152,.35)"/>`;
+ b+=`<text x="720" y="455" text-anchor="middle" font-family="Noto Serif JP,Noto Serif CJK JP,serif" font-size="18" fill="#fff" opacity="0" id="tmatsu" letter-spacing="6">松</text>`;
+ // 桜の木 (右)
+ b+=`<g id="tree" transform="translate(960 600)"><path d="M0 0 C 0 -80 -10 -150 10 -230" stroke="#2b1d33" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M4 -150 C 40 -190 80 -200 120 -230" stroke="#2b1d33" stroke-width="8" fill="none"/><path d="M6 -180 C -30 -220 -70 -230 -110 -250" stroke="#2b1d33" stroke-width="7" fill="none"/></g>`;
+ let fl="";for(let i=0;i<360;i++){const a=Math.random()*Math.PI*2,r=Math.pow(Math.random(),.6)*170,x=960+Math.cos(a)*r*1.2,y=360+Math.sin(a)*r*.65;fl+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(2+Math.random()*4).toFixed(1)}" fill="${Math.random()<.5?"#ffd7e4":"#ffbdd2"}" opacity="${(.6+Math.random()*.4).toFixed(2)}"/>`}
+ b+=`<g style="filter:drop-shadow(0 0 8px rgba(255,170,200,.8))">${fl}</g>`;
+ // 他の部屋はいくつか灯っている (ほかのお客様)
+ s.innerHTML=b;["w-hayashi","w-ni"].forEach(id=>{$(id).setAttribute("opacity",".55")});
+}
+function houseFrame(now){const t=(now-h0)/1000;const W=$("w-matsu"),g=$("glow"),gp=$("glowp"),tm=$("tmatsu");if(!W)return;
+ // 1.5 秒: 電球色で灯る → 3.5〜6 秒: 桜色へ (開花) → ゆっくり息づく
+ const on=Math.min(1,Math.max(0,(t-1.5)/1.2)),pk=Math.min(1,Math.max(0,(t-3.5)/2.5)),br=.9+.1*Math.sin(now/900);
+ const c0=[255,207,154],c1=[255,196,214],c=c0.map((v,i)=>Math.round(v+(c1[i]-v)*pk));W.setAttribute("fill",`rgb(${c})`);W.setAttribute("opacity",(on*br).toFixed(2));
+ g.setAttribute("opacity",(on*(1-pk)*.9).toFixed(2));gp.setAttribute("opacity",(on*pk*.95*br).toFixed(2));tm.setAttribute("opacity",(pk).toFixed(2));
+}
+// ---- 6: 記念カード ----
+function cardMap(){const c=$("cmap"),x=c.getContext("2d"),K=860/1000;x.setTransform(1,0,0,1,0,0);const g=x.createLinearGradient(0,0,860,600);g.addColorStop(0,"#0c1238");g.addColorStop(1,"#070a24");x.fillStyle=g;x.fillRect(0,0,860,600);
+ x.setTransform(K,0,0,K,0,-40);const L=new Path2D("M330 0 C 360 160, 300 300, 380 430 S 360 620, 420 700 L 440 768 L1000 768 L1000 0Z");x.fillStyle="#151b4a";x.fill(L);x.strokeStyle="rgba(232,207,152,.3)";x.stroke(L);
+ for(let i=0;i<600;i++){const X=340+Math.random()*660,Y=Math.random()*768;if(X>330+Math.sin(Y/700*Math.PI)*60+30){x.fillStyle=`rgba(246,210,124,${.2+Math.random()*.5})`;x.beginPath();x.arc(X,Y,Math.random()*1.4+.3,0,7);x.fill()}}
+ x.fillStyle="#1a2156";x.fillRect(60,430,170,110);
+ const R=new Path2D("M200 470 C 280 450, 330 430, 400 410 S 520 380, 560 340 S 640 250, 700 220 S 820 180, 880 150");x.save();x.shadowColor="rgba(255,160,190,.9)";x.shadowBlur=14;x.strokeStyle="#ffb3c8";x.lineWidth=4;x.stroke(R);x.restore();
+ const pe=document.createElementNS("http://www.w3.org/2000/svg","path");pe.setAttribute("d","M200 470 C 280 450, 330 430, 400 410 S 520 380, 560 340 S 640 250, 700 220 S 820 180, 880 150");const RL=pe.getTotalLength();
+ for(let i=1;i<14;i++){const p=pe.getPointAtLength(RL*i/14),sd=(i%2?1:-1)*16;x.save();x.translate(p.x,p.y+sd);flower(x,9,1,i);x.restore()}
+ x.save();x.translate(880,150);flower(x,16,1,0);x.restore();x.font="600 20px 'Noto Serif JP','Noto Serif CJK JP',serif";x.fillStyle="#fff";x.textAlign="center";x.fillText("Crane Nest 2",880,118);x.fillStyle="rgba(232,207,152,.8)";x.fillText("K I X",145,492);
+ // QR (見た目だけ)
+ let s="";const Rr=(a,b,w,h)=>s+=`<rect x="${a}" y="${b}" width="${w}" height="${h}" fill="#3a2350"/>`,fin=(a,b)=>{Rr(a,b,7,1);Rr(a,b+6,7,1);Rr(a,b,1,7);Rr(a+6,b,1,7);Rr(a+2,b+2,3,3)};fin(0,0);fin(22,0);fin(0,22);
+ for(let y=0;y<29;y++)for(let xx=0;xx<29;xx++){if((xx<8&&y<8)||(xx>20&&y<8)||(xx<8&&y>20))continue;if(Math.random()<.45)Rr(xx,y,1,1)}$("qr").innerHTML=s}
+function flower(c,r,a,rot){c.save();c.rotate(rot);c.globalAlpha=a;for(let i=0;i<5;i++){c.save();c.rotate(i*Math.PI*2/5);c.beginPath();c.moveTo(0,-r*.12);c.bezierCurveTo(r*.58,-r*.32,r*.5,-r*.98,r*.13,-r);c.lineTo(0,-r*.84);c.lineTo(-r*.13,-r);c.bezierCurveTo(-r*.5,-r*.98,-r*.58,-r*.32,0,-r*.12);c.fillStyle="rgba(255,214,226,.95)";c.fill();c.strokeStyle="rgba(232,207,152,.9)";c.lineWidth=1;c.stroke();c.restore()}c.beginPath();c.arc(0,0,r*.17,0,7);c.fillStyle="#f6d27c";c.fill();c.restore()}
+// ---- まわす ----
+(function loop(now){requestAnimationFrame(loop);
+ sx.clearRect(0,0,1180,820);const mg=sx.createRadialGradient(1000,50,0,1000,50,260);mg.addColorStop(0,"rgba(255,244,230,.32)");mg.addColorStop(.12,"rgba(255,240,225,.15)");mg.addColorStop(1,"rgba(255,240,225,0)");sx.fillStyle=mg;sx.fillRect(0,0,1180,820);
+ sx.fillStyle="rgba(255,250,240,.9)";sx.beginPath();sx.arc(1000,50,15,0,7);sx.fill();for(const s of STARS){sx.fillStyle=`rgba(255,255,255,${(.35+.4*Math.sin(now/1100+s.p))*.8})`;sx.beginPath();sx.arc(s.x,s.y,s.r,0,7);sx.fill()}
+ if(cur===3)tunFrame(now);if(cur===4)houseFrame(now);
+ px.clearRect(0,0,1180,820);
+ const ambA=cur===2?0:1;
+ if(ambA)for(const p of P){p.ph+=.012;p.y+=p.v;p.x+=Math.sin(p.ph+p.fl)*.35*(p.k==="near"?1.5:1);p.r+=p.vr;if(p.y>880){p.y=-60;p.x=Math.random()*1180}const s=SP[p.k];px.save();px.translate(p.x,p.y);px.rotate(p.r);px.scale(1,.55+.45*Math.abs(Math.sin(p.ph*1.3+p.fl)));px.globalAlpha=p.a;px.drawImage(s.cv,-s.p,-s.p);px.restore()}
+ // 形をつくる花びら
+ const el=now-formAt;for(const f of FORM){
+  if(f.st===2){f.x+=f.vx;f.y+=f.vy;f.vy+=.03;f.vx*=.99}
+  else{const k=Math.min(1,Math.max(0,(el-f.d)/1800)),e=1-Math.pow(1-k,3);const x=f.x+(f.tx-f.x)*e,y=f.y+(f.ty-f.y)*e;if(k>=1){f.st=1;f.x=f.tx;f.y=f.ty}else{f.cx=x;f.cy=y}}
+  const X=f.st===0?f.cx??f.x:f.x+(f.st===1?Math.sin(now/700+f.r)*1.2:0),Y=f.st===0?f.cy??f.y:f.y+(f.st===1?Math.cos(now/800+f.r)*1.2:0);
+  const s=SP.small;px.save();px.translate(X,Y);px.rotate(f.r+(f.st===1?Math.sin(now/1500+f.r)*.3:now/600));px.scale(f.s,f.s);px.globalAlpha=.95;px.drawImage(s.cv,-s.p,-s.p);px.restore()}
+ // 形ができたあとの光
+ if(FORM.length&&(cur===1||cur===5)&&el>3200&&FORM[0].st!==2){const a=Math.min(.5,(el-3200)/2000);const g=px.createRadialGradient(590,cur===1?330:300,0,590,cur===1?330:300,360);g.addColorStop(0,`rgba(255,200,220,${a*.35})`);g.addColorStop(1,"rgba(255,200,220,0)");px.fillStyle=g;px.fillRect(0,0,1180,820)}
+})(performance.now());
+show(+(Q.get("s")||1));
+})();
+</script>
+</body></html>
