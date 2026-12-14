@@ -5,6 +5,7 @@ import { executeDeviceAction, logDevice, type DeviceAction } from "@/lib/deviceC
 import { ADMIN_COOKIE } from "@/lib/adminAuth";
 
 export const runtime = "nodejs";
+export const maxDuration = 30; // 🌸 花あかりの開花 (応答のあと約 10 秒) を最後まで
 
 /**
  * 管理画面からのデバイス動作テスト (ホスト専用・PIN不要)。
