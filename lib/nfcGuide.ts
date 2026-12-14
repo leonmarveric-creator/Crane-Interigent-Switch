@@ -31,7 +31,7 @@ export interface NfcData {
   /** 早朝便の自動光目覚まし (前の晩 20:00 〜 点灯まで) */
   wake: { st: WakeState; api: string; T: typeof WAKE_T } | null;
   /** お部屋の明かり (和の灯り ⇄ ふつう)。宿泊中で和風ライトがある部屋だけ */
-  light: { api: string; pref: LightPref | null; arrived: boolean } | null;
+  light: { api: string; pref: LightPref | null; arrived: boolean; special?: boolean } | null;
   /** 宿泊中・到着前のゲスト: 「到着までに」カード (明かり → チェックイン手続き) を出す */
   arrive: { arrived: boolean } | null;
   /** 🌏 WELCOME 地球儀 (パスポート登録が済んだ宿泊中のゲスト): 代表者の名前・国 (ISO 2 文字)・人数 */
@@ -82,7 +82,7 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
       // 宿泊中 (お部屋の操作ができる) で和風ライトがある部屋 → 明かりの切り替えを出す
       // 部屋に入る前 (送迎中) に選ぶ → 着いて鍵を開けたときにその明かりがつく / 入ったあと → その場で切り替え
       if (!co?.done) {
-        const ls = await lightState(rid).catch(() => ({ pref: null, arrived: true }));
+        const ls = await lightState(rid).catch(() => ({ pref: null, arrived: true, special: false }));
         out.arrive = { arrived: ls.arrived };
         if (hit.raw.switchbot_wafu_device_id) out.light = { api: `/api/guide-light/${encodeURIComponent(hit.raw.slug)}`, ...ls };
       }

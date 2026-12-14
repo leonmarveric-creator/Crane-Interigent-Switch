@@ -63,7 +63,7 @@ async function setDreamFade(room: any, startedAt: string | null): Promise<boolea
 const DREAM_FADE_CANCEL: ReadonlySet<string> = new Set([
   "light_on", "light_off", "galaxy_on", "galaxy_off", "nest_on", "nest_off",
   "wafu_on", "wafu_off", "wafu_on_warm", "wafu_warm", "wafu_mode", "wafu_brightness", "wafu_temp", "wafu_color",
-  "welcome", "welcome_cozy", "welcome_hana", "good_night", "away", "normal",
+  "welcome", "welcome_cozy", "welcome_hana", "hana_mode", "good_night", "away", "normal",
 ]);
 async function cancelDreamFade(room: any) {
   if (!room.id) return;
@@ -147,6 +147,7 @@ export type DeviceAction =
   | "wafu_on_warm" // ON + 既定の暖色 (管理者ON用)
   | "wafu_warm" // 既定の暖色に戻す (トグルなし)
   | "ac_comfort" // エアコンだけ適温でつける (送迎のゲスト乗車時。明かりは到着してから)
+  | "hana_mode" // 🌸 花あかり: 行灯を電球色 → 桜色 (開花) + ほかの明かりを消す (エアコンはそのまま。スペシャルゲストのお部屋画面の切り替え)
   | "wafu_mode" // 和の灯り: 和風ライトを暖色で点灯 + ほかの明かりを消す (エアコンはそのまま。お部屋画面の切り替え)
   | "wafu_brightness" | "wafu_temp" | "wafu_color" // 詳細: 明るさ / 色温度 / フルカラー (value必須)
   | "welcome" | "welcome_cozy" | "good_night" | "away"
@@ -176,6 +177,26 @@ export async function executeDeviceAction(
   // 失敗しても例外にせず false を返す (ベストエフォート)。
   const safe = async (fn: () => Promise<boolean>) => { try { return await fn(); } catch { return false; } };
   const offLight = () => safe(async () => !room.switchbot_light_device_id || (await lightTurnOff(sbCreds, room.switchbot_light_device_id)).ok);
+  /* 🌸 花あかり: 行灯をまず電球色でつける / 応答のあとで約 10 秒かけて桜色に変える (開花) */
+  const hanaStart = (id: string) => safe(async () => {
+    const on = await deviceTurnOn(sbCreds, id);
+    const b = await bulbSetBrightness(sbCreds, id, HANA_START.brightness);
+    const t = await bulbSetColorTemperature(sbCreds, id, HANA_START.kelvin);
+    return on.ok && b.ok && t.ok;
+  });
+  const hanaBloom = async (id: string) => {
+    if (isIrDevice(id)) return; // 赤外線の電球は色を変えられない
+    await runAfter((async () => {
+      const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+      await wait(HANA_FIRST_MS);
+      for (let i = 0; i < HANA_STEPS.length; i++) {
+        if (i > 0) await wait(HANA_STEP_MS);
+        const st = HANA_STEPS[i];
+        await safe(async () => (await bulbSetColor(sbCreds, id, st.rgb)).ok);
+        if (st.brightness !== undefined) await safe(async () => (await bulbSetBrightness(sbCreds, id, st.brightness!)).ok);
+      }
+    })());
+  };
   const offNest = () => safe(async () => !room.switchbot_nest_device_id || (await deviceTurnOff(sbCreds, room.switchbot_nest_device_id)).ok);
   /* 和風ライト (スマート電球) を消す。電球は今の状態を読めるので、本当に消えたか確かめて、まだ点いていればもう一度 (最大 3 回) */
   const offWafu = () => safe(async () => {
@@ -289,6 +310,13 @@ export async function executeDeviceAction(
       if (!room.switchbot_ac_device_id) return { ok: false, error: "NO_AC" };
       return { ok: await safe(() => sceneAcComfort(sbCreds, room)) };
     }
+    case "hana_mode": {
+      if (!room.switchbot_wafu_device_id) return { ok: false, error: "NO_WAFU" };
+      const id = room.switchbot_wafu_device_id as string;
+      const [w] = await Promise.all([hanaStart(id), offLight(), offGalaxy(), offNest()]);
+      if (w) await hanaBloom(id);
+      return { ok: w };
+    }
     case "wafu_mode": {
       if (!room.switchbot_wafu_device_id) return { ok: false, error: "NO_WAFU" };
       const [w] = await Promise.all([
@@ -342,27 +370,10 @@ export async function executeDeviceAction(
       const id = room.switchbot_wafu_device_id as string | null;
       const [ac, wafu] = await Promise.all([
         safe(() => sceneAcComfort(sbCreds, room)),
-        safe(async () => {
-          if (!id) return true;
-          const on = await deviceTurnOn(sbCreds, id);
-          const b = await bulbSetBrightness(sbCreds, id, HANA_START.brightness);
-          const t = await bulbSetColorTemperature(sbCreds, id, HANA_START.kelvin);
-          return on.ok && b.ok && t.ok;
-        }),
+        id ? hanaStart(id) : Promise.resolve(true),
         offLight(), offGalaxy(), offNest(),
       ]);
-      if (id && wafu && !isIrDevice(id)) {
-        await runAfter((async () => {
-          const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-          await wait(HANA_FIRST_MS);
-          for (let i = 0; i < HANA_STEPS.length; i++) {
-            if (i > 0) await wait(HANA_STEP_MS);
-            const st = HANA_STEPS[i];
-            await safe(async () => (await bulbSetColor(sbCreds, id, st.rgb)).ok);
-            if (st.brightness !== undefined) await safe(async () => (await bulbSetBrightness(sbCreds, id, st.brightness!)).ok);
-          }
-        })());
-      }
+      if (id && wafu) await hanaBloom(id);
       return { ok: ac && wafu };
     }
     case "normal": {

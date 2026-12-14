@@ -32,7 +32,7 @@ const ON = true, OFF = false;
 export const ACTION_EFFECT: Record<string, Partial<Record<Part, boolean>>> = {
   light_on: { ceil: ON }, light_off: { ceil: OFF },
   ac_on: { ac: ON }, ac_off: { ac: OFF }, ac_comfort: { ac: ON },
-  wafu_on: { wa: ON }, wafu_off: { wa: OFF }, wafu_on_warm: { wa: ON }, wafu_mode: { wa: ON, ceil: OFF, galaxy: OFF, nest: OFF },
+  wafu_on: { wa: ON }, wafu_off: { wa: OFF }, wafu_on_warm: { wa: ON }, wafu_mode: { wa: ON, ceil: OFF, galaxy: OFF, nest: OFF }, hana_mode: { wa: ON, ceil: OFF, galaxy: OFF, nest: OFF },
   wafu_prewake: { wa: ON }, wafu_wake_auto_off: { wa: OFF },
   galaxy_on: { galaxy: ON, ceil: OFF, nest: OFF, wa: OFF }, galaxy_off: { galaxy: OFF },
   nest_on: { nest: ON, ceil: OFF, galaxy: OFF, wa: OFF }, nest_off: { nest: OFF },
