@@ -1426,6 +1426,28 @@ html.lite .cab .box.trn-on::after{animation-timing-function:steps(75)!important}
 
 /* 画面の版が古いとき (待機画面) */
 .cab .vernew{margin-top:14px;min-height:48px;padding:0 22px;border-radius:99px;border:1px solid #ffcf6e;background:rgba(58,38,8,.9);color:#ffe2a8;font:700 15px/1 -apple-system,"Hiragino Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 0 18px rgba(255,190,90,.35)}
-/* ✿ スペシャルゲスト「ブルーム」 (components/cabin/cabinBloom.ts): 青をローズに寄せる色の層 + 舞う花びら。演出・ホログラム・ASTRAEA の字幕より下 */
-.cab .bloomTint{position:absolute;inset:0;z-index:1000;pointer-events:none;mix-blend-mode:color;background:rgba(255,150,178,.5)}
+/* ✿ スペシャルゲスト「夜桜」 (components/cabin/cabinBloom.ts。テーマ名は bloom)。
+   藍色の夜の地図 + 桜色に光る道 / 右上に光る桜の枝 / 名前のリボン / 金の縁の花びら / 道に咲く桜。演出・ホログラム・ASTRAEA の字幕より下 */
+html.cabbloom .cab .stage{background:radial-gradient(90% 70% at 75% 0%,#2a2f6b 0%,#141a48 38%,#0a0e2a 78%)!important}
+html.cabbloom .cab #lmap .leaflet-tile-pane{filter:grayscale(1) sepia(1) hue-rotate(195deg) saturate(1.6) brightness(.52) contrast(1.15)}
+html.cabbloom .cab .map .tint{opacity:0!important}
+html.cabbloom .cab .leaflet-overlay-pane .rt-glow{stroke:#ff6f9c!important;opacity:.55}
+html.cabbloom .cab .leaflet-overlay-pane .rt-done{stroke:#ffc6d6!important;filter:drop-shadow(0 0 6px rgba(255,160,190,.9))}
+html.cabbloom .cab .leaflet-overlay-pane .rt-flow{stroke:#fff3f7!important}
+html.cabbloom .cab .carI,html.cabbloom .cab .homeI{filter:hue-rotate(150deg) saturate(.85) brightness(1.08)}
+html.cabbloom .cab .box{border-color:rgba(232,207,152,.32)!important;background:linear-gradient(165deg,rgba(32,38,92,.78),rgba(14,18,52,.84))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 40px rgba(0,0,0,.4)!important}
+html.cabbloom .cab .box h3{color:#e8cf98!important;letter-spacing:.3em!important}
 .cab .bloomPet{position:absolute;inset:0;z-index:1001;width:100%;height:100%;pointer-events:none;transition:opacity .4s}
+.cab .ysDeco{position:absolute;inset:0;z-index:1002;pointer-events:none}
+.cab .ysBr{position:absolute;top:-20px;width:230px;height:126px;filter:drop-shadow(0 0 10px rgba(255,170,200,.35));transform-origin:100% 0;animation:ysSway 9s ease-in-out infinite alternate;will-change:transform}
+.cab .ysBr.l{display:none}
+.cab .ysBr.r{right:-34px;transform:scaleX(-1)}
+@keyframes ysSway{from{transform:scaleX(-1) rotate(0deg)}to{transform:scaleX(-1) rotate(1.4deg)}}
+.cab .ysRib{position:absolute;left:50%;top:-1px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:4px 22px 5px;white-space:nowrap;border-top:1px solid rgba(232,207,152,.6);border-bottom:1px solid rgba(232,207,152,.6);background:linear-gradient(90deg,rgba(10,14,42,0),rgba(10,14,42,.92) 14%,rgba(10,14,42,.92) 86%,rgba(10,14,42,0))}
+.cab .ysRib small{font:600 8px ui-monospace,Menlo,monospace;letter-spacing:.42em;color:#e8cf98}
+.cab .ysRib b{font:500 17px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.16em;color:#fff;text-shadow:0 0 14px rgba(255,190,210,.5)}
+.cab .ysRib svg{width:16px;height:16px}
+.cab .ysFl{position:absolute;left:-11px;top:-11px;width:22px;height:22px;pointer-events:none;z-index:300}
+.cab .ysFl svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 4px rgba(255,190,210,.85));animation:ysBloom 8s ease-out forwards}
+@keyframes ysBloom{0%{transform:scale(.15) rotate(-40deg);opacity:0}12%{transform:scale(1) rotate(0);opacity:1}70%{opacity:1}100%{transform:scale(.9) rotate(10deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cab .ysBr{animation:none}}
