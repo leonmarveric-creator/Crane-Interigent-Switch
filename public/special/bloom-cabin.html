@@ -11,6 +11,9 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0d0709;color:var(--ink);font-family:var(--jp)}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;gap:12px;padding:14px 16px 12px;background:radial-gradient(120% 90% at 30% 0%,#3a1c28 0%,#1a0f14 55%,#120a0e 100%)}
+/* 舞台: iPad (横 1133×744) より小さい画面 (スマホなど) では、iPad の画面をそのままの形で縮めて見せる。縦持ちなら 90° 回す */
+#stage{position:fixed;inset:0}
+#stage.fit{inset:auto;left:50%;top:50%;width:1133px;height:744px;overflow:hidden;transform-origin:50% 50%;transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(var(--s,1))}
 #pt{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
 /* 上のバー */
 .top{display:flex;align-items:center;gap:18px}
@@ -52,21 +55,34 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .ov{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .9s;background:radial-gradient(circle at 50% 45%,rgba(58,28,40,.92),rgba(13,7,9,.97))}
 .ov.on{opacity:1;pointer-events:auto}
 .ov small{font:600 12px var(--hud);letter-spacing:.5em;color:var(--rose)}
-.ov .h{font:600 clamp(48px,8vw,92px) var(--serif);font-style:italic;line-height:1.05;background:linear-gradient(90deg,#fff,var(--rose2),var(--gold),var(--rose2),#fff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 4s linear infinite;filter:drop-shadow(0 0 22px rgba(240,170,180,.4))}
+.ov .h{font:600 clamp(48px,calc(var(--u,1vw)*8),92px) var(--serif);font-style:italic;line-height:1.05;background:linear-gradient(90deg,#fff,var(--rose2),var(--gold),var(--rose2),#fff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 4s linear infinite;filter:drop-shadow(0 0 22px rgba(240,170,180,.4))}
 @keyframes sh{to{background-position:300% 0}}
 .ov p{margin:0;font-size:16px;color:var(--rose2);letter-spacing:.12em}
 #ovHolo{background:#0d0709}body:has(#ovHolo.on) #pt{opacity:0;transition:opacity .4s}#ovHolo iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #bridge{position:absolute;inset:0;width:100%;height:100%}
-#ovBridge .tx{position:relative;margin-top:auto;margin-bottom:9vh}
+#ovBridge .tx{position:relative;margin-top:auto;margin-bottom:calc(var(--uh,1vh)*9)}
 /* デモの切り替え (本番では出さない) */
 #demo{position:fixed;right:14px;bottom:92px;z-index:40;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 #demo .tg{padding:8px 12px;border-radius:999px;background:rgba(40,20,28,.85);border:1px solid var(--line);font:600 10px var(--hud);letter-spacing:.2em;color:var(--rose)}
 #demo .ls{display:none;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:rgba(40,20,28,.92);border:1px solid var(--line)}
 #demo.open .ls{display:flex}#demo .ls button{padding:9px 14px;border-radius:12px;border:1px solid var(--line);font-size:13px;text-align:left}#demo .ls button:hover{background:rgba(240,170,180,.14)}
 @media (max-width:900px){.main{grid-template-columns:1fr 290px}.greet b{font-size:24px}}
-@media (orientation:portrait){#rot{display:flex}}
-#rot{display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;background:#0d0709;color:var(--rose2);font-size:15px;text-align:center;padding:30px}
+#tip{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;padding:8px 14px;border-radius:999px;background:rgba(40,20,28,.92);border:1px solid var(--line);font-size:12px;color:var(--rose2);white-space:nowrap;opacity:0;transition:opacity .6s;pointer-events:none}#tip.on{opacity:1}
+/* チェックインのカード: パスポート登録がいらない方 (.ok) は「完了のしるし + 今夜の雰囲気」に変わる */
+.ckok,.mood{display:none}
+#ck.ok .qr{display:none}#ck.ok .ckok{display:flex;gap:12px;align-items:center}
+.ckok .stp{width:54px;height:54px;flex:none;border-radius:50%;border:1.5px solid var(--gold);display:grid;place-items:center;font-size:26px;color:var(--gold);box-shadow:0 0 18px rgba(243,201,139,.35),inset 0 0 12px rgba(243,201,139,.18);animation:stp .9s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes stp{0%{transform:scale(2.4) rotate(-40deg);opacity:0}60%{opacity:1}100%{transform:none}}
+.ckok p{margin:0;font-size:12px;color:var(--mute);line-height:1.5}.ckok p b{display:block;color:var(--ink);font-size:14px}
+#ck.ok .mood{display:block;margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+.mood small{display:block;font-size:11px;color:var(--mute);margin-bottom:6px}
+.mood div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mood button{padding:7px 2px;border-radius:12px;border:1px solid var(--line);font-size:12px;line-height:1.25;background:rgba(255,214,220,.04);transition:.3s}
+.mood button i{display:block;font-style:normal;font-size:17px}
+.mood button.on{border-color:var(--gold);background:rgba(243,201,139,.16);color:var(--gold);box-shadow:0 0 14px rgba(243,201,139,.3)}
+.side.tight .card{padding:11px 16px}.side.tight .wel p{display:none}.side.tight .lyric{display:none}
 </style></head><body>
+<div id="stage">
 <canvas id="pt"></canvas>
 <div id="app">
  <div class="top">
@@ -108,7 +124,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
    <div class="card wel"><h4>FOR YOU</h4><div class="nm">Welcome to Japan</div><p>長いフライト、おつかれさまでした。<br>今夜は「松」のお部屋で、ゆっくりどうぞ。</p></div>
    <div class="card"><h4>NOW PLAYING · あなたの好きな曲</h4><div class="np"><div class="cov"></div><div><b>招待状で選んだ曲</b><small>CarPlay で再生中</small><div class="bars"><s></s><s style="animation-delay:.2s"></s><s style="animation-delay:.4s"></s><s style="animation-delay:.1s"></s><s style="animation-delay:.3s"></s><s style="animation-delay:.5s"></s></div></div></div><div class="lyric" id="lyr">♪ — lyrics appear here —</div></div>
    <div class="card"><h4>YOUR ROOM · TONIGHT</h4><div class="room"><div class="k">松</div><ul><li>エアコン<b id="rAc">26℃ · ON</b></li><li>和の灯り<b class="w" id="rWa">STANDBY</b></li><li>星空<b class="w" id="rSky">STANDBY</b></li><li>鍵<b>SMART LOCK</b></li></ul></div></div>
-   <div class="card"><h4>CHECK-IN · コンシェルジュ</h4><div class="qr"><div class="q"><svg viewBox="0 0 29 29" id="qrS" shape-rendering="crispEdges"></svg></div><p><b>スマホで読み取ってください</b>パスポートの登録と、お部屋の操作ができます</p></div></div>
+   <div class="card" id="ck"><h4 id="ckH">CHECK-IN · コンシェルジュ</h4><div class="qr"><div class="q"><svg viewBox="0 0 29 29" id="qrS" shape-rendering="crispEdges"></svg></div><p><b>スマホで読み取ってください</b>パスポートの登録と、お部屋の操作ができます</p></div><div class="ckok"><div class="stp">✿</div><p><b>チェックインは完了しています</b>登録はいりません。着いたら、そのままお部屋へどうぞ</p></div><div class="mood"><small>今夜のお部屋の雰囲気を、タッチでえらべます</small><div><button data-m="hana"><i>🌸</i>花あかり</button><button data-m="hoshi"><i>✨</i>星空</button><button data-m="wa"><i>🏮</i>和の灯り</button></div></div></div>
   </div>
  </div>
  <div class="sub"><canvas id="vr" width="92" height="92"></canvas><div><small>ASTRAEA</small><span id="subJ">こんにちは、Kaku さま。お会いできるのを楽しみにしていました。</span><em id="subE">Hello, Kaku. I've been looking forward to meeting you.</em></div></div>
@@ -116,20 +132,28 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
 <!-- 全画面の場面 -->
 <div class="ov" id="ovWel"><small>BLOOM PROTOCOL · SPECIAL GUEST</small><div class="h">Welcome, Kaku</div><p>あなたのためのドライブを始めます</p></div>
-<div class="ov" id="ovBridge"><canvas id="bridge"></canvas><div class="tx"><small>SKY GATE BRIDGE · BLOOM ROAD</small><div class="h" style="font-size:clamp(36px,5vw,60px)">花道を、Crane Nest 2 へ</div><p>ちょうど夕日がきれいな時間です</p></div></div>
+<div class="ov" id="ovBridge"><canvas id="bridge"></canvas><div class="tx"><small>SKY GATE BRIDGE · BLOOM ROAD</small><div class="h" style="font-size:clamp(36px,calc(var(--u,1vw)*5),60px)">花道を、Crane Nest 2 へ</div><p>ちょうど夕日がきれいな時間です</p></div></div>
 <div class="ov" id="ovHolo"></div>
 <div class="ov" id="ovArr"><small>ARRIVED · CRANE NEST 2</small><div class="h">Welcome home</div><p>お部屋の灯りをともしました。ごゆっくりどうぞ</p></div>
 
 <div id="demo"><button class="tg" id="dTg">DEMO ▾</button><div class="ls">
- <button data-d="wel">① 乗った瞬間のウェルカム</button><button data-d="holo">② 部屋紹介（ホログラム・ブルーム）</button><button data-d="bridge">③ スカイゲートブースト（花びらの橋）</button><button data-d="prep">④ 着く前にお部屋を準備</button><button data-d="sat">⑤ Starlink Wi-Fi（衛星リンク）</button><button data-d="wcf">⑥ WELCOME（パスポート登録後）</button><button data-d="arr">⑦ 到着</button><button data-d="close">✕ 送迎画面に戻る</button></div></div>
-<div id="rot">iPad を横向きにしてご覧ください ↻</div>
+ <button data-d="wel">① 乗った瞬間のウェルカム</button><button data-d="holo">② 部屋紹介（ホログラム・ブルーム）</button><button data-d="bridge">③ スカイゲートブースト（花びらの橋）</button><button data-d="prep">④ 着く前にお部屋を準備</button><button data-d="sat">⑤ Starlink Wi-Fi（衛星リンク）</button><button data-d="wcf">⑥ WELCOME（パスポート登録後）</button><button data-d="arr">⑦ 到着</button><button data-d="nopp">⑧ パスポート登録がいらない方の画面</button><button data-d="close">✕ 送迎画面に戻る</button></div></div>
+</div>
+<div id="tip">スマホを横にすると、iPad と同じ向きで見られます ↻</div>
 
 <script>
 (function(){
 const $=id=>document.getElementById(id);
 // ---- 花びら ----
-const cv=$("pt"),cx=cv.getContext("2d");let W,H,P=[],burst=0;function rs(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio}addEventListener("resize",rs);rs();
-const np=i=>({x:Math.random()*W,y:i?Math.random()*H:-30,s:(6+Math.random()*10)*devicePixelRatio,vy:.3+Math.random()*.6,vx:-.3+Math.random()*.6,r:Math.random()*6,vr:-.02+Math.random()*.04,ph:Math.random()*6,a:.25+Math.random()*.45});
+// ---- 舞台の大きさ (小さい画面では iPad の形のまま縮める) ----
+const ST=$("stage"),RT=document.documentElement;let tipT=0,tipDone=false;
+function fit(){const w=innerWidth,h=innerHeight,small=w<1000||h<600;ST.classList.toggle("fit",small);
+ if(small){const p=h>w,s=Math.min((p?h:w)/1133,(p?w:h)/744);ST.style.setProperty("--s",s.toFixed(4));ST.style.setProperty("--r",p?"90deg":"0deg");RT.style.setProperty("--u","11.33px");RT.style.setProperty("--uh","7.44px");
+  if(p&&!tipDone){tipDone=true;$("tip").classList.add("on");clearTimeout(tipT);tipT=setTimeout(()=>$("tip").classList.remove("on"),6000)}if(!p)$("tip").classList.remove("on")}
+ else{RT.style.removeProperty("--u");RT.style.removeProperty("--uh");$("tip").classList.remove("on")}}
+fit();const SW=()=>ST.clientWidth||innerWidth,SH=()=>ST.clientHeight||innerHeight,DPR=Math.min(2,devicePixelRatio||1);
+const cv=$("pt"),cx=cv.getContext("2d");let W,H,P=[],burst=0;function rs(){fit();W=cv.width=SW()*DPR;H=cv.height=SH()*DPR}addEventListener("resize",rs);addEventListener("orientationchange",()=>setTimeout(rs,300));rs();
+const np=i=>({x:Math.random()*W,y:i?Math.random()*H:-30,s:(6+Math.random()*10)*DPR,vy:.3+Math.random()*.6,vx:-.3+Math.random()*.6,r:Math.random()*6,vr:-.02+Math.random()*.04,ph:Math.random()*6,a:.25+Math.random()*.45});
 for(let i=0;i<26;i++)P.push(np(true));
 (function loop(){requestAnimationFrame(loop);cx.clearRect(0,0,W,H);if(burst>0){burst--;if(burst%2===0)P.push(Object.assign(np(false),{y:H*.7,vy:-2.5-Math.random()*3,vx:-3+Math.random()*6,a:.6+Math.random()*.4}))}
  P.forEach(p=>{p.ph+=.04;p.x+=p.vx+Math.sin(p.ph)*.4;p.y+=p.vy;if(p.vy<.3)p.vy+=.045;p.r+=p.vr;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.scale(1,.75+.25*Math.sin(p.ph));cx.globalAlpha=p.a;const g=cx.createLinearGradient(0,-p.s,0,p.s);g.addColorStop(0,"#ffe6ea");g.addColorStop(1,"#f09aaa");cx.fillStyle=g;cx.beginPath();cx.moveTo(0,p.s);cx.bezierCurveTo(p.s*.9,p.s*.3,p.s*.7,-p.s*.7,.15*p.s,-p.s);cx.lineTo(0,-p.s*.75);cx.lineTo(-.15*p.s,-p.s);cx.bezierCurveTo(-p.s*.7,-p.s*.7,-p.s*.9,p.s*.3,0,p.s);cx.fill();cx.restore()});
@@ -137,15 +161,16 @@ for(let i=0;i<26;i++)P.push(np(true));
 // ---- 時計 ----
 setInterval(()=>{$("clk").textContent=new Date().toTimeString().slice(0,5)},1000);$("clk").textContent=new Date().toTimeString().slice(0,5);
 // ---- 地図の車 (ゆっくり進む・花びらの跡) ----
-const road=$("road"),done=$("done"),car=$("car"),tr=$("trail"),L=road.getTotalLength();done.style.strokeDasharray=L;let prog=0;
+let nxHold=0;const road=$("road"),done=$("done"),car=$("car"),tr=$("trail"),L=road.getTotalLength();done.style.strokeDasharray=L;let prog=0;
 const NEXT=[[0,"まもなく連絡橋。スカイゲートブーストです"],[.3,"りんくうタウンを通ります"],[.55,"お部屋の準備を始めました"],[.85,"まもなく Crane Nest 2 です 🌸"]];
 (function mv(){requestAnimationFrame(mv);prog=Math.min(1,prog+.00006);const pt=road.getPointAtLength(prog*L),pt2=road.getPointAtLength(Math.min(L,prog*L+2));car.setAttribute("transform",`translate(${pt.x} ${pt.y}) rotate(${Math.atan2(pt2.y-pt.y,pt2.x-pt.x)*180/Math.PI+90})`);done.style.strokeDashoffset=L*(1-prog);
  if(Math.random()<.25){const c=document.createElementNS("http://www.w3.org/2000/svg","circle");c.setAttribute("cx",pt.x+(Math.random()-.5)*14);c.setAttribute("cy",pt.y+(Math.random()-.5)*14);c.setAttribute("r",2+Math.random()*3);c.setAttribute("fill",Math.random()<.7?"#f6b3bf":"#f3c98b");c.innerHTML='<animate attributeName="opacity" from=".9" to="0" dur="2.4s" fill="freeze"/>';tr.appendChild(c);if(tr.children.length>90)tr.firstChild.remove()}
  $("etaN").textContent=Math.max(1,Math.ceil(28*(1-prog)));$("etaK").textContent=(23.4*(1-prog)).toFixed(1)+" km · 晴れ 12℃";$("etaB").style.width=prog*100+"%";
- let nt=NEXT[0][1];NEXT.forEach(([k,t])=>{if(prog>=k)nt=t});if($("nextT").textContent!==nt)$("nextT").textContent=nt;if(prog>=1)prog=0})();
+ let nt=NEXT[0][1];NEXT.forEach(([k,t])=>{if(prog>=k)nt=t});if(Date.now()>nxHold&&$("nextT").textContent!==nt)$("nextT").textContent=nt;if(prog>=1)prog=0})();
 // ---- アストレアの字幕 (順番に) ----
 const LINES=[["こんにちは、Kaku さま。お会いできるのを楽しみにしていました。","Hello, Kaku. I've been looking forward to meeting you."],["あなたの好きな曲を、ご用意しました。","I've prepared your favourite song for the drive."],["お部屋まで約 28 分。ゆっくりくつろいでくださいね。","About 28 minutes to your room. Please relax."],["今夜は空気が澄んで、星がきれいに見えそうです。","The air is clear tonight. The stars should be beautiful."]];
-let li=0;function nextLine(){const [j,e]=LINES[li++%LINES.length];$("subJ").style.opacity=0;setTimeout(()=>{$("subJ").textContent=j;$("subE").textContent=e;$("subJ").style.opacity=1},300)}$("subJ").style.transition="opacity .3s";setInterval(nextLine,7000);
+function sayNow(j,e){$("subJ").style.opacity=0;setTimeout(()=>{$("subJ").textContent=j;$("subE").textContent=e;$("subJ").style.opacity=1},300);holdUntil=Date.now()+9000}let holdUntil=0;
+let li=0;function nextLine(){if(Date.now()<holdUntil)return;const [j,e]=LINES[li++%LINES.length];$("subJ").style.opacity=0;setTimeout(()=>{$("subJ").textContent=j;$("subE").textContent=e;$("subJ").style.opacity=1},300)}$("subJ").style.transition="opacity .3s";setInterval(nextLine,7000);
 const LYR=["♪ (曲の歌詞がここに流れます)","♪ 好きな曲で、旅の始まりを","♪ — Crane Nest 2 —"];let ly=0;setInterval(()=>{const e=$("lyr");e.style.opacity=0;setTimeout(()=>{e.textContent=LYR[ly++%LYR.length];e.style.opacity=1},500)},4200);
 // 声のリング
 const vr=$("vr"),vx=vr.getContext("2d");(function rg(n){requestAnimationFrame(rg);const e=n/1000,w=vr.width,c=w/2;vx.clearRect(0,0,w,w);for(let r=0;r<48;r++){const o=r/48*Math.PI*2-Math.PI/2,a=Math.max(0,.5+.45*Math.sin(e*9+r*.7)*Math.sin(e*3.3+r*.2)),l=w*.3,cc=l+3+a*w*.15;vx.strokeStyle=`rgba(255,214,220,${.25+a*.7})`;vx.lineWidth=2;vx.lineCap="round";vx.beginPath();vx.moveTo(c+Math.cos(o)*l,c+Math.sin(o)*l);vx.lineTo(c+Math.cos(o)*cc,c+Math.sin(o)*cc);vx.stroke()}vx.fillStyle="rgba(243,201,139,.8)";vx.beginPath();vx.arc(c,c,w*.12,0,Math.PI*2);vx.fill()})(0);
@@ -157,10 +182,16 @@ function closeAll(){document.querySelectorAll(".ov").forEach(o=>o.classList.remo
 const D={wel:()=>{closeAll();$("ovWel").classList.add("on");burst=90;setTimeout(()=>$("ovWel").classList.remove("on"),5200)},
  holo:()=>{closeAll();const f=document.createElement("iframe");f.src="/cabin/holo/cn2.html";f.allow="autoplay";$("ovHolo").appendChild(f);$("ovHolo").classList.add("on");HF=f},
  bridge:()=>air("/cabin/air/boost.html?dir=in&lim=80&l=ja&hum=1&theme=bloom&v=2"),
- prep:()=>{closeAll();[["rWa","ON",1200],["rSky","ON",2600]].forEach(([id,v,ms])=>setTimeout(()=>{$(id).textContent=v;$(id).classList.remove("w");burst=25},ms));$("nextT").textContent="お部屋の灯りをともしています ✿"},
+ prep:()=>{closeAll();[["rWa","ON",1200],["rSky","ON",2600]].forEach(([id,v,ms])=>setTimeout(()=>{$(id).textContent=v;$(id).classList.remove("w");burst=25},ms));$("nextT").textContent="お部屋の灯りをともしています ✿";nxHold=Date.now()+12000},
  sat:()=>air("/cabin/air/satlink2.html?l=ja&theme=bloom"),
  wcf:()=>air("/cabin/air/welcome.html?l=ja&nm=Kaku&cc=JP&np=1&theme=bloom"),
- arr:()=>{closeAll();$("ovArr").classList.add("on");burst=120},close:closeAll};
+ arr:()=>{closeAll();$("ovArr").classList.add("on");burst=120},close:closeAll,
+ nopp:()=>{closeAll();const on=!$("ck").classList.contains("ok");$("ck").classList.toggle("ok",on);document.querySelector(".side").classList.toggle("tight",on);$("ckH").textContent=on?"CHECK-IN · 完了":"CHECK-IN · コンシェルジュ";
+  if(on){burst=40;sayNow("Kaku さまは、チェックインの登録はいりません。そのままお部屋へご案内します。","No check-in needed, Kaku. I'll take you straight to your room.")}}};
+// 今夜の雰囲気 (タッチでえらぶ → お部屋のカードに反映。本番では、着く前にお部屋の灯りがこの雰囲気になる)
+const MOOD={hana:["花あかり","rWa","やわらかい花あかりで、お迎えします。","A soft blossom glow will be waiting for you."],hoshi:["星空","rSky","天井に星空をともして、お待ちしています。","I'll light the stars on your ceiling."],wa:["和の灯り","rWa","和の灯りで、静かにお迎えします。","A calm Japanese lantern light will welcome you."]};
+document.querySelectorAll(".mood button").forEach(b=>b.onclick=()=>{unlock();const m=MOOD[b.dataset.m];document.querySelectorAll(".mood button").forEach(x=>x.classList.toggle("on",x===b));
+ ["rWa","rSky"].forEach(id=>{const e=$(id),hit=id===m[1];e.textContent=hit?"予約 · "+m[0]:"STANDBY";e.classList.toggle("w",!hit)});burst=30;$("nextT").textContent="お部屋を「"+m[0]+"」で準備します ✿";nxHold=Date.now()+12000;sayNow(m[2],m[3])});
 document.querySelectorAll("#demo .ls button").forEach(b=>b.onclick=()=>{unlock();D[b.dataset.d]();$("demo").classList.remove("open")});$("dTg").onclick=()=>$("demo").classList.toggle("open");
 document.addEventListener("pointerdown",unlock,{once:true});
 document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(o.id!=="ovHolo")o.classList.remove("on"),stopBridge()}));
@@ -180,11 +211,11 @@ let HF=null;const AU=[];addEventListener("message",e=>{if(e.origin!==location.or
  else if(m.end){setTimeout(closeAll,600)}});
 // ---- 橋の花道 ----
 let braf=0;function stopBridge(){cancelAnimationFrame(braf)}
-function startBridge(){const c=$("bridge"),x=c.getContext("2d"),Wd=c.width=innerWidth*devicePixelRatio,Ht=c.height=innerHeight*devicePixelRatio,S=[];for(let i=0;i<220;i++)S.push({z:Math.random(),x:(Math.random()-.5)*2,y:Math.random()<.5?-1:1,c:Math.random()<.7?"#f6b3bf":"#f3c98b"});const t0=performance.now();
+function startBridge(){const c=$("bridge"),x=c.getContext("2d"),Wd=c.width=SW()*DPR,Ht=c.height=SH()*DPR,S=[];for(let i=0;i<220;i++)S.push({z:Math.random(),x:(Math.random()-.5)*2,y:Math.random()<.5?-1:1,c:Math.random()<.7?"#f6b3bf":"#f3c98b"});const t0=performance.now();
  (function f(n){braf=requestAnimationFrame(f);const t=(n-t0)/1000,g=x.createLinearGradient(0,0,0,Ht);g.addColorStop(0,"#3b1a2c");g.addColorStop(.45,"#c86a6a");g.addColorStop(.5,"#f3b38b");g.addColorStop(1,"#120a0e");x.fillStyle=g;x.fillRect(0,0,Wd,Ht);x.fillStyle="rgba(255,220,180,.85)";x.beginPath();x.arc(Wd*.5,Ht*.46,Ht*.07,0,Math.PI*2);x.fill();x.fillStyle="#120a0e";x.fillRect(0,Ht*.5,Wd,Ht*.5);
   const hz=Ht*.5,cp=Wd*.5;x.strokeStyle="rgba(255,214,220,.35)";x.lineWidth=2;for(let i=-1;i<=1;i+=2){x.beginPath();x.moveTo(cp,hz);x.lineTo(cp+i*Wd*.7,Ht);x.stroke()}
   for(let i=0;i<14;i++){const k=((i/14+t*.5)%1),y=hz+(Ht-hz)*k*k,hw=Wd*.7*k*k;x.strokeStyle=`rgba(255,214,220,${.08+.3*k})`;x.beginPath();x.moveTo(cp-hw,y);x.lineTo(cp+hw,y);x.stroke()}
-  S.forEach(s=>{s.z-=.006;if(s.z<=.02){s.z=1;s.x=(Math.random()-.5)*2}const k=1-s.z,px=cp+s.x*Wd*.6*k*k*1.4,py=hz+(s.y>0?1:-.25)*(Ht-hz)*k*k*.9,sz=(1+k*7)*devicePixelRatio;x.fillStyle=s.c;x.globalAlpha=.25+k*.75;x.beginPath();x.ellipse(px,py,sz,sz*.6,k*3,0,Math.PI*2);x.fill();x.globalAlpha=1})})(t0)}
+  S.forEach(s=>{s.z-=.006;if(s.z<=.02){s.z=1;s.x=(Math.random()-.5)*2}const k=1-s.z,px=cp+s.x*Wd*.6*k*k*1.4,py=hz+(s.y>0?1:-.25)*(Ht-hz)*k*k*.9,sz=(1+k*7)*DPR;x.fillStyle=s.c;x.globalAlpha=.25+k*.75;x.beginPath();x.ellipse(px,py,sz,sz*.6,k*3,0,Math.PI*2);x.fill();x.globalAlpha=1})})(t0)}
 // 最初にウェルカム
 setTimeout(()=>D.wel(),600);
 })();
