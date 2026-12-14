@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05071a;color:var(--in
 #stage{position:fixed;left:50%;top:50%;width:1180px;height:820px;transform-origin:50% 50%;overflow:hidden;border-radius:18px;background:radial-gradient(90% 70% at 70% 0%,#262b66 0%,#121844 40%,#080b24 80%)}
 canvas.full{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 /* ホログラム: 黒いところは透けて、夜空に浮かぶ */
-#holo{position:absolute;left:170px;top:150px;width:840px;height:560px;border:0;mix-blend-mode:screen;opacity:0;transform:scale(.94);filter:blur(6px) brightness(1.4);transition:opacity 1.8s ease,transform 2.4s cubic-bezier(.2,.9,.2,1),filter 1.8s}
+#holo{position:absolute;left:170px;top:150px;width:840px;height:560px;border:0;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%);opacity:0;transform:scale(.94);filter:blur(6px) brightness(1.4);transition:opacity 1.8s ease,transform 2.4s cubic-bezier(.2,.9,.2,1),filter 1.8s}
 #holo.on{opacity:1;transform:none;filter:none}
 #sweep{position:absolute;left:170px;top:150px;width:840px;height:560px;pointer-events:none;background:linear-gradient(180deg,transparent 0,rgba(255,214,226,.0) 40%,rgba(255,214,226,.22) 50%,rgba(255,214,226,0) 60%,transparent);background-size:100% 200%;background-position:0 -100%;opacity:0;mix-blend-mode:screen}
 #sweep.on{animation:sw 2.2s ease-out forwards}
@@ -37,21 +37,66 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 .sub.on{opacity:1}
 .sub small{display:block;font:500 10px var(--latin);letter-spacing:.5em;color:var(--sakura);margin-bottom:8px}
 .sub .zh{font:500 22px var(--serif);letter-spacing:.1em;color:#fff}.sub .ja{font:12.5px var(--serif);color:var(--mute);margin-top:5px}
+/* ハイテクの照準 (部屋紹介のホログラムと同じ考え方を、夜桜の色で) */
+:root{--hud:ui-monospace,"SF Mono",Menlo,"DejaVu Sans Mono",monospace}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:25}
+#sys{position:absolute;left:34px;top:150px;width:300px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;opacity:0;transition:opacity .8s}
+#sys.on{opacity:1}
+#sys h5{margin:0 0 6px;font:600 10px var(--hud);letter-spacing:.32em;color:var(--sakura)}
+#sys li{display:flex;align-items:center;gap:8px;font:500 11px var(--hud);letter-spacing:.14em;color:#f3dfe6;animation:typein .3s steps(8) both}
+#sys li i{flex:1;border-bottom:1px dotted rgba(232,207,152,.35);min-width:16px}
+#sys li b{font:600 11px var(--hud);color:var(--mute)}#sys li.ok b{color:var(--gold);text-shadow:0 0 8px rgba(232,207,152,.6)}
+@keyframes typein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+#ret{position:absolute;left:0;top:0;width:230px;height:230px;margin:-115px 0 0 -115px;opacity:0;transform:scale(2.2);transition:opacity .6s,transform 1.4s cubic-bezier(.2,.9,.2,1)}
+#ret.on{opacity:.55;transform:scale(1.5)}#ret.lock{opacity:1;transform:scale(1)}
+#ret svg{width:100%;height:100%}
+#ret .spin{transform-origin:115px 115px;animation:rs 14s linear infinite}#ret .spin2{transform-origin:115px 115px;animation:rs 9s linear infinite reverse}
+@keyframes rs{to{transform:rotate(360deg)}}
+#ret.lock svg{filter:drop-shadow(0 0 8px rgba(255,190,210,.9))}
+#ret .lbl{position:absolute;left:50%;top:calc(100% - 6px);transform:translateX(-50%);white-space:nowrap;font:600 11px var(--hud);letter-spacing:.32em;color:var(--gold);opacity:0;transition:opacity .4s}
+#ret.lock .lbl{opacity:1}
+#ret .flash{position:absolute;inset:40px;border-radius:50%;border:1.5px solid #ffd6e2;opacity:0}
+#ret.lock .flash{animation:fl 1s ease-out}
+@keyframes fl{0%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(1.8)}}
+#lead{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#lead path{fill:none;stroke:#ffd6e2;stroke-width:1.2;filter:drop-shadow(0 0 4px rgba(255,170,200,.8));stroke-dasharray:600;stroke-dashoffset:600;transition:stroke-dashoffset .9s ease}
+#lead.on path{stroke-dashoffset:0}
+#lead circle{fill:#ffd6e2;opacity:0;transition:opacity .4s .7s}#lead.on circle{opacity:1}
+#call{position:absolute;top:0;left:0;width:250px;padding:14px 16px;border-radius:12px;background:rgba(10,14,42,.82);border:1px solid rgba(232,207,152,.45);box-shadow:0 0 24px rgba(255,170,200,.18),inset 0 0 18px rgba(255,190,210,.06);opacity:0;transform:translateY(8px);transition:opacity .6s,transform .6s}
+#call.on{opacity:1;transform:none}
+#call small{display:block;font:600 9px var(--hud);letter-spacing:.36em;color:var(--sakura)}
+#call .nm{display:flex;align-items:baseline;gap:10px;margin:6px 0 8px}#call .nm b{font:600 38px/1 var(--serif);color:#fff;text-shadow:0 0 16px rgba(255,180,205,.7)}#call .nm span{font:500 12px var(--hud);letter-spacing:.3em;color:var(--gold)}
+#call .rw{display:flex;justify-content:space-between;font:500 10.5px var(--hud);letter-spacing:.12em;color:var(--mute);padding:4px 0;border-top:1px solid rgba(232,207,152,.14);animation:typein .35s steps(8) both}
+#call .rw b{color:#f6eef2;font-weight:600}#call .rw b.ok{color:var(--gold)}
+#scan{position:absolute;left:170px;width:840px;height:2px;top:150px;background:linear-gradient(90deg,transparent,rgba(255,214,226,.9),transparent);box-shadow:0 0 18px rgba(255,190,210,.8);opacity:0}
+#scan.on{animation:scn 1.6s ease-in-out}
+@keyframes scn{0%{opacity:0;top:180px}15%{opacity:1}85%{opacity:1}100%{opacity:0;top:690px}}
 .hint{position:absolute;right:16px;bottom:12px;font:11px var(--serif);color:#6d6b92}
+#rooms{position:absolute;left:16px;bottom:12px;display:flex;gap:6px;z-index:40}#rooms button{width:38px;height:38px;border-radius:50%;border:1px solid rgba(232,207,152,.35);background:rgba(10,14,42,.8);color:#f6eef2;font:15px var(--serif);cursor:pointer}#rooms button.on{border-color:#ffc6d6;box-shadow:0 0 12px rgba(255,180,205,.5)}#rooms i{width:10px}
+body.rec #rooms{display:none}
 body.rec .hint{display:none}
 </style></head><body>
 <div id="stage">
  <canvas class="full" id="sky"></canvas>
- <iframe id="holo" title="Crane Nest 2" src="/special/samples/b2-yozakura.html?theme=bloom"></iframe>
+ <iframe id="holo" title="Crane Nest"></iframe>
  <div id="sweep"></div>
  <canvas class="full" id="glow"></canvas>
  <div class="fog"></div>
  <svg class="br l" viewBox="0 0 420 230" id="brL"></svg><svg class="br r" viewBox="0 0 420 230" id="brR"></svg>
- <div class="top" id="top">ARRIVED · CRANE NEST 2<b>袁心一 様</b></div>
+ <div class="top" id="top"><span id="topB">ARRIVED · CRANE NEST 2</span><b>袁心一 様</b></div>
+ <div id="hud"><div id="scan"></div><svg id="lead"><path id="ldp"/><circle id="ldc" r="3"/></svg>
+  <div id="ret"><svg viewBox="0 0 230 230"><g class="spin" fill="none" stroke="#ffd6e2" stroke-width="1.2"><circle cx="115" cy="115" r="96" stroke-dasharray="40 14" opacity=".75"/></g>
+   <g class="spin2" fill="none" stroke="#e8cf98" stroke-width="1"><circle cx="115" cy="115" r="78" stroke-dasharray="3 9" opacity=".9"/></g>
+   <g fill="none" stroke="#fff" stroke-width="1.6" opacity=".9"><path d="M60 40 H40 V60"/><path d="M170 40 H190 V60"/><path d="M60 190 H40 V170"/><path d="M170 190 H190 V170"/></g>
+   <g stroke="#ffd6e2" stroke-width="1.2"><path d="M115 10 V30"/><path d="M115 200 V220"/><path d="M10 115 H30"/><path d="M200 115 H220"/></g><circle cx="115" cy="115" r="3" fill="#fff"/></svg>
+   <div class="flash"></div><div class="lbl" id="retL">TARGET LOCKED</div></div>
+  <div id="call"><small>ROOM LOCK · YOUR ROOM</small><div class="nm"><b id="cK">松</b><span id="cE">MATSU</span></div><div id="cR"></div></div>
+  <ul id="sys"></ul></div>
  <canvas class="full" id="pet"></canvas>
- <div class="sub" id="sub"><small>ASTRAEA</small><div class="zh">你的房间「松」，现在亮起来了。柔和的花灯，正在等你。</div><div class="ja">お部屋「松」に、いま灯りがともりました。やわらかな花あかりが、お待ちしています。</div></div>
+ <div class="sub" id="sub"><small>ASTRAEA</small><div class="zh">你的房间「<span class="rk">松</span>」，现在亮起来了。柔和的花灯，正在等你。</div><div class="ja">お部屋「<span class="rk">松</span>」に、いま灯りがともりました。やわらかな花あかりが、お待ちしています。</div></div>
  <div class="cap" id="cap"><small>ASTRAEA</small><div class="zh">我们到了。欢迎回家。</div><div class="en">Welcome home</div><div class="ja">着きました。おかえりなさい。</div></div>
  <div class="hint">タップで最初から（音つき）</div>
+ <div id="rooms"></div>
 </div>
 <script>
 (function(){
@@ -78,21 +123,36 @@ function crestPts(cx,cy,R){const c=document.createElement("canvas");c.width=1180
 const CR={x:590,y:128,R:58};let FORM=[],formAt=0,crestA=0;
 // お部屋の灯り (ホログラムの「松」の名札の位置に)
 const gc=$("glow"),gx=gc.getContext("2d");gc.width=1180;gc.height=820;let roomT=-1;
-function tagPos(){try{const d=$("holo").contentDocument,t=[...d.querySelectorAll(".tag")].find(e=>e.textContent.includes("松"));if(!t)return null;const r=t.getBoundingClientRect();return[170+r.left+r.width/2,150+r.top+r.height/2]}catch(e){return null}}
+function tagPos(){try{const d=$("holo").contentDocument,kj=ROOMS[RK][0],t=[...d.querySelectorAll(".tag")].find(e=>e.textContent.includes(kj));if(!t)return null;const r=t.getBoundingClientRect();return[170+r.left+r.width/2,150+r.top+r.height/2]}catch(e){return null}}
+// 部屋 (Crane Nest = b1 の建物 / Crane Nest 2 = b2 の建物)
+const ROOMS={matsu:["松",2],take:["竹",2],hayashi:["林",2],ume:["梅",2],ni:["荷",2],haru:["春",1],natsu:["夏",1],aki:["秋",1],fuyu:["冬",1]};
+const RI={matsu:["MATSU","1F · 和室①"],take:["TAKE","1F · 和室②"],hayashi:["HAYASHI","2F · 和室③"],ume:["UME","2F · 和室④"],ni:["NI","2F · 洋室"],haru:["HARU","1F · 和室"],natsu:["NATSU","2F · 和室"],aki:["AKI","2F · 和室"],fuyu:["FUYU","2F · 和室"]};
+let RK=(location.search.match(/[?&]room=(\w+)/)||[])[1];if(!ROOMS[RK])RK="matsu";
+{const bx=$("rooms");let h="";Object.entries(ROOMS).forEach(([k,[kj,b]],i)=>{if(i===5)h+="<i></i>";h+=`<button data-k="${k}">${kj}</button>`});bx.innerHTML=h;bx.querySelectorAll("button").forEach(b=>b.onclick=e=>{e.stopPropagation();RK=b.dataset.k;load()})}
+function load(){const [kj,b]=ROOMS[RK];document.querySelectorAll("#rooms button").forEach(x=>x.classList.toggle("on",x.dataset.k===RK));document.querySelectorAll(".rk").forEach(e=>e.textContent=kj);$("topB").textContent="ARRIVED · CRANE NEST"+(b===2?" 2":"");
+ const f=$("holo");f.classList.remove("on");f.src=`/special/samples/b${b}-yozakura.html?theme=bloom&r=${RK}`;f.onload=()=>run()}
 // 音
-let AU=[];const say=n=>{try{const a=new Audio("/special/samples/v/yz"+n+".mp3");a.play().catch(()=>{});AU.push(a)}catch(e){}};
+let AU=[];const say=n=>{try{const a=new Audio("/special/samples/v/yz"+n+(n===4?"_"+RK:"")+".mp3");a.play().catch(()=>{});AU.push(a)}catch(e){}};
 // 流れ
-let T=[];
-function run(){T.forEach(clearTimeout);T=[];AU.forEach(a=>a.pause());AU=[];FORM=[];crestA=0;roomT=-1;["holo","top","sub","cap"].forEach(id=>$(id).classList.remove("on"));$("sweep").classList.remove("on");
+let T=[],retOn=0,callOn=0;
+function run(){try{const w=$("holo").contentWindow;w.__DF=null;w.__DK=0}catch(e){}retOn=0;callOn=0;["call","lead","sys"].forEach(id=>$(id).classList.remove("on"));$("ret").classList.remove("lock","on");T.forEach(clearTimeout);T=[];AU.forEach(a=>a.pause());AU=[];FORM=[];crestA=0;roomT=-1;["holo","top","sub","cap"].forEach(id=>$(id).classList.remove("on"));$("sweep").classList.remove("on");
  const at=(ms,f)=>T.push(setTimeout(f,ms));
  at(300,()=>{$("holo").classList.add("on");$("sweep").classList.add("on")});
  at(1400,()=>$("top").classList.add("on"));
- at(2000,()=>{try{const w=$("holo").contentWindow;w.postMessage({holo:1,rooms:[{k:"matsu",occ:true,wa:true,ac:true,acMode:"heat"}]},location.origin);const d=$("holo").contentDocument;const iv=setInterval(()=>{d.querySelectorAll(".tag").forEach(t=>{if(t.textContent.includes("松"))t.classList.add("keep")})},300);T.push(setTimeout(()=>clearInterval(iv),60000))}catch(e){}roomT=performance.now()});
- at(2300,()=>{$("sub").classList.add("on");say(4)});
- at(7600,()=>$("sub").classList.remove("on"));
-at(5900,()=>$("top").classList.remove("on"));
- at(6200,()=>{const pts=crestPts(CR.x,CR.y,CR.R);FORM=pts.map(t=>{const a=Math.random()*Math.PI*2,r=520+Math.random()*420;return{x:590+Math.cos(a)*r,y:410+Math.sin(a)*r,tx:t[0],ty:t[1],d:Math.random()*1400,r:Math.random()*6,s:.55+Math.random()*.45,done:false}});formAt=performance.now()});
- at(8600,()=>{$("cap").classList.add("on");say(5)});
+ at(2000,()=>{try{const w=$("holo").contentWindow;w.postMessage({holo:1,rooms:[{k:RK,occ:true,wa:true,ac:true,acMode:"heat"}]},location.origin);w.__DK=0;w.__DF=RK;const d=$("holo").contentDocument,kj=ROOMS[RK][0];const iv=setInterval(()=>{d.querySelectorAll(".tag").forEach(t=>{if(t.textContent.includes(kj))t.classList.add("keep")})},300);T.push(setTimeout(()=>clearInterval(iv),60000))}catch(e){}roomT=performance.now()});
+ // ハイテクの流れ: 状態の一覧 → 照準が部屋を追う → ロック → 説明の札
+ const kj=ROOMS[RK][0],bd=ROOMS[RK][1];
+ const SYS=[["ASTRAEA // ARRIVAL","",0],["GUEST","袁心一",1],["VEHICLE","ARRIVED",1],["BUILDING","CRANE NEST"+(bd===2?" 2":""),1],["ROOM SCAN","……",0],["ROOM LOCK",kj,1]];
+ at(900,()=>{const u=$("sys");u.innerHTML='<h5>ASTRAEA · ARRIVAL SEQUENCE</h5>';u.classList.add("on");SYS.slice(1).forEach(([a,b,ok],i)=>at(i*380,()=>{const li=document.createElement("li");li.innerHTML=`<span>${a}</span><i></i><b>${b}</b>`;u.appendChild(li);if(ok)setTimeout(()=>li.classList.add("ok"),250)}))});
+ at(1900,()=>{$("scan").classList.remove("on");void $("scan").offsetWidth;$("scan").classList.add("on")});
+ at(2100,()=>{retOn=1;$("ret").classList.add("on")});
+ at(3900,()=>{$("ret").classList.add("lock");$("retL").textContent="TARGET LOCKED · "+kj});
+ at(4300,()=>{callOn=1;$("cK").textContent=kj;$("cE").textContent=RI[RK][0];const rows=[["FLOOR",RI[RK][1]],["CLIMATE","暖房 · 22°C"],["LANTERN","花あかり · ON"],["STATUS","READY ✓",1]];$("cR").innerHTML="";$("call").classList.add("on");$("lead").classList.add("on");rows.forEach(([a,b,ok],i)=>at(300+i*260,()=>{const d=document.createElement("div");d.className="rw";d.innerHTML=`<span>${a}</span><b class="${ok?"ok":""}">${b}</b>`;$("cR").appendChild(d)}))});
+ at(4400,()=>{$("sub").classList.add("on");say(4)});
+ at(8800,()=>{$("sub").classList.remove("on");["call","lead","sys"].forEach(id=>$(id).classList.remove("on"));$("ret").classList.remove("lock","on");retOn=0;callOn=0});
+at(7900,()=>$("top").classList.remove("on"));
+ at(8300,()=>{const pts=crestPts(CR.x,CR.y,CR.R);FORM=pts.map(t=>{const a=Math.random()*Math.PI*2,r=520+Math.random()*420;return{x:590+Math.cos(a)*r,y:410+Math.sin(a)*r,tx:t[0],ty:t[1],d:Math.random()*1400,r:Math.random()*6,s:.55+Math.random()*.45,done:false}});formAt=performance.now()});
+ at(10600,()=>{$("cap").classList.add("on");say(5)});
 }
 $("stage").addEventListener("click",run);
 // まわす
@@ -102,6 +162,10 @@ $("stage").addEventListener("click",run);
  // お部屋の灯り: 電球色 → 桜色 (本物の行灯の「開花」と同じ)
  gx.clearRect(0,0,1180,820);if(roomT>0){const t=(now-roomT)/1000,p=tagPos();if(p){const on=Math.min(1,t/1.2),pk=Math.min(1,Math.max(0,(t-1.6)/2.6)),br=.88+.12*Math.sin(now/900);
   const c=[255,207,154].map((v,i)=>Math.round(v+([255,196,214][i]-v)*pk)),x=p[0],y=p[1]+46;const g=gx.createRadialGradient(x,y,0,x,y,150);g.addColorStop(0,`rgba(${c},${.55*on*br})`);g.addColorStop(.4,`rgba(${c},${.22*on*br})`);g.addColorStop(1,`rgba(${c},0)`);gx.fillStyle=g;gx.fillRect(x-170,y-170,340,340)}}
+ // 照準・引き出し線・札を「部屋の名札」の位置に合わせる
+ {const p=tagPos();if(p&&(retOn||callOn)){const x=p[0],y=p[1]+40,R=$("ret");R.style.left=x+"px";R.style.top=y+"px";
+  const cx=906,cy=226;const C=$("call");C.style.left=cx+"px";C.style.top=cy+"px";
+  const ex=cx,ey=cy+44,sx2=x+62,sy2=y-46;$("ldp").setAttribute("d",`M${sx2} ${sy2} L${(sx2+ex)/2} ${ey} L${ex} ${ey}`);$("ldc").setAttribute("cx",sx2);$("ldc").setAttribute("cy",sy2)}}
  // 家紋の後ろの光
  if(FORM.length){crestA=Math.min(1,Math.max(0,(now-formAt-2400)/1400));if(crestA>0){const g=gx.createRadialGradient(CR.x,CR.y,0,CR.x,CR.y,CR.R*2.2);g.addColorStop(0,`rgba(255,214,226,${.28*crestA})`);g.addColorStop(.5,`rgba(232,207,152,${.12*crestA})`);g.addColorStop(1,"rgba(232,207,152,0)");gx.fillStyle=g;gx.fillRect(CR.x-CR.R*2.4,CR.y-CR.R*2.4,CR.R*4.8,CR.R*4.8);
   gx.save();gx.globalAlpha=crestA*.8;gx.strokeStyle="rgba(232,207,152,.9)";gx.lineWidth=1;gx.beginPath();gx.arc(CR.x,CR.y,CR.R*1.32,0,7);gx.stroke();gx.globalAlpha=crestA*.35;gx.beginPath();gx.arc(CR.x,CR.y,CR.R*1.42,0,7);gx.stroke();gx.restore()}}
@@ -112,7 +176,7 @@ $("stage").addEventListener("click",run);
   const s=SP.small;px.save();px.translate(X,Y);px.rotate(f.r+(k<1?now/500:Math.sin(now/1600+f.r)*.25));px.scale(f.s,f.s);px.globalAlpha=.95;px.drawImage(s.cv,-s.p,-s.p);px.restore()}
 })(performance.now());
 // 最初の 1 回 (音は、iPad ではタップしたときだけ出ます)
-setTimeout(run,400);
+load();
 })();
 </script>
 </body></html>
