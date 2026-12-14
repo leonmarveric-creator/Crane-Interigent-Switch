@@ -94,6 +94,8 @@ export interface Engine {
   remoteVoice(): boolean;
   /** お父さんから ASTRAEA への指示 */
   aiCommand(cmd: { c: string; n: number; auto?: boolean } | null): void;
+  /** 回送中 (帰り道・お迎えに行く途中) に ✈ 空港の案内の指示が来たとき: 送迎画面は止まっているので、ここで直接開く */
+  dhAirport(cmd: { c: string; n: number } | null, tripId: string, l?: GLang): void;
   /** 待機中に ⚙ から手動でガイドを流す (トイレの前・ドアの前で)。送迎中は false */
   manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "depp" | "arr2" | "pick" | "home" | "boost" | "stop", room: CabinRoom | null, lang: GLang): boolean;
   /** このお部屋で「お部屋の開け方」が使えるか */
@@ -881,6 +883,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const arriveNew = () => { if ((window as any).__CAB_LITE) return true; try { return localStorage.getItem("cabArrive") !== "old"; } catch { return true; } }; // スマホだけのときは、いつも演出あり
   let gInfo: { name: string | null; flight: string | null; pax: number | null; dep?: string | null } | null = null;
   const air = createAirport({ hush: () => hush(), host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
+  let dhCmdN: number | null = null; // 回送中に受け取った ✈ 空港の案内の指示 (同じものは 1 回だけ)
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
     root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || phoneTransitOn() || nearArr(),
@@ -1423,8 +1426,19 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     /** スマホが声を取りに来ている (ageMs = 最後に来てからの時間) */
     remoteVoice: () => Date.now() - phoneSeen < 12000 || !!hooks.local?.(),
     setVoiceSeen: (ageMs: number | null) => { phoneSeen = ageMs == null ? 0 : Date.now() - ageMs; },
+    dhAirport: (cmd, tripId, l) => {
+      if (disposed || trip || !cmd || typeof cmd.n !== "number" || !/^airport_/.test(cmd.c)) return;
+      if (dhCmdN == null) { dhCmdN = cmd.n; if (Date.now() - cmd.n > 20000) return; } // 前に出した指示は実行しない
+      else if (cmd.n <= dhCmdN) return;
+      dhCmdN = cmd.n;
+      if (l && CABIN_T[l]) { lang = l; T = CABIN_T[l]; }
+      airTrip = tripId;
+      if (air.on()) air.close();
+      setTimeout(() => { if (!disposed && !trip) air.open(cmd.c); }, 400);
+    },
     aiCommand: (cmd) => {
       if (!trip) return;
+      if (cmd && dhCmdN != null && cmd.n <= dhCmdN) return; // 回送中にもう実行した指示
       // お父さんの新しい指示 (ホログラム以外) が来たら、ホログラムをやめてそちらを優先 (同じ指示は何度も届くので、新しいものだけ)
       if (cmd && cmd.n > holoCmdN) holoCmdN = cmd.n; // 演出の途中でも止めない (指示は演出が終わってから: cabinAi の command)
       ai.command(cmd);

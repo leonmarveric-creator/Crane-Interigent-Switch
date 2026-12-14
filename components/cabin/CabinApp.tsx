@@ -32,6 +32,7 @@ import { createSecureChannel } from "@/lib/departSecure";
 import { loadDepartureKey } from "@/lib/departKey";
 import { rtJoinMsg, rtKick, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
+import { APP_VER } from "@/lib/appVer";
 import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec, fxLogNote } from "@/lib/cabinFxLog";
 
 const WX = { lat: 34.4066, lng: 135.3269 };
@@ -71,6 +72,7 @@ const toParent = (m: Record<string, unknown>) => { try { if (window.parent !== w
 export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const [newVer, setNewVer] = useState<string | null>(null); // サーバーのほうが新しい版 (この画面は古いまま)
   const srvLang = useRef<string | null>(null); // サーバーの送迎の言語 (変わったら切り替える)
   const langHold = useRef(0); // iPad で選んだ直後は、サーバーの古い言語で戻さない // 送迎画面の中身 (React は触らない。engine が直接動かす)
   const eng = useRef<Engine | null>(null);
@@ -414,6 +416,11 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       const e = eng.current; if (!e) return;
       // スマホ用の車内画面 (?phone=1) を HIROSHI DRIVE の外で単独で開いたとき (確認用) は、本物の送迎には参加しない。
       //   参加すると、声を二重に送ったり「済んだ印」を付けたりして、本物の iPad・スマホのじゃまをする
+      // 版が違う = この画面は古いまま (直した中身が入っていない)。待機中なら 1 回だけ自動で読み直す。送迎中は終わってから
+      if (typeof j.ver === "string" && j.ver !== APP_VER) {
+        setNewVer(j.ver);
+        if (!PHONE && !j.trip && !tripRef.current) { let tried = ""; try { tried = localStorage.getItem("cabVerTried") || ""; } catch { /* */ } if (tried !== j.ver) { try { localStorage.setItem("cabVerTried", j.ver); } catch { /* */ } setTimeout(() => { if (!tripRef.current) location.reload(); }, 4000); } }
+      } else setNewVer(null);
       const solo = PHONE && window.parent === window;
       const t: CabinTrip | null = solo ? null : j.trip;
       if (t) {
@@ -450,6 +457,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           const ownF = own.current && Date.now() - own.current.t < OWN_FRESH_MS;
           if (!ownF && t.phone && Date.now() - rtx.current.posAt > 6000 && t.phone.at !== phoneAt.current && Date.now() - Date.parse(t.phone.at) < 30000) { phoneAt.current = t.phone.at; dh.feed(t.phone.ll, t.phone.kmh); }
           else if (ownF) dh.feed(own.current!.ll, own.current!.kmh);
+          // ✈ 空港の案内 (お父さんのスマホのボタン): 帰り道・回送中でも iPad に出す (前は、帰り道に切り替わったあとは何も出なかった)
+          e.dhAirport(t.aiCmd ?? null, t.id, t.lang as any);
           return;
         }
         if (dh?.on()) dh.hide();
@@ -653,7 +662,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           <div className="clock">{clock.t}</div>
           <div className="date">{clock.d}</div>
           {wx && <div className="wxl">{wx.code <= 1 ? "☀" : wx.code <= 3 ? "🌤" : wx.code <= 48 ? "☁" : wx.code <= 67 ? "🌧" : "❄"} {Math.round(wx.temp)}° · IZUMISANO</div>}
-          <div className={`dev ${online ? "" : "ng"}`}><i />{dev ? dev.name : "—"} · {online ? "STANDBY" : "OFFLINE"} · GPS {gpsState === "yes" ? "✓" : gpsState === "no" ? "PHONE" : "…"}</div>
+          <div className={`dev ${online ? "" : "ng"}`}><i />{dev ? dev.name : "—"} · {online ? "STANDBY" : "OFFLINE"} · GPS {gpsState === "yes" ? "✓" : gpsState === "no" ? "PHONE" : "…"} · v{APP_VER}</div>
+          {newVer && <button className="vernew" onClick={() => location.reload()}>🔄 新しい版があります（{newVer}）· タップで更新</button>}
           <button className="gear" onClick={(ev) => { ev.stopPropagation(); setMenu((v) => !v); }}>⚙</button>
         </div>
         <div ref={host} style={{ display: "contents" }} suppressHydrationWarning />
