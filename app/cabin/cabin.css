@@ -1431,6 +1431,12 @@ html.lite .cab .box.trn-on::after{animation-timing-function:steps(75)!important}
 html.cabbloom .cab .stage{background:radial-gradient(90% 70% at 75% 0%,#2a2f6b 0%,#141a48 38%,#0a0e2a 78%)!important}
 html.cabbloom .cab #lmap .leaflet-tile-pane{filter:grayscale(1) sepia(1) hue-rotate(195deg) saturate(1.6) brightness(.52) contrast(1.15)}
 html.cabbloom .cab .map .tint{opacity:0!important}
+/* スマホだけ (軽量): 地図に CSS の filter を掛けない (走っている間ずっと計算が続き、iPhone が重く・落ちやすくなる。ふつうの地図でも外してある)。
+   かわりに藍色を 1 枚重ねるだけ。道の光のにじみも無し */
+html.lite.cabbloom .cab #lmap .leaflet-tile-pane{filter:none!important}
+html.lite.cabbloom .cab .map .tint{opacity:1!important;background:linear-gradient(180deg,rgba(46,40,112,.46),rgba(18,20,70,.40))!important}
+html.lite.cabbloom .cab .leaflet-overlay-pane .rt-done{filter:none!important}
+html.lite.cabbloom .cab .carI,html.lite.cabbloom .cab .homeI{filter:none}
 html.cabbloom .cab .leaflet-overlay-pane .rt-glow{stroke:#ff6f9c!important;opacity:.55}
 html.cabbloom .cab .leaflet-overlay-pane .rt-done{stroke:#ffc6d6!important;filter:drop-shadow(0 0 6px rgba(255,160,190,.9))}
 html.cabbloom .cab .leaflet-overlay-pane .rt-flow{stroke:#fff3f7!important}
