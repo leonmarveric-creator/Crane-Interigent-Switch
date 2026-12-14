@@ -6,6 +6,7 @@ import { isAppUnlockStopped } from "@/lib/smartkey";
 import { readLightPref, welcomeActionFor } from "@/lib/arrivalLight";
 
 export const runtime = "nodejs"; // crypto / aes-cmac のため Edge不可
+export const maxDuration = 30; // 🌸 花あかりの開花 (応答のあと約 10 秒) を最後まで
 
 /**
  * デバイス操作プロキシ。秘密鍵はここ(サーバ)から出ない。
