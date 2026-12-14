@@ -9,7 +9,7 @@
  // ---- 色の変換 (青〜水色 → ローズ。金・白・赤はそのまま) ----
  function rgb2hsl(r,g,b){var mx=Math.max(r,g,b),mn=Math.min(r,g,b),h=0,s=0,l=(mx+mn)/2;if(mx!==mn){var d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h/=6}return[h,s,l]}
  function hsl2rgb(h,s,l){if(!s)return[l,l,l];function f(p,q,t){if(t<0)t+=1;if(t>1)t-=1;return t<1/6?p+(q-p)*6*t:t<1/2?q:t<2/3?p+(q-p)*(2/3-t)*6:p}var q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;return[f(p,q,h+1/3),f(p,q,h),f(p,q,h-1/3)]}
- function rose(r,g,b){var x=rgb2hsl(r,g,b);if(x[0]<.42||x[0]>.7||x[1]<.18)return null;var y=hsl2rgb(.965,Math.min(1,x[1]*.7),Math.min(.93,x[2]*1.12));return y}
+ function rose(r,g,b){var x=rgb2hsl(r,g,b);if(x[0]<.42||x[0]>.7||x[1]<.18)return null;var y=x[2]>.55?hsl2rgb(.955,Math.min(1,x[1]*.55),Math.min(.93,x[2]*1.08)):hsl2rgb(.68,Math.min(1,x[1]*.75),Math.min(.9,x[2]*1.05));return y} /* 夜桜: 明るい青 → 淡い桜色、暗い青 → 藍色 */
  window.__bloomRGB=rose;
  function hx(n){return("0"+Math.round(Math.max(0,Math.min(1,n))*255).toString(16)).slice(-2)}
  function css(t){if(typeof t!=="string")return t;
@@ -21,7 +21,7 @@
   var G=CanvasGradient.prototype,as=G.addColorStop;G.addColorStop=function(o,c){return as.call(this,o,css(c))}}catch(e){}
  // ---- 3D (three.js) の色 ----
  function vecFix(src){return src.replace(/vec([34])\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*([,)])/g,function(m,n,a,b,c,e){var r=+a,g=+b,bl=+c;if(r>1||g>1||bl>1)return m;var y=rose(r,g,bl);return y?"vec"+n+"("+y[0].toFixed(3)+","+y[1].toFixed(3)+","+y[2].toFixed(3)+e:m})}
- function roseW(r,g,b){var y=rose(r,g,b);if(y)return y;var x=rgb2hsl(r,g,b);if(x[1]<.18&&x[2]>.8)return hsl2rgb(.97,.62,.5+(x[2]-.5)*.85);return null}
+ function roseW(r,g,b){var y=rose(r,g,b);if(y)return y;var x=rgb2hsl(r,g,b);if(x[1]<.18&&x[2]>.8)return hsl2rgb(.97,.42,.55+(x[2]-.5)*.85);return null}
  function tintColor(c){if(!c||!c.isColor||c.__bl)return;var y=roseW(c.r,c.g,c.b);if(y)c.setRGB(y[0],y[1],y[2]);c.__bl=1}
  function fixMat(M){if(!M||M.__bl)return;M.__bl=1;tintColor(M.color);tintColor(M.emissive);if(M.uniforms)for(var k in M.uniforms){var v=M.uniforms[k]&&M.uniforms[k].value;if(v&&v.isColor&&!v.__bl){v.__bl=1;var y=roseW(v.r,v.g,v.b);if(y)v.setRGB(y[0],y[1],y[2])}else if(v&&v.isVector3&&v.x<=1&&v.y<=1&&v.z<=1&&/col|tint|c$/i.test(k)){var z=rose(v.x,v.y,v.z);if(z)v.set(z[0],z[1],z[2])}}
   if(M.fragmentShader){var f=vecFix(M.fragmentShader);if(f!==M.fragmentShader){M.fragmentShader=f;M.needsUpdate=true}}}
