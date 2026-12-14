@@ -23,7 +23,7 @@ function clean(x: any) {
   if (!x || typeof x.k !== "string" || typeof x.t !== "number") return null;
   return {
     k: x.k.slice(0, 40), t: num(x.t, 0, 9e15), s: num(x.s, 0, 86400), fps: num(x.fps, 0, 240), min: num(x.min, 0, 240), slow: num(x.slow, 0, 86400), cap: num(x.cap, 0, 240),
-    q: str(x.q, 8), safe: x.safe === true || undefined, end: ["ok", "stall", "lost", "crash"].includes(x.end) ? x.end : undefined, dev: str(x.dev, 40), trip: str(x.trip, 40), v: str(x.v, 12), x: str(x.x, 60),
+    q: str(x.q, 8), safe: x.safe === true || undefined, end: ["ok", "stall", "lost", "crash"].includes(x.end) ? x.end : undefined, dev: str(x.dev, 40), trip: str(x.trip, 40), v: str(x.v, 12), x: str(x.x, 300),
   };
 }
 
