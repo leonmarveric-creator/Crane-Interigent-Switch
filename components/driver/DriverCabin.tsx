@@ -99,7 +99,9 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     if (document.hidden || cabFx.current) return;
     fxQ.current = null;
     // スマホだけのとき (車内画面も同じ iPhone): 3D の演出は重すぎて 1 秒に 1〜3 コマ・ほかの演出が落ちた → 上から降りる軽い札だけ
-    if ((window as any).__cabPhoneOnly) { const lk = "room_" + q.o.kind + "_lite"; fxLogStart(lk, () => null); return roomFxBanner({ kind: q.o.kind, room: q.o.room, parts: q.o.parts, lang: q.o.lang }).finally(() => fxLogEnd(lk)); }
+    // (車内画面の枠がまだ出ていない出発の直後でも、スマホだけの送迎なら軽い札にする: 3D の演出が出発の演出と重なると iPhone が落ちる)
+    let phoneOnly = !!(window as any).__cabPhoneOnly; try { phoneOnly = phoneOnly || (!!tripRef2.current && localStorage.getItem("drvCabMode") === "phone"); } catch { /* */ }
+    if (phoneOnly) { const lk = "room_" + q.o.kind + "_lite"; fxLogStart(lk, () => null); return roomFxBanner({ kind: q.o.kind, room: q.o.room, parts: q.o.parts, lang: q.o.lang }).finally(() => fxLogEnd(lk)); }
     // スマホだけのとき: 演出の間は車内画面の走行画面 (3D) と地図を止めてもらう (2 つ同時に動かさない)
     const tell = (on: boolean) => document.querySelectorAll("iframe").forEach((f) => { try { f.contentWindow?.postMessage({ cab: 1, roomFx: on }, location.origin); } catch { /* */ } });
     tell(true); const safe = setTimeout(() => tell(false), 12000);
