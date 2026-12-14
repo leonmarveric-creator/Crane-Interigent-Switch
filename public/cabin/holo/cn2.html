@@ -430,11 +430,11 @@ function setup(o){if(o.theme==="bloom")applyBloom();ROOM=RM[o.room]&&!RM[o.room]
  makeCue();buildCard();buildCallouts();$("sys").innerHTML="";fired.clear();t0=performance.now();run=true}
 // ---- 時間割 (1 号館と同じ時刻) ----
 const fired=new Set();
-const S_=k=>BLOOM?{c2boot:"bboot",c2scan:"bscan",c2room:"broom",c2split:"bsplit",c2lock:"block",c2route:"broute",c2welcome:"bwelcome"}[k]:k,V_=k=>!BLOOM?k:k==="boot"?"b_boot":k==="c2_scan"?"b_scan":k==="orbit"?"b_orbit":k==="explode"?"b_explode":k==="c2_welcome"?"b_welcome":/^c2_f_/.test(k)?k.replace("c2_f_","b_f_"):/^room_/.test(k)?"b_"+k:k;
+const S_=k=>BLOOM?{c2boot:"bboot",c2scan:"bscan",c2room:"broom",c2split:"bsplit",c2lock:"block",c2route:"broute",c2welcome:"bwelcome"}[k]:k,V_=k=>!BLOOM?k:k==="boot"?"b_boot":k==="c2_scan"?"b_scan":k==="orbit"?"b_orbit":k==="explode"?"b_explode":k==="c2_welcome"?"b_welcome":/^c2_f_/.test(k)?k.replace("c2_f_","b_f_"):/^c2_r_/.test(k)?k.replace("c2_r_","b_r_"):/^room_/.test(k)?"b_"+k:k;
 let CUE=[];function makeCue(){CUE=[[.05,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.012}sfx(S_("c2boot"))}],[.5,()=>say(V_("boot"))],
  ...(()=>BLOOM?SYSB:SYS)().map(([a,b],i)=>[.7+i*.42,()=>{const li=document.createElement("li");li.innerHTML=`<span>${a}</span><i></i><b>${b}</b>`;$("sys").appendChild(li);setTimeout(()=>li.classList.add("ok"),260)}]),
  [3,()=>sfx(S_("c2scan"))],[5.8,()=>say(V_("c2_scan"))],[9.6,()=>sfx(S_("c2room"))],[11.4,()=>say(V_("orbit"))],[15.55,()=>sfx(S_("c2split"))],[16.3,()=>say(V_("explode"))],[16.0,()=>{shake=BLOOM?.25:.8;ab=BLOOM?.002:.007;wave(FH+GAP+.35,BLOOM?0xffd6dc:0x8fe6ff);wave(.36,BLOOM?0xf0aab4:0x48c8ff,7)}],
- [21,()=>sfx(S_("c2lock"))],[22.3,()=>say(V_("c2_f_"+ROOM))],[24.5,()=>sfx(S_("c2route"))],[26.1,()=>say("c2_r_"+ROOM)],[30,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.006}sfx(S_("c2room"))}],[30.8,()=>say(V_("room_"+ACM))],
+ [21,()=>sfx(S_("c2lock"))],[22.3,()=>say(V_("c2_f_"+ROOM))],[24.5,()=>sfx(S_("c2route"))],[26.1,()=>say(V_("c2_r_"+ROOM))],[30,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.006}sfx(S_("c2room"))}],[30.8,()=>say(V_("room_"+ACM))],
  [38,()=>{sfx(S_("c2welcome"));ab=BLOOM?.002:.005;wave(.36,BLOOM?0xffc49a:0xffb347,11);decode($("big").querySelector("b"),BLOOM?"WELCOME, SPECIAL GUEST":"WELCOME TO CRANE NEST 2",1.1)}],[38.8,()=>say(V_("c2_welcome"))]]}makeCue();
 
 let lift=0,roofA=1,foc=0,shake=0,lastStage="",ended=false;G2.position.y=FH;roof.position.y=FH;
