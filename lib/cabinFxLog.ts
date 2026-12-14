@@ -21,6 +21,7 @@ export interface FxRec {
   dev?: string;       // 端末 (iPhone / iPad …)
   trip?: string;      // 送迎の ID (同じ送迎の記録をまとめる)
   v?: string;         // 画面の版 (lib/appVer)
+  x?: string;         // ひとこと (落ちたとき: 開いてからの秒数 up・それまでの演出の数 fx・演出を閉じてからの秒数 end+ / 最中 mid)
 }
 const KEY = "cabFxLog", SENT = "cabFxLogSent", MAX = 300;
 const rd = (k = KEY): FxRec[] => { try { const a = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
@@ -60,8 +61,8 @@ export function fxLogEnd(k: string, how: "ok" | "stall" | "lost" = "ok") {
 }
 /** 前回、演出の途中で画面ごと落ちていた (cabinSafe が起動時に見つけたとき) */
 /** 一言の記録 (例: BOOST がなぜ終わったか)。k に中身を入れる (40 文字まで) */
-export function fxLogNote(k: string) { add({ k: k.slice(0, 40), t: Date.now(), s: 0, fps: 0, min: 0, slow: 0, cap: 0 }); }
-export function fxLogCrash(k: string, at: number) { add({ k, t: at, s: 0, fps: 0, min: 0, slow: 0, cap: 60, end: "crash" }); }
+export function fxLogNote(k: string, x?: string) { add({ k: k.slice(0, 40), t: Date.now(), s: 0, fps: 0, min: 0, slow: 0, cap: 0, ...(x ? { x: x.slice(0, 60) } : {}) }); }
+export function fxLogCrash(k: string, at: number, x?: string) { add({ k: k.slice(0, 40), t: at, s: 0, fps: 0, min: 0, slow: 0, cap: 60, end: "crash", ...(x ? { x: x.slice(0, 60) } : {}) }); }
 function add(x: FxRec) {
   const a = rd(); a.push({ ...x, dev: dev(), trip: trip || undefined, v: APP_VER } as FxRec); wr(a);
   // 送ったあとに、それより前の時刻の記録が足されることがある (演出の記録は「始まった時刻」で残すため)。送り漏れないように印を戻す (サーバーは同じものを 2 回入れない)
@@ -87,14 +88,17 @@ export function fxName(k: string): string {
   const N: Record<string, string> = {
     arr2: "到着 (1号車)", arr: "到着", pk: b === "home" ? "お迎え・乗車" : "お迎え・接近", boost: "BOOST", dep: "出発", sat: "衛星リンク", welcome: "部屋紹介",
     holo: "部屋紹介 (ホログラム)", drive: "走行画面", cmp: "空港案内", room: b === "off" ? "お部屋 自動オフ" : "お部屋 オン",
+    rl: "演出の外で落ちた", bg: "裏にある間に iPhone が片づけた",
   };
+  if (a === "rl" || a === "bg") return `${N[a]} (${({ map: "地図・走行中", dh: "回送中", idle: "待機中" } as Record<string, string>)[b] ?? fxName(b)})`;
   return (N[a] ?? k) + (b && !["pk", "room", "dep"].includes(a) ? ` · ${b}` : "");
 }
 export function fxLogText(a: FxRec[]): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return a.map((x) => {
     const d = new Date(x.t + 9 * 3600e3);
-    const st = x.end === "crash" ? "💥 落ちた" : x.end === "stall" ? "⚠ 固まったので閉じた" : x.end === "lost" ? "⚠ 3D が消えた" : x.slow > Math.max(3, x.s * 0.15) ? "△ カクつき" : "○";
+    if (x.k.startsWith("bg_")) return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}  💤 ${fxName(x.k)}${x.x ? `  [${x.x}]` : ""}  ${x.dev ?? ""}`;
+    const st = x.end === "crash" ? `💥 落ちた${x.x ? ` [${x.x}]` : ""}` : x.end === "stall" ? "⚠ 固まったので閉じた" : x.end === "lost" ? "⚠ 3D が消えた" : x.slow > Math.max(3, x.s * 0.15) ? "△ カクつき" : "○";
     return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}  ${fxName(x.k)}  ${st}` +
       (x.end === "crash" ? "" : `  ${x.s}秒 平均${x.fps}fps 最低${x.min} カクつき${x.slow}秒`) + `${x.q && x.q !== "std" ? ` 画質:${x.q}` : ""}${x.safe ? " 安全モード" : ""}  ${x.dev ?? ""}`;
   }).join("\n");
