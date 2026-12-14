@@ -39,7 +39,7 @@ export interface SpState {
 export interface SpInfo { name: string | null; flight: string | null; from: string | null; room: CabinRoom | null }
 
 export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: string) => Promise<void>; hush: () => void; state: () => SpState | null; info: () => SpInfo }) {
-  let trip = "", set: SpSet | null = null, done = new Set<number>(), l1At = 0;
+  let trip = "", set: SpSet | null = null, done = new Set<number>(), l1At = 0, quietUntil = 0; // quietUntil = 前のひと言の字幕が出ている間は、次を言わない
   let el: HTMLDivElement | null = null, fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], onMsg: ((e: MessageEvent) => void) | null = null, cur = "";
   let capEl: HTMLDivElement | null = null, capT: ReturnType<typeof setTimeout> | undefined;
   const W = () => window as any;
@@ -50,7 +50,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   const mark = (n: number) => { done.add(n); save(); };
 
   function reset(id: string | null) {
-    stop(); trip = id ?? ""; set = null; l1At = 0; done = new Set();
+    stop(); trip = id ?? ""; set = null; l1At = 0; quietUntil = 0; done = new Set();
     if (!id) return;
     try { const a = JSON.parse(localStorage.getItem(key()) || "[]"); if (Array.isArray(a)) a.forEach((n) => typeof n === "number" && done.add(n)); } catch { /* */ }
   }
@@ -73,6 +73,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
     if (withCap) caption(n, s.lang);
     fxLogNote(`sp line ${n} ${st.id}`);
     const t0 = Date.now(), minMs = Math.max(5000, Math.min(9000, st.lines[n].en.length * 70)); // 字幕は声が終わるまで (読めるように最低この長さ)
+    quietUntil = t0 + minMs + 2500;
     void c.say(spVoice(st, n)).finally(() => { if (withCap) setTimeout(capOff, Math.max(700, minMs - (Date.now() - t0))); });
   }
 
@@ -113,7 +114,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   /* ---------- 送迎中 (1 秒ごと) ---------- */
   function tick() {
     try {
-      if (!active() || !trip || el) return;
+      if (!active() || !trip || el || Date.now() < quietUntil) return;
       const s = c.state(); if (!s || s.dir !== "in" || s.tripId !== trip || s.arrived || !s.known) return;
       const st = pick();
       const free = !s.talking && !s.busy;
