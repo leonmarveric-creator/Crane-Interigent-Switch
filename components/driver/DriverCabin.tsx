@@ -10,7 +10,7 @@
 import { directOn, directAlive } from "@/lib/sharedAc";
 import { roomHudFx2, primeHudAudio, type RoomHudFx2 } from "@/lib/roomHudFx2";
 import { roomFxBanner } from "@/lib/roomFxBanner";
-import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
+import { fxLogStart, fxLogEnd, fxLogSend } from "@/lib/cabinFxLog";
 import { loadHoloGeo } from "@/lib/holoLite";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -139,6 +139,8 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
   const setMode = useCallback((m: "ipad" | "phone") => { setModeS(m); try { localStorage.setItem("drvCabMode", m); } catch { /* ignore */ } }, []);
   const [phoneHide, setPhoneHide] = useState(false); // 手で閉じた (この送迎の間)
   useEffect(() => { setPhoneHide(false); }, [trip?.id]);
+  // 記録 (演出・音の受け渡し) をサーバーへ: 送迎が始まったとき・終わったとき
+  useEffect(() => { const id = setTimeout(() => void fxLogSend(), 4000); return () => clearTimeout(id); }, [trip?.id]);
   const phoneEng = !!trip && mode === "phone", ipadOn = mode === "ipad";
   // 合図の回線を先につないでおく (出発を押した瞬間に iPad へ届くように)
   useEffect(() => { rtJoin(CABIN_CH, () => {}); }, []);
