@@ -237,6 +237,16 @@ export async function regeneratePin(formData: FormData) {
   revalidatePath("/admin");
 }
 
+/** ✿ スペシャルゲストの ON / OFF (theme: "bloom" / 空 = OFF)。migration_special_guest.sql が必要 */
+export async function setSpecialGuest(formData: FormData) {
+  requireAdmin();
+  const id = String(formData.get("id") || "");
+  const theme = String(formData.get("theme") || "");
+  if (!id) return;
+  await supabaseAdmin.from("reservations").update({ special_theme: theme === "bloom" ? "bloom" : null }).eq("id", id);
+  revalidatePath("/admin");
+}
+
 /** 任意のPINを手動設定 (Airbnbのおすすめコード等に合わせる)。 */
 export async function setPin(formData: FormData) {
   requireAdmin();

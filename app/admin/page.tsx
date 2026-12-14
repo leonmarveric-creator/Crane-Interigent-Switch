@@ -82,6 +82,14 @@ export default async function AdminPage() {
     };
   });
 
+  // ✿ スペシャルゲスト (列がまだ無ければ、カードに「SQL を実行してください」)
+  {
+    const ids = enriched.map((r) => r.id);
+    const sp = ids.length ? await supabaseAdmin.from("reservations").select("id, special_theme").in("id", ids) : { data: [], error: null };
+    const m = new Map<string, any>(((sp.data ?? []) as any[]).map((x) => [x.id, x.special_theme]));
+    for (const r of enriched) { r.special = sp.error ? undefined : (m.get(r.id) === "bloom" ? "bloom" : null); }
+  }
+
   // ゲストのチェックアウト (ボタン) の記録
   const coRecs = await loadCheckoutRecords(enriched.map((r) => r.id));
   for (const r of enriched) r.co = coRecs[r.id] ?? null;

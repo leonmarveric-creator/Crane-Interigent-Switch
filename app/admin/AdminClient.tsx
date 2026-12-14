@@ -13,7 +13,7 @@ import {
   AT, ADMIN_LANGS, ADMIN_LANG_LABEL, isAdminLang, type AdminLang,
 } from "@/lib/adminI18n";
 import {
-  addReservation, cancelReservation, regeneratePin, setPin, assignDevices, saveAcClimate, updateRoomImage, uploadRoomImage, updateGeofence, syncNow, renameRoom, addRoom, assignReservation,
+  addReservation, cancelReservation, regeneratePin, setPin, assignDevices, saveAcClimate, updateRoomImage, uploadRoomImage, updateGeofence, syncNow, renameRoom, addRoom, assignReservation, setSpecialGuest,
 } from "./actions";
 import { navTick, blip, confirm as sfxConfirm } from "@/lib/sfx";
 import SmartKeyTab, { SmartKeyPreview, type SmartKeyProps } from "./SmartKeyTab";
@@ -50,6 +50,8 @@ export interface Reservation {
   check_in: string; check_out: string;
   unlock_pin: string | null;
   airbnb_reservation_url: string | null;
+  /** ✿ スペシャルゲスト: "bloom" / null = ふつう / undefined = 列がまだ無い (SQL 未実行) */
+  special?: "bloom" | null;
   /** ゲストがチェックアウトボタンで退室した記録 (同意あり) */
   co?: { at: string; via: string; lang: string; checked: number; total: number; powerOk: boolean | null; policy: string } | null;
 }
@@ -1188,6 +1190,9 @@ function ReservationCard({ r, rooms, assignMode, t, lang }: { r: Reservation; ro
               {r.status}
             </span>
             <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/50">{r.source === "ical" ? "Airbnb" : t.manual}</span>
+            {r.special === "bloom" && (
+              <span className="rounded-full border border-pink-300/50 bg-pink-400/15 px-2 py-0.5 text-[10px] font-semibold text-pink-100">✿ SPECIAL · BLOOM</span>
+            )}
             {r.co && (
               <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">✓ {CO_L[lang].done} {fmt(r.co.at, lang)}</span>
             )}
@@ -1221,6 +1226,19 @@ function ReservationCard({ r, rooms, assignMode, t, lang }: { r: Reservation; ro
             {t.regenPin}
           </SubmitButton>
         </form>
+        {/* ✿ スペシャルゲスト (花あかり・ブルーム)。押すたびに ON / OFF */}
+        {r.special !== undefined ? (
+          <form action={setSpecialGuest}>
+            <input type="hidden" name="id" value={r.id} />
+            <input type="hidden" name="theme" value={r.special === "bloom" ? "" : "bloom"} />
+            <SubmitButton savedText={t.saved}
+              className={`rounded-lg border px-3 py-1.5 text-xs ${r.special === "bloom" ? "border-pink-300/60 bg-pink-400/25 text-pink-50" : "border-pink-300/30 bg-pink-400/5 text-pink-200/80"}`}>
+              {r.special === "bloom" ? "✿ スペシャル ON（押すと OFF）" : "✿ スペシャルにする"}
+            </SubmitButton>
+          </form>
+        ) : (
+          <span className="rounded-lg border border-white/10 px-3 py-1.5 text-[11px] text-white/40">✿ スペシャル: migration_special_guest.sql を実行してください</span>
+        )}
         {active && (
           <form action={cancelReservation}>
             <input type="hidden" name="id" value={r.id} />
