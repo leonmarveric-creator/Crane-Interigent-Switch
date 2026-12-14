@@ -48,7 +48,7 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 #sys li b{font:600 11px var(--hud);color:var(--mute)}#sys li.ok b{color:var(--gold);text-shadow:0 0 8px rgba(232,207,152,.6)}
 @keyframes typein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 #ret{position:absolute;left:0;top:0;width:230px;height:230px;margin:-115px 0 0 -115px;opacity:0;transform:scale(2.2);transition:opacity .6s,transform 1.4s cubic-bezier(.2,.9,.2,1)}
-#ret.on{opacity:.55;transform:scale(1.5)}#ret.lock{opacity:1;transform:scale(1)}
+#ret.on{opacity:.55;transform:scale(2.3)}#ret.lock{opacity:1;transform:scale(1.55)}
 #ret svg{width:100%;height:100%}
 #ret .spin{transform-origin:115px 115px;animation:rs 14s linear infinite}#ret .spin2{transform-origin:115px 115px;animation:rs 9s linear infinite reverse}
 @keyframes rs{to{transform:rotate(360deg)}}
@@ -72,7 +72,7 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 #scan.on{animation:scn 1.6s ease-in-out}
 @keyframes scn{0%{opacity:0;top:180px}15%{opacity:1}85%{opacity:1}100%{opacity:0;top:690px}}
 .hint{position:absolute;right:16px;bottom:12px;font:11px var(--serif);color:#6d6b92}
-#rooms{position:absolute;left:16px;bottom:12px;display:flex;gap:6px;z-index:40}#rooms button{width:38px;height:38px;border-radius:50%;border:1px solid rgba(232,207,152,.35);background:rgba(10,14,42,.8);color:#f6eef2;font:15px var(--serif);cursor:pointer}#rooms button.on{border-color:#ffc6d6;box-shadow:0 0 12px rgba(255,180,205,.5)}#rooms i{width:10px}
+#rooms{position:absolute;left:16px;bottom:12px;display:flex;gap:6px;z-index:40}#rooms button{padding:0 14px;height:38px;border-radius:50%;border:1px solid rgba(232,207,152,.35);background:rgba(10,14,42,.8);color:#f6eef2;font:15px var(--serif);cursor:pointer}#rooms button.on{border-color:#ffc6d6;box-shadow:0 0 12px rgba(255,180,205,.5)}#rooms i{width:10px}
 body.rec #rooms{display:none}
 body.rec .hint{display:none}
 </style></head><body>
@@ -90,11 +90,11 @@ body.rec .hint{display:none}
    <g fill="none" stroke="#fff" stroke-width="1.6" opacity=".9"><path d="M60 40 H40 V60"/><path d="M170 40 H190 V60"/><path d="M60 190 H40 V170"/><path d="M170 190 H190 V170"/></g>
    <g stroke="#ffd6e2" stroke-width="1.2"><path d="M115 10 V30"/><path d="M115 200 V220"/><path d="M10 115 H30"/><path d="M200 115 H220"/></g><circle cx="115" cy="115" r="3" fill="#fff"/></svg>
    <div class="flash"></div><div class="lbl" id="retL">TARGET LOCKED</div></div>
-  <div id="call"><small>ROOM LOCK · YOUR ROOM</small><div class="nm"><b id="cK">松</b><span id="cE">MATSU</span></div><div id="cR"></div></div>
+  <div id="call"><small>BUILDING LOCK · YOUR HOME TONIGHT</small><div class="nm"><b id="cK">家</b><span id="cE">CRANE NEST 2</span></div><div id="cR"></div></div>
   <ul id="sys"></ul></div>
  <canvas class="full" id="pet"></canvas>
- <div class="sub" id="sub"><small>ASTRAEA</small><div class="zh">你的房间「<span class="rk">松</span>」，现在亮起来了。柔和的花灯，正在等你。</div><div class="ja">お部屋「<span class="rk">松</span>」に、いま灯りがともりました。やわらかな花あかりが、お待ちしています。</div></div>
- <div class="cap" id="cap"><small>ASTRAEA</small><div class="zh">我们到了。欢迎回家。</div><div class="en">Welcome home</div><div class="ja">着きました。おかえりなさい。</div></div>
+ <div class="sub" id="sub"><small>ASTRAEA</small><div class="zh">心一，你的房间已经准备好了。柔和的花灯，正在等你。</div><div class="ja">心一さん、お部屋の準備ができました。やわらかな花あかりが、お待ちしています。</div></div>
+ <div class="cap" id="cap"><small>ASTRAEA</small><div class="zh">我们到了，心一。欢迎回家。</div><div class="en">Welcome home, Xin Yi</div><div class="ja">着きました、心一さん。おかえりなさい。</div></div>
  <div class="hint">タップで最初から（音つき）</div>
  <div id="rooms"></div>
 </div>
@@ -123,31 +123,30 @@ function crestPts(cx,cy,R){const c=document.createElement("canvas");c.width=1180
 const CR={x:590,y:128,R:58};let FORM=[],formAt=0,crestA=0;
 // お部屋の灯り (ホログラムの「松」の名札の位置に)
 const gc=$("glow"),gx=gc.getContext("2d");gc.width=1180;gc.height=820;let roomT=-1;
-function tagPos(){try{const d=$("holo").contentDocument,kj=ROOMS[RK][0],t=[...d.querySelectorAll(".tag")].find(e=>e.textContent.includes(kj));if(!t)return null;const r=t.getBoundingClientRect();return[170+r.left+r.width/2,150+r.top+r.height/2]}catch(e){return null}}
+let BC=null,BT=0;function tagPos(){if(BD===1)return[600,395];const nw=performance.now();if(BC&&nw-BT<16)return BC;BT=nw;try{const d=$("holo").contentDocument,ts=[...d.querySelectorAll(".tag")].map(e=>e.getBoundingClientRect()).filter(r=>r.width>0);if(ts.length<2)return[590,400];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ts.forEach(r=>{x0=Math.min(x0,r.left);y0=Math.min(y0,r.top);x1=Math.max(x1,r.right);y1=Math.max(y1,r.bottom)});const q=[170+(x0+x1)/2,150+(y0+y1)/2];BC=BC?[BC[0]+(q[0]-BC[0])*.08,BC[1]+(q[1]-BC[1])*.08]:q;return BC}catch(e){return[590,400]}}
 // 部屋 (Crane Nest = b1 の建物 / Crane Nest 2 = b2 の建物)
-const ROOMS={matsu:["松",2],take:["竹",2],hayashi:["林",2],ume:["梅",2],ni:["荷",2],haru:["春",1],natsu:["夏",1],aki:["秋",1],fuyu:["冬",1]};
-const RI={matsu:["MATSU","1F · 和室①"],take:["TAKE","1F · 和室②"],hayashi:["HAYASHI","2F · 和室③"],ume:["UME","2F · 和室④"],ni:["NI","2F · 洋室"],haru:["HARU","1F · 和室"],natsu:["NATSU","2F · 和室"],aki:["AKI","2F · 和室"],fuyu:["FUYU","2F · 和室"]};
-let RK=(location.search.match(/[?&]room=(\w+)/)||[])[1];if(!ROOMS[RK])RK="matsu";
-{const bx=$("rooms");let h="";Object.entries(ROOMS).forEach(([k,[kj,b]],i)=>{if(i===5)h+="<i></i>";h+=`<button data-k="${k}">${kj}</button>`});bx.innerHTML=h;bx.querySelectorAll("button").forEach(b=>b.onclick=e=>{e.stopPropagation();RK=b.dataset.k;load()})}
-function load(){const [kj,b]=ROOMS[RK];document.querySelectorAll("#rooms button").forEach(x=>x.classList.toggle("on",x.dataset.k===RK));document.querySelectorAll(".rk").forEach(e=>e.textContent=kj);$("topB").textContent="ARRIVED · CRANE NEST"+(b===2?" 2":"");
- const f=$("holo");f.classList.remove("on");f.src=`/special/samples/b${b}-yozakura.html?theme=bloom&r=${RK}`;f.onload=()=>run()}
+const BLD={2:{nm:"CRANE NEST 2",fl:"2F · 5 ROOMS",rooms:["matsu","take","hayashi","ume","ni"]},1:{nm:"CRANE NEST",fl:"2F · 4 ROOMS",rooms:["haru","natsu","aki","fuyu"]}};
+let BD=+((location.search.match(/[?&]b=(\d)/)||[])[1]||2);if(!BLD[BD])BD=2;
+{const bx=$("rooms");bx.innerHTML='<button data-b="2">Crane Nest 2</button><button data-b="1">Crane Nest</button>';bx.querySelectorAll("button").forEach(b=>b.onclick=e=>{e.stopPropagation();BD=+b.dataset.b;load()})}
+function load(){BC=null;document.querySelectorAll("#rooms button").forEach(x=>x.classList.toggle("on",+x.dataset.b===BD));$("topB").textContent="ARRIVED · "+BLD[BD].nm;
+ const f=$("holo");f.classList.remove("on");f.src=`/special/samples/b${BD}-yozakura.html?theme=bloom`;f.onload=()=>run()}
 // 音
-let AU=[];const say=n=>{try{const a=new Audio("/special/samples/v/yz"+n+(n===4?"_"+RK:"")+".mp3");a.play().catch(()=>{});AU.push(a)}catch(e){}};
+let AU=[];const say=n=>{try{const a=new Audio("/special/samples/v/yz"+(n===4?"4b":n)+".mp3");a.play().catch(()=>{});AU.push(a)}catch(e){}};
 // 流れ
 let T=[],retOn=0,callOn=0;
 function run(){try{const w=$("holo").contentWindow;w.__DF=null;w.__DK=0}catch(e){}retOn=0;callOn=0;["call","lead","sys"].forEach(id=>$(id).classList.remove("on"));$("ret").classList.remove("lock","on");T.forEach(clearTimeout);T=[];AU.forEach(a=>a.pause());AU=[];FORM=[];crestA=0;roomT=-1;["holo","top","sub","cap"].forEach(id=>$(id).classList.remove("on"));$("sweep").classList.remove("on");
  const at=(ms,f)=>T.push(setTimeout(f,ms));
  at(300,()=>{$("holo").classList.add("on");$("sweep").classList.add("on")});
  at(1400,()=>$("top").classList.add("on"));
- at(2000,()=>{try{const w=$("holo").contentWindow;w.postMessage({holo:1,rooms:[{k:RK,occ:true,wa:true,ac:true,acMode:"heat"}]},location.origin);w.__DK=0;w.__DF=RK;const d=$("holo").contentDocument,kj=ROOMS[RK][0];const iv=setInterval(()=>{d.querySelectorAll(".tag").forEach(t=>{if(t.textContent.includes(kj))t.classList.add("keep")})},300);T.push(setTimeout(()=>clearInterval(iv),60000))}catch(e){}roomT=performance.now()});
+ at(2000,()=>{try{const w=$("holo").contentWindow;w.postMessage({holo:1,rooms:BLD[BD].rooms.map(k=>({k,occ:false,wa:true,ac:true,acMode:"heat"}))},location.origin);w.__DK=0;w.__DF=null}catch(e){}roomT=performance.now()});
  // ハイテクの流れ: 状態の一覧 → 照準が部屋を追う → ロック → 説明の札
- const kj=ROOMS[RK][0],bd=ROOMS[RK][1];
- const SYS=[["ASTRAEA // ARRIVAL","",0],["GUEST","袁心一",1],["VEHICLE","ARRIVED",1],["BUILDING","CRANE NEST"+(bd===2?" 2":""),1],["ROOM SCAN","……",0],["ROOM LOCK",kj,1]];
+ const B=BLD[BD];
+ const SYS=[["ASTRAEA // ARRIVAL","",0],["GUEST","心一 · XIN YI",1],["VEHICLE","ARRIVED",1],["BUILDING SCAN","……",0],["CLIMATE","暖房 READY",1],["HOME LOCK",B.nm,1]];
  at(900,()=>{const u=$("sys");u.innerHTML='<h5>ASTRAEA · ARRIVAL SEQUENCE</h5>';u.classList.add("on");SYS.slice(1).forEach(([a,b,ok],i)=>at(i*380,()=>{const li=document.createElement("li");li.innerHTML=`<span>${a}</span><i></i><b>${b}</b>`;u.appendChild(li);if(ok)setTimeout(()=>li.classList.add("ok"),250)}))});
  at(1900,()=>{$("scan").classList.remove("on");void $("scan").offsetWidth;$("scan").classList.add("on")});
  at(2100,()=>{retOn=1;$("ret").classList.add("on")});
- at(3900,()=>{$("ret").classList.add("lock");$("retL").textContent="TARGET LOCKED · "+kj});
- at(4300,()=>{callOn=1;$("cK").textContent=kj;$("cE").textContent=RI[RK][0];const rows=[["FLOOR",RI[RK][1]],["CLIMATE","暖房 · 22°C"],["LANTERN","花あかり · ON"],["STATUS","READY ✓",1]];$("cR").innerHTML="";$("call").classList.add("on");$("lead").classList.add("on");rows.forEach(([a,b,ok],i)=>at(300+i*260,()=>{const d=document.createElement("div");d.className="rw";d.innerHTML=`<span>${a}</span><b class="${ok?"ok":""}">${b}</b>`;$("cR").appendChild(d)}))});
+ at(3900,()=>{$("ret").classList.add("lock");$("retL").textContent="HOME LOCKED · "+B.nm});
+ at(4300,()=>{callOn=1;$("cK").textContent="家";$("cE").textContent=B.nm;const rows=[["FLOORS",B.fl],["CLIMATE","暖房 · READY"],["LANTERN","花あかり · READY"],["STATUS","READY ✓",1]];$("cR").innerHTML="";$("call").classList.add("on");$("lead").classList.add("on");rows.forEach(([a,b,ok],i)=>at(300+i*260,()=>{const d=document.createElement("div");d.className="rw";d.innerHTML=`<span>${a}</span><b class="${ok?"ok":""}">${b}</b>`;$("cR").appendChild(d)}))});
  at(4400,()=>{$("sub").classList.add("on");say(4)});
  at(8800,()=>{$("sub").classList.remove("on");["call","lead","sys"].forEach(id=>$(id).classList.remove("on"));$("ret").classList.remove("lock","on");retOn=0;callOn=0});
 at(7900,()=>$("top").classList.remove("on"));
@@ -161,11 +160,11 @@ $("stage").addEventListener("click",run);
  sx.fillStyle="rgba(255,250,240,.9)";sx.beginPath();sx.arc(980,70,14,0,7);sx.fill();for(const s of STARS){sx.fillStyle=`rgba(255,255,255,${(.35+.4*Math.sin(now/1100+s.p))*.75})`;sx.beginPath();sx.arc(s.x,s.y,s.r,0,7);sx.fill()}
  // お部屋の灯り: 電球色 → 桜色 (本物の行灯の「開花」と同じ)
  gx.clearRect(0,0,1180,820);if(roomT>0){const t=(now-roomT)/1000,p=tagPos();if(p){const on=Math.min(1,t/1.2),pk=Math.min(1,Math.max(0,(t-1.6)/2.6)),br=.88+.12*Math.sin(now/900);
-  const c=[255,207,154].map((v,i)=>Math.round(v+([255,196,214][i]-v)*pk)),x=p[0],y=p[1]+46;const g=gx.createRadialGradient(x,y,0,x,y,150);g.addColorStop(0,`rgba(${c},${.55*on*br})`);g.addColorStop(.4,`rgba(${c},${.22*on*br})`);g.addColorStop(1,`rgba(${c},0)`);gx.fillStyle=g;gx.fillRect(x-170,y-170,340,340)}}
+  const c=[255,207,154].map((v,i)=>Math.round(v+([255,196,214][i]-v)*pk)),x=p[0],y=p[1]+30;const g=gx.createRadialGradient(x,y,0,x,y,280);g.addColorStop(0,`rgba(${c},${.55*on*br})`);g.addColorStop(.4,`rgba(${c},${.22*on*br})`);g.addColorStop(1,`rgba(${c},0)`);gx.fillStyle=g;gx.fillRect(x-300,y-300,600,600)}}
  // 照準・引き出し線・札を「部屋の名札」の位置に合わせる
- {const p=tagPos();if(p&&(retOn||callOn)){const x=p[0],y=p[1]+40,R=$("ret");R.style.left=x+"px";R.style.top=y+"px";
+ {const p=tagPos();if(p&&(retOn||callOn)){const x=p[0],y=p[1]+20,R=$("ret");R.style.left=x+"px";R.style.top=y+"px";
   const cx=906,cy=226;const C=$("call");C.style.left=cx+"px";C.style.top=cy+"px";
-  const ex=cx,ey=cy+44,sx2=x+62,sy2=y-46;$("ldp").setAttribute("d",`M${sx2} ${sy2} L${(sx2+ex)/2} ${ey} L${ex} ${ey}`);$("ldc").setAttribute("cx",sx2);$("ldc").setAttribute("cy",sy2)}}
+  const ex=cx,ey=cy+44,sx2=x+120,sy2=y-80;$("ldp").setAttribute("d",`M${sx2} ${sy2} L${(sx2+ex)/2} ${ey} L${ex} ${ey}`);$("ldc").setAttribute("cx",sx2);$("ldc").setAttribute("cy",sy2)}}
  // 家紋の後ろの光
  if(FORM.length){crestA=Math.min(1,Math.max(0,(now-formAt-2400)/1400));if(crestA>0){const g=gx.createRadialGradient(CR.x,CR.y,0,CR.x,CR.y,CR.R*2.2);g.addColorStop(0,`rgba(255,214,226,${.28*crestA})`);g.addColorStop(.5,`rgba(232,207,152,${.12*crestA})`);g.addColorStop(1,"rgba(232,207,152,0)");gx.fillStyle=g;gx.fillRect(CR.x-CR.R*2.4,CR.y-CR.R*2.4,CR.R*4.8,CR.R*4.8);
   gx.save();gx.globalAlpha=crestA*.8;gx.strokeStyle="rgba(232,207,152,.9)";gx.lineWidth=1;gx.beginPath();gx.arc(CR.x,CR.y,CR.R*1.32,0,7);gx.stroke();gx.globalAlpha=crestA*.35;gx.beginPath();gx.arc(CR.x,CR.y,CR.R*1.42,0,7);gx.stroke();gx.restore()}}
