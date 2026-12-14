@@ -33,6 +33,7 @@ import { loadDepartureKey } from "@/lib/departKey";
 import { rtJoinMsg, rtKick, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
 import { APP_VER } from "@/lib/appVer";
+import { setCabBloom } from "@/components/cabin/cabinBloom";
 import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec, fxLogNote } from "@/lib/cabinFxLog";
 
 const WX = { lat: 34.4066, lng: 135.3269 };
@@ -61,6 +62,8 @@ const THREE_URLS = ["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.
 /* スマホ: 軽量モード (重いとクラッシュするので)。お父さんの画面で「戻る」で隠している間は、描くのを止める */
 /* 確認用: /cabin?phone=1&test=kix-in でテスト走行。&lite=0 で iPad と同じ (軽量にしない) */
 const TEST = typeof window !== "undefined" ? (location.search.match(/[?&]test=(kix|kix2|rinku|r833|hineno)-(in|out)/) ?? null) : null;
+/* 確認用: テスト走行に &theme=bloom を付けると ✿ ブルームで走る (本番は予約の ✿ スペシャルで自動) */
+const TEST_BLOOM = !!TEST && typeof window !== "undefined" && /[?&]theme=bloom/.test(location.search);
 if (PHONE && !/[?&]lite=0/.test(location.search)) {
   const W = window as any; W.__CAB_LITE = 1; { const m = location.search.match(/[?&]hq=(std|lite|ul|xs|off)/); W.__CAB_HQ = m ? m[1] : "xs"; } document.documentElement.classList.add("lite");
   window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BGP = e.data.cabBg; W.__CAB_BG = e.data.cabBg || !!W.__CAB_FX || !!W.__CAB_RFX || !!W.__CAB_TRNV; document.documentElement.classList.toggle("bg", e.data.cabBg); }
@@ -423,6 +426,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       } else setNewVer(null);
       const solo = PHONE && window.parent === window;
       const t: CabinTrip | null = solo ? null : j.trip;
+      // ✿ スペシャルゲスト (予約の ✿ スペシャル = ブルーム): ゲストが乗っている間だけ、送迎画面と演出をブルームに
+      setCabBloom(TEST_BLOOM ? !!tripRef.current : !!t && t.phase !== "dead" && j.gi?.theme === "bloom", root.current?.querySelector(".stage") as HTMLElement | null);
       if (t) {
         const first = e.tripId() !== t.id;
         tripRef.current = t;

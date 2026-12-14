@@ -7,10 +7,10 @@ import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
 import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
 import { HOLO_PAGE, HOLO2_PAGE, HOLO2_ROOMS, HOLO_LEN_MS, isHoloSfx, isHoloVoice, holoQs, type CabinHoloRoom } from "@/lib/cabinHolo";
 
-export interface Holo { on(): boolean; start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null }): boolean; stop(): void; eta(min: number): void }
+export interface Holo { on(): boolean; start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null; theme?: string }): boolean; stop(): void; eta(min: number): void }
 
 export function createHolo(c: { host: () => HTMLElement | null; say: (k: string) => void; sfx: (k: string) => void; beforeStart?: () => void; onEnd?: () => void }): Holo {
-  let fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], opts: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null } | null = null;
+  let fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], opts: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null; theme?: string } | null = null;
   const send = (m: Record<string, unknown>) => { try { fr?.contentWindow?.postMessage({ holo: 1, ...m }, location.origin); } catch { /* */ } };
   function onMsg(e: MessageEvent) {
     if (!fr || e.source !== fr.contentWindow || e.origin !== location.origin) return;
@@ -35,7 +35,7 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     lite(false);
     c.onEnd?.();
   }
-  function start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null }) {
+  function start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null; theme?: string }) {
     const host = c.host(); if (!host || fr) return false;
     c.beforeStart?.();
     fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo"); fxLogStart("holo", () => (fr?.contentWindow as Window | null) ?? null, { safe: fxSafe("holo") });

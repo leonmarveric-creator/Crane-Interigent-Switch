@@ -990,7 +990,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function holoStart(_manual: boolean) {
     const rk = cabinHoloOf(room);
     if (!trip || trip.dir !== "in" || arrived || !rk || holo.on() || phoneTransitOn()) return false;
-    if (!holo.start({ room: rk, lang, ac: trip.ac === "heat" ? "heat" : trip.ac === "none" ? "none" : "cool", eta: etaNow })) return false;
+    if (!holo.start({ room: rk, lang, ac: trip.ac === "heat" ? "heat" : trip.ac === "none" ? "none" : "cool", eta: etaNow, ...((window as any).__CAB_BLOOM ? { theme: "bloom" } : {}) })) return false;
     holoDone = true; holoAt = Date.now(); holoHush = false; $("map").classList.add("holo-on"); markDone({ holo: true });
     // 効果音が聞こえるように、その間だけ音楽を小さく
     if (!trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", Math.ceil(HOLO_LEN_MS / 1000));
