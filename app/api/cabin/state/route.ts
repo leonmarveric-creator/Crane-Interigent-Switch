@@ -11,6 +11,7 @@ import { checkinLinkFor } from "@/lib/craneNest";
 import { pendingInviteFor } from "@/lib/keepsake";
 import { guideKeyFor } from "@/lib/nfcGate";
 import { isGuestLang, saveGuestLang } from "@/lib/guestLang";
+import { APP_VER } from "@/lib/appVer";
 
 export const dynamic = "force-dynamic";
 const J = (v: any, status = 200) => NextResponse.json(v, { status, headers: { "cache-control": "no-store" } });
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
   const arrImgs = trip ? await arriveImageUrls().catch(() => []) : [];
   const wifi = trip ? await guestWifi().catch(() => null) : null; // ゲスト Wi-Fi (お父さんのスマホで変えられる)
   const pp = trip ? await placePoints().catch(() => ({})) : {};
-  return J({ ok: true, device, trip, room, track, checkin, checkinLink, humor, boostSfx, dh, gift, gi, arrImgs, pp, wifi, now: Date.now() });
+  return J({ ok: true, device, trip, room, track, checkin, checkinLink, humor, boostSfx, dh, gift, gi, arrImgs, pp, wifi, ver: APP_VER, now: Date.now() });
 }
 
 /** 登録 (初回) / 名前の変更 / 送迎の終了 (到着後に iPad から) / 音楽の操作 (iPad の再生ボタン → スマホ) */
