@@ -650,7 +650,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     const t: CabinTrip = { id: "demo-" + Date.now(), deviceId: null, resId: null, dir, placeKey, placeName: null, placeLL: null, roomId: room?.id ?? null, lang: "zh", ac: acModeFor(Date.now()), startedAt: new Date().toISOString(), phone: null, np: null, cmd: null, npReady: true, aiQuiet: false, voiceSeen: null, phase: "guest", aiCmd: null };
     tripRef.current = t; setInTrip(true);
     await e.start(t, room); setTimeout(() => e.demo(), 2500);
-    if (TEST_BLOOM) setCabBloom(true, root.current?.querySelector(".stage") as HTMLElement | null, { name: "袁心一" }); // 確認用: すぐ夜桜に (待機中の問い合わせは間があくので)
+    if (TEST_BLOOM) { setCabBloom(true, root.current?.querySelector(".stage") as HTMLElement | null, { name: "袁心一" }); e.setGuest({ name: "袁心一", flight: "MU729", pax: 1, from: null }); } // 確認用: すぐ夜桜に (待機中の問い合わせは間があくので)。名前入りの演出も
   }
 
   // 🌏 お迎えの送迎中、ゲストが車の中でパスポート登録を済ませたら「WELCOME, ○○ FAMILY」(20 秒ごとに確認。済んだらその送迎ではもう聞かない)

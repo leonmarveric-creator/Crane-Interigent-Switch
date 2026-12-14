@@ -39,6 +39,7 @@ import { createDrive } from "./cabinDrive";
 import { createTelemetry } from "./cabinTelemetry";
 import { createSkyRadar } from "./cabinSky";
 import { fxLogTrip, fxLogSend, fxLogNote } from "@/lib/cabinFxLog";
+import { createSpecial, type Special } from "./cabinSpecial";
 import { TINT, phoneTile } from "@/lib/cabinTint";
 
 const TILES = {
@@ -107,7 +108,7 @@ export interface Engine {
   /** 目的地に着いたか (お見送りの招待くじを出すタイミング) */
   arrived(): boolean;
   /** 予約のゲスト名・便名 (到着のホログラム演出に出す) */
-  setGuest(g: { name: string | null; flight: string | null; pax: number | null; dep?: string | null } | null): void;
+  setGuest(g: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; from?: string | null } | null): void;
   /** 到着演出の画像 (スマホで登録したもの。空なら最初から入っている絵) */
   setArriveImgs(urls: string[]): void;
   /** 回送中、迎え先 (関空) に近づいたとき: お父さん向けの到着ホログラム (最後にお出迎えボード) */
@@ -549,7 +550,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     ($("etaM").firstChild as Text).textContent = "0"; setText("km", T.arrived);
     // お見送りで りんくう / 関空 に着いたら: 到着のホログラム演出 (お別れの言葉・最後のひとこと・詳しいナビと QR はその中で)
     const scene = outScene();
-    if (trip.dir === "in") { $("ltI").className = ""; setText("ltE", T.ltOn); $("room").classList.add("lit"); roomTexts(); arriveS(); void say("en-arrive"); }
+    if (trip.dir === "in") { $("ltI").className = ""; setText("ltE", T.ltOn); $("room").classList.add("lit"); roomTexts(); arriveS(); if (!sp?.arrive()) void say("en-arrive"); } // ✿ スペシャル: 家紋と記念カード (声はその中で)
     else if (scene && !trip.id.startsWith("demo") && arriveNew()) { if (!airEarly) queueArrivalScene(scene); } // 走りながら先に始めていれば、そのまま続ける
     else { byeS(); void say(byeKey); }
     $("sweep").classList.remove("on");
@@ -881,12 +882,13 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- AI「ASTRAEA」: 状況に合わせて自分から話す ---------- */
   let aiQuiet = false, aiHumor = false, startedAt = 0, npId: string | null = null;
   const arriveNew = () => { if ((window as any).__CAB_LITE) return true; try { return localStorage.getItem("cabArrive") !== "old"; } catch { return true; } }; // スマホだけのときは、いつも演出あり
-  let gInfo: { name: string | null; flight: string | null; pax: number | null; dep?: string | null } | null = null;
+  let gInfo: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; from?: string | null } | null = null;
+  let sp: Special | null = null; // ✿ スペシャルゲスト「夜桜」の名前入りの演出 (cabinSpecial)。下で作る
   const air = createAirport({ hush: () => hush(), host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
   let dhCmdN: number | null = null; // 回送中に受け取った ✈ 空港の案内の指示 (同じものは 1 回だけ)
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
-    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || phoneTransitOn() || nearArr(),
+    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || !!sp?.on() || phoneTransitOn() || nearArr(),
     duck: (sec) => { if (trip && !trip.id.startsWith("demo") && !remote()) hooks.onCmd?.(trip.id, "duck", sec); },
     remote, send: (url, text, signal) => viaPhone(url, text, signal),
     hasCheckin: () => !!checkinUrl, checkin: () => showCheckin(), guide: () => guide.start(),
@@ -909,7 +911,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       wa: !!room && /[春夏秋冬]/.test(room.kanji),
     }),
   });
-  const engineTick = setInterval(() => { if (disposed) return; wcTick(); slTick(); if (!guide.on() && !toilet.on() && !lock.on() && !holo.on() && !air.on() && !holoHush && air.since() > 8000) ai.tick(); holoTick(); }, 1000);
+  const engineTick = setInterval(() => { if (disposed) return; wcTick(); slTick(); if (!guide.on() && !toilet.on() && !lock.on() && !holo.on() && !air.on() && !sp?.on() && !holoHush && air.since() > 8000) ai.tick(); holoTick(); sp?.tick(); }, 1000);
 
   /* ---------- ホログラム (お迎えのとき・地図の枠の上に約 46 秒)。lib/cabinHolo.ts ----------
      声・効果音はほかの声と同じ道 (iPhone。来ていなければ iPad)。右側の天気・お部屋・QR はそのまま見える */
@@ -989,7 +991,27 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (f) setTimeout(f, 1500);
     if (!holo.on()) setTimeout(flushPoi, 2000);
   }
-  const holoOverlay = () => phoneTransitOn() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on") || $("qrp").classList.contains("on") || $("arrive").classList.contains("on") || (stage.classList.contains("np-on") && stage.dataset.np === "C");
+  const holoOverlay = () => !!sp?.on() || phoneTransitOn() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on") || $("qrp").classList.contains("on") || $("arrive").classList.contains("on") || (stage.classList.contains("np-on") && stage.dataset.np === "C");
+  /* ✿ スペシャルゲスト「夜桜」: 名前入りの演出と声 (お迎えのとき・予約の ✿ スペシャル)。ここで失敗しても送迎は続く */
+  try {
+    sp = createSpecial({
+      stage: () => stage, say: (k) => say(k), hush: () => hush(),
+      info: () => ({ name: gInfo?.name ?? null, flight: gInfo?.flight ?? null, from: gInfo?.from ?? null, room }),
+      state: () => {
+        if (!trip) return null;
+        const bp = pois.find((p) => p.k === "bridge");
+        return {
+          tripId: trip.id, dir: trip.dir, lang, arrived, place: trip.placeKey,
+          talking: voiceN > 0 || ai.busy() || ai.waiting() || !!arrivalPending,
+          busy: holo.on() || air.on() || holoOverlay() || bs.phase === "on" || warpOn || prepSt > 0 || boostLive || Date.now() - boostEndAt < 15000,
+          bridgeClear: (sec: number) => bridgeClear(sec),
+          bridgeIn: () => (!bp || hit.has("bridge") || bs.phase !== "off" || d >= bp.d - 2500 ? null : holoRemainS(Math.max(0, bp.d - 2500 - d), vAvg)),
+          remainS: holoRemainS(Math.max(0, remNow - 200), vAvg), since: Date.now() - startedAt,
+          holoPending: !holoDone && !!cabinHoloOf(room), holoOn: holo.on(), holoEndAgo: holoEndAt ? Date.now() - holoEndAt : 1e9, airSince: air.since(),
+        };
+      },
+    });
+  } catch { sp = null; }
   function holoStart(_manual: boolean) {
     const rk = cabinHoloOf(room);
     if (!trip || trip.dir !== "in" || arrived || !rk || holo.on() || phoneTransitOn() || (window as any).__CAB_HQ === "off") return false;
@@ -1206,7 +1228,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (disposed) return;
     if (trip?.id === t.id) { if (r && room?.id !== r.id) { room = r; roomTexts(); } return; }
     stop();
-    trip = t; room = r; lang = t.lang; T = CABIN_T[lang] ?? CABIN_T.en; tele.reset();
+    trip = t; room = r; lang = t.lang; T = CABIN_T[lang] ?? CABIN_T.en; tele.reset(); sp?.reset(t.id);
     arrived = false; d = 0; prevD = undefined; carLL = null; lastFeed = null; hit = new Set(); offroute = false; backN = 0; offT = 0; rerouteAt = 0; rerouteBase = 0; bs = { ...BOOST_INIT };
     const home = r?.home ?? CRANE_NEST, known = (PLACES as any)[t.placeKey] as { ll: LL } | undefined;
     const place: LL = known?.ll ?? t.placeLL ?? home;
@@ -1270,7 +1292,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     baseLayer.stop();
     departPending = null; pickupPending = null; clearTimeout(pickupTimer); rcarOff(); sky.hide(); drive.stop(); fxLogTrip(null); if (!disposed) setTimeout(() => void fxLogSend(), 3000); // 送迎が終わったら、演出ごとの記録をサーバーへ
     timers.forEach(clearTimeout); timers = []; demo(true); boostReset(); stopPtc();
-    air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrivalPending = null; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
+    sp?.reset(null); air.close(); cqOff(); holo.stop(); holoDone = false; holoHush = false; airEarly = false; arrivalPending = null; arrWait = false; poiLater.length = 0; vAvg = 35; remNow = 0; etaNow = null; trip = null; stage.classList.remove("trip"); $("arrive").classList.remove("on"); $("sweep").classList.remove("on");
     qrHide(); npv.reset(); ai.reset(); guide.stop(); toilet.stop(); lock.stop(); hideCheckin(); trains.hide(); transit.hide(); stopVoice(voice);
   }
 
