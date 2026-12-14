@@ -45,8 +45,12 @@ export function holoWindow(remainS: number): "wait" | "now" | "late" {
 
 const VOICES = ["boot", "scan", "orbit", "explode", "f_haru", "f_natsu", "f_aki", "f_fuyu", "r1", "r2", "room_cool", "room_heat", "room_none", "welcome",
   // Crane Nest 2 版 (public/cabin/holo/cn2.html)
-  "c2_scan", "c2_welcome", ...["matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [`c2_f_${k}`, `c2_r_${k}`])];
-const SFX = ["boot", "scan", "split", "lock", "route", "room", "welcome", "c2boot", "c2scan", "c2split", "c2lock", "c2route", "c2room", "c2welcome"];
+  "c2_scan", "c2_welcome", ...["matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [`c2_f_${k}`, `c2_r_${k}`]),
+  // ✿ ブルーム (スペシャルゲスト) のやさしい声
+  "b_boot", "b_scan", "b_orbit", "b_explode", "b_welcome", "b_room_cool", "b_room_heat", "b_room_none",
+  ...["matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [`b_f_${k}`, `b_r_${k}`])];
+const SFX = ["boot", "scan", "split", "lock", "route", "room", "welcome", "c2boot", "c2scan", "c2split", "c2lock", "c2route", "c2room", "c2welcome",
+  "bboot", "bscan", "bsplit", "block", "broute", "broom", "bwelcome"];
 /** 声・効果音 (iPad と iPhone に先に保存する) */
 export const HOLO_AUDIO = [...VOICES.map((k) => `/cabin/audio/holo/${k}.mp3`), ...SFX.map((k) => `/cabin/audio/holo/sfx-${k}.mp3`)];
 /** ホログラムのページから来てよい音の名前 (それ以外は鳴らさない) */
