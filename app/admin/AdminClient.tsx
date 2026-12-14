@@ -505,7 +505,7 @@ function HistoryTab({ logs, rooms, t, lang }: { logs: LogEntry[]; rooms: Room[];
     unlock: t.unlock, lock: t.lock, ac_on: t.acOn, ac_off: t.acOff, light_on: t.lightOn, light_off: t.lightOff,
     galaxy_on: t.galaxyOn, galaxy_off: t.galaxyOff, nest_on: t.nestOn, nest_off: t.nestOff, wafu_on: t.wafuOn, wafu_off: t.wafuOff,
     wafu_on_warm: t.wafuOn, wafu_warm: t.wafuWarm, wafu_brightness: t.wafuBrightness,
-    wafu_temp: t.wafuTemp, wafu_color: t.wafuColor, welcome: t.welcomeScene, welcome_cozy: t.cozyScene, good_night: t.goodNightScene, away: t.checkoutOff,
+    wafu_temp: t.wafuTemp, wafu_color: t.wafuColor, welcome: t.welcomeScene, welcome_cozy: t.cozyScene, welcome_hana: t.hanaScene, good_night: t.goodNightScene, away: t.checkoutOff,
     ...({
       ja: { wake_auto: "☀ 光目覚まし（自動セット）", wake_manual: "☀ 光目覚まし（手動セット）", wake_no_light: "☀ 光目覚まし（照明が未登録）", wafu_prewake: "☀ 光目覚まし・和風ライトを先に", wafu_wake_auto_off: "☀ 光目覚まし後の自動消灯", drive_off: "🚗 送迎で自動OFF（出発後）", ac_comfort: "🚗 送迎でエアコンON（乗車）" },
       en: { wake_auto: "☀ Wake light (auto)", wake_manual: "☀ Wake light (manual)", wake_no_light: "☀ Wake light (no light set)", wafu_prewake: "☀ Wake · lamp pre-glow", wafu_wake_auto_off: "☀ Wake · auto off", drive_off: "🚗 Auto OFF after departure", ac_comfort: "🚗 AC ON at pickup" },
@@ -860,6 +860,11 @@ function RoomManageCard({
             <SceneButton slug={room.slug} action="welcome_cozy" label={t.cozyScene} tone="rose" />
           </div>
         )}
+        {room.wafu_device_id && (
+          <div className="col-span-2">
+            <SceneButton slug={room.slug} action="welcome_hana" label={t.hanaScene} tone="pink" />
+          </div>
+        )}
       </div>
 
       {/* ジオフェンス (位置制限) */}
@@ -890,7 +895,7 @@ function RoomManageCard({
 }
 
 function SceneButton({ slug, action, label, tone }: {
-  slug: string; action: "welcome" | "welcome_cozy" | "away"; label: string; tone: "emerald" | "amber" | "rose";
+  slug: string; action: "welcome" | "welcome_cozy" | "welcome_hana" | "away"; label: string; tone: "emerald" | "amber" | "rose" | "pink";
 }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -909,8 +914,10 @@ function SceneButton({ slug, action, label, tone }: {
     ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-200 active:bg-emerald-500/20"
     : tone === "rose"
     ? "border-rose-400/40 bg-rose-500/10 text-rose-200 active:bg-rose-500/20"
+    : tone === "pink"
+    ? "border-pink-300/40 bg-pink-400/10 text-pink-100 active:bg-pink-400/20"
     : "border-amber-400/40 bg-amber-500/10 text-amber-200 active:bg-amber-500/20";
-  const Icon = action === "welcome" ? Home : action === "welcome_cozy" ? LampFloor : PowerOff;
+  const Icon = action === "welcome" ? Home : action === "welcome_cozy" || action === "welcome_hana" ? LampFloor : PowerOff;
   return (
     <button onClick={run} disabled={busy}
       className={`flex w-full items-center justify-center gap-2 rounded-xl border py-2.5 text-xs disabled:opacity-50 ${cls}`}>
