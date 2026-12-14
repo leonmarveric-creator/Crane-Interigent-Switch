@@ -31,6 +31,7 @@ type Dict = {
   wafuTemp: string;
   wafuColor: string;
   cozyScene: string;
+  hanaScene: string;
   none: string;
   save: string;
   saved: string;
@@ -122,6 +123,7 @@ export const AT: Record<AdminLang, Dict> = {
     wafu: "🏮 和風ライト（行灯・スマート電球）", wafuOn: "和風ライトON", wafuOff: "和風ライトOFF",
     wafuWarm: "和風ライト暖色", wafuBrightness: "和風ライト明るさ", wafuTemp: "和風ライト色温度", wafuColor: "和風ライト色",
     cozyScene: "和みモード（エアコン＋和風ライト）",
+    hanaScene: "🌸 花あかり（エアコン＋行灯を桜色に）",
     none: "（なし）", save: "保存", saved: "保存しました", uploadImage: "画像/動画をアップロード",
     addTitle: "手動で予約を追加（PIN自動発行）",
     room: "部屋", language: "言語",
@@ -172,6 +174,7 @@ export const AT: Record<AdminLang, Dict> = {
     wafu: "🏮 Japanese Lamp (andon / smart bulb)", wafuOn: "Lamp On", wafuOff: "Lamp Off",
     wafuWarm: "Lamp Warm", wafuBrightness: "Lamp Brightness", wafuTemp: "Lamp Color Temp", wafuColor: "Lamp Color",
     cozyScene: "Cozy (AC + Japanese lamp)",
+    hanaScene: "🌸 Blossom light (AC + pink lamp)",
     none: "(none)", save: "Save", saved: "Saved", uploadImage: "Upload image / video",
     addTitle: "Add reservation manually (auto PIN)",
     room: "Room", language: "Language",
@@ -222,6 +225,7 @@ export const AT: Record<AdminLang, Dict> = {
     wafu: "🏮 和风灯（行灯・智能灯泡）", wafuOn: "和风灯开", wafuOff: "和风灯关",
     wafuWarm: "和风灯暖色", wafuBrightness: "和风灯亮度", wafuTemp: "和风灯色温", wafuColor: "和风灯颜色",
     cozyScene: "和风模式（空调＋和风灯）",
+    hanaScene: "🌸 花灯（空调＋樱花色和风灯）",
     none: "（无）", save: "保存", saved: "已保存", uploadImage: "上传图片/视频",
     addTitle: "手动添加预订（自动生成PIN）",
     room: "房间", language: "语言",

@@ -1,5 +1,5 @@
 /**
- * お部屋に着いたときの明かり (ゲストがコンシェルジュで選ぶ: 和の灯り / ふつうの明かり)
+ * お部屋に着いたときの明かり (ゲストがコンシェルジュで選ぶ: 和の灯り / ふつうの明かり / 🌸 花あかり)
  * - 送迎中 (まだ部屋に入っていない) に選ぶ → 予約に保存するだけ (電気はつけない)
  * - 初めて鍵を開けたときの自動ウェルカムで、選んだ明かりをつける (選んでいなければ和の灯り)
  * - 部屋に入ったあと (welcomed_at あり) に選ぶ → その場で切り替える
@@ -8,13 +8,13 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import type { DeviceAction } from "@/lib/deviceControl";
 
-export type LightPref = "wafu" | "normal";
-export const isLightPref = (v: unknown): v is LightPref => v === "wafu" || v === "normal";
+export type LightPref = "wafu" | "normal" | "hana";
+export const isLightPref = (v: unknown): v is LightPref => v === "wafu" || v === "normal" || v === "hana";
 
 /** 初回解錠のウェルカム: 和風ライトがある部屋は、選んだ明かり (未選択は和の灯り) + エアコン */
 export function welcomeActionFor(room: any, pref: LightPref | null): DeviceAction {
   if (!room?.switchbot_wafu_device_id) return "welcome";
-  return pref === "normal" ? "welcome" : "welcome_cozy";
+  return pref === "normal" ? "welcome" : pref === "hana" ? "welcome_hana" : "welcome_cozy";
 }
 
 export async function readLightPref(resId: string | null | undefined): Promise<LightPref | null> {

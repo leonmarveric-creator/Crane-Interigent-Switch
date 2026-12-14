@@ -8,6 +8,17 @@ import {
 import { acModeFor } from "./acClimate";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { DREAM_FADE_START } from "./dreamFade";
+import { HANA_START, HANA_STEPS, HANA_FIRST_MS, HANA_STEP_MS } from "./hanaAkari";
+
+/** 応答を返したあとも処理を続ける (Vercel の waitUntil)。使えない環境では、その場で最後まで待つ */
+async function runAfter(p: Promise<unknown>): Promise<void> {
+  try {
+    const ctx = (globalThis as any)[Symbol.for("@vercel/request-context")]?.get?.();
+    if (ctx?.waitUntil) { ctx.waitUntil(p.catch(() => {})); return; }
+  } catch { /* 下で待つ */ }
+  await p.catch(() => {});
+}
+
 
 /** 和風ライトのデフォルト暖色: 電球色 2700K・明るさ100%。 */
 export const WAFU_DEFAULT_WARM = { kelvin: 2700, brightness: 100 } as const;
@@ -52,7 +63,7 @@ async function setDreamFade(room: any, startedAt: string | null): Promise<boolea
 const DREAM_FADE_CANCEL: ReadonlySet<string> = new Set([
   "light_on", "light_off", "galaxy_on", "galaxy_off", "nest_on", "nest_off",
   "wafu_on", "wafu_off", "wafu_on_warm", "wafu_warm", "wafu_mode", "wafu_brightness", "wafu_temp", "wafu_color",
-  "welcome", "welcome_cozy", "good_night", "away", "normal",
+  "welcome", "welcome_cozy", "welcome_hana", "good_night", "away", "normal",
 ]);
 async function cancelDreamFade(room: any) {
   if (!room.id) return;
@@ -139,6 +150,7 @@ export type DeviceAction =
   | "wafu_mode" // 和の灯り: 和風ライトを暖色で点灯 + ほかの明かりを消す (エアコンはそのまま。お部屋画面の切り替え)
   | "wafu_brightness" | "wafu_temp" | "wafu_color" // 詳細: 明るさ / 色温度 / フルカラー (value必須)
   | "welcome" | "welcome_cozy" | "good_night" | "away"
+  | "welcome_hana" // 🌸 花あかり: エアコン適温ON + 行灯を電球色でつけて約10秒で桜色に (ほかの明かりは消す)
   | "normal" // シーン: 快適 / 和み / おやすみ / 外出全OFF
   | "dream_fade"; // Dream Fade: 和風ライトだけにして 30 分でゆっくり消灯
 
@@ -322,6 +334,35 @@ export async function executeDeviceAction(
         }),
         offLight(), offGalaxy(), offNest(),
       ]);
+      return { ok: ac && wafu };
+    }
+    case "welcome_hana": {
+      // 🌸 花あかり: 和みモードと同じく、エアコン適温ON + 行灯だけ (ほかの明かりは消す)。
+      // 行灯はまず電球色でつけ、応答のあとで約 10 秒かけて白っぽい桜色に変える (開花)。行灯が無い部屋は和みと同じ扱い (エアコンだけ)。
+      const id = room.switchbot_wafu_device_id as string | null;
+      const [ac, wafu] = await Promise.all([
+        safe(() => sceneAcComfort(sbCreds, room)),
+        safe(async () => {
+          if (!id) return true;
+          const on = await deviceTurnOn(sbCreds, id);
+          const b = await bulbSetBrightness(sbCreds, id, HANA_START.brightness);
+          const t = await bulbSetColorTemperature(sbCreds, id, HANA_START.kelvin);
+          return on.ok && b.ok && t.ok;
+        }),
+        offLight(), offGalaxy(), offNest(),
+      ]);
+      if (id && wafu && !isIrDevice(id)) {
+        await runAfter((async () => {
+          const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+          await wait(HANA_FIRST_MS);
+          for (let i = 0; i < HANA_STEPS.length; i++) {
+            if (i > 0) await wait(HANA_STEP_MS);
+            const st = HANA_STEPS[i];
+            await safe(async () => (await bulbSetColor(sbCreds, id, st.rgb)).ok);
+            if (st.brightness !== undefined) await safe(async () => (await bulbSetBrightness(sbCreds, id, st.brightness!)).ok);
+          }
+        })());
+      }
       return { ok: ac && wafu };
     }
     case "normal": {

@@ -96,7 +96,7 @@ export function wafuSound(k: WafuSound) {
 export function wafuDone(action: string): { sound: WafuSound; lit: boolean } {
   if (action === "unlock") return { sound: "unlock", lit: true };
   if (action === "lock") return { sound: "lock", lit: false };
-  if (action === "welcome" || action === "welcome_cozy" || action === "normal") return { sound: "welcome", lit: true };
+  if (action === "welcome" || action === "welcome_cozy" || action === "welcome_hana" || action === "normal") return { sound: "welcome", lit: true };
   if (action === "good_night" || action === "dream_fade") return { sound: "night", lit: false };
   if (action === "away") return { sound: "away", lit: false };
   if (action.endsWith("_off")) return { sound: "off", lit: false };

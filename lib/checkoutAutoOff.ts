@@ -13,7 +13,7 @@ import { effectiveOut, isStayingAt } from "@/lib/stayTimes";
 
 export const AUTO_OFF_GRACE_MS = 0; // チェックアウト時刻になったらすぐ (Cron は 1 分ごと)
 const AUTO_OFF_WINDOW_MS = 6 * 60 * 60 * 1000;
-const PREP_ACTIONS = ["ac_comfort", "welcome", "welcome_cozy", "ac_on"];
+const PREP_ACTIONS = ["ac_comfort", "welcome", "welcome_cozy", "welcome_hana", "ac_on"];
 
 /** 純粋関数 (テスト用): この予約を今、自動 OFF にしてよいか */
 export function autoOffDue(r: { check_out: string; late_checkout_at?: string | null; guest_checkout_at?: string | null; auto_off_at?: string | null; status?: string | null }, nowMs: number): boolean {
