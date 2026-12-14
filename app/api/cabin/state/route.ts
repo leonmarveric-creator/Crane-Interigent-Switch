@@ -84,13 +84,14 @@ export async function GET(req: NextRequest) {
   const gift = trip?.dir === "out" && trip.resId ? await pendingInviteFor(trip.resId) : null;
   // 到着のホログラム演出に出す: ゲスト名・便名 (予約があれば)
   // dep = お見送り: 旅立ちモードを開く、この予約だけのリンク (iPad の小さな QR。読むと 4 桁なしで開く)
-  let gi: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; theme?: string | null } | null = null;
+  let gi: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; theme?: string | null; from?: string | null } | null = null;
   if (trip?.resId) {
     try {
       const { data: r } = await supabaseAdmin.from("reservations").select("*").eq("id", trip.resId).maybeSingle();
       if (r) {
         gi = { name: (r as any).entrance_name || (r as any).guest_name || null, flight: (r as any).flight_no || null, pax: null };
         gi.theme = (r as any).special_theme === "bloom" ? "bloom" : null; // ✿ スペシャルゲスト → 送迎画面と演出をブルームに
+        if (gi.theme) { const fr = (r as any).flight_info?.from; gi.from = typeof fr === "string" ? fr.slice(0, 40) : null; } // 記念カードの「旅」(便の出発地)
         if (trip.dir === "out" && room?.slug && (r as any).check_out) gi.dep = `/g/${encodeURIComponent(room.slug)}?k=${encodeURIComponent(guideKeyFor({ rid: String((r as any).id), roomSlug: room.slug, checkOut: (r as any).check_out }))}`;
       }
     } catch { /* ignore */ }
