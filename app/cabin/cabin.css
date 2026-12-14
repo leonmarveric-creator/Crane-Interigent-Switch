@@ -1304,6 +1304,9 @@ html.lite.holoon #lmap{visibility:hidden}
 .airov .airx{position:absolute;right:14px;top:14px;z-index:2;width:44px;height:44px;border-radius:50%;border:1px solid rgba(143,230,255,.45);background:rgba(4,16,28,.7);color:#bfefff;font-size:18px;line-height:1;cursor:pointer}
 .airov .airback{display:none;position:absolute;left:16px;top:16px;z-index:3;min-height:46px;padding:0 20px 0 16px;border-radius:99px;border:1px solid rgba(255,190,110,.7);background:rgba(20,12,4,.78);color:#ffd9a0;font:700 15px/1 -apple-system,"Hiragino Sans",system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;box-shadow:0 0 18px rgba(255,180,90,.3);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .airov.scan .airback{display:block}
+.airov .airsnd{display:none;position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:5;align-items:center;gap:12px;min-height:64px;padding:0 30px;border-radius:99px;border:0;background:linear-gradient(135deg,#ffcf6e,#ff9f2e);color:#231302;font:800 20px/1.2 -apple-system,"Hiragino Sans",system-ui,sans-serif;box-shadow:0 0 34px rgba(255,180,70,.6);cursor:pointer}
+.airov .airsnd.on{display:flex}
+.airov .airsnd small{font-size:11px;letter-spacing:.16em;opacity:.7}
 
 /* ===== スマホを横にしたとき (横に細長い。舞台の高さ 640) ===== */
 .cab .stage.wide .scr{grid-template-columns:1.15fr 1fr;gap:14px;padding:14px}
