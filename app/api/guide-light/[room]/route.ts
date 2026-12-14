@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeRoomRequest } from "@/lib/auth";
 import { executeDeviceAction, logDevice } from "@/lib/deviceControl";
-import { isLightPref, saveLightPref } from "@/lib/arrivalLight";
+import { isLightPref, saveLightPref, readSpecialTheme } from "@/lib/arrivalLight";
 import { guideRidFromKey } from "@/lib/nfcGate";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
+export const maxDuration = 30; // 🌸 花あかりの開花 (応答のあと約 10 秒) を最後まで
 
 /**
- * コンシェルジュの「お部屋の明かり」: 和の灯り / ふつうの明かり
- * POST /api/guide-light/[room]  body: { mode: "wafu" | "normal", k?: コンシェルジュの URL の署名 }
+ * コンシェルジュの「お部屋の明かり」: 和の灯り / ふつうの明かり / 🌸 花あかり (スペシャルゲストだけ)
+ * POST /api/guide-light/[room]  body: { mode: "wafu" | "normal" | "hana", k?: コンシェルジュの URL の署名 }
  * - まだ部屋に入っていない (送迎中など) → 選んだ明かりを保存するだけ。着いて鍵を開けたときにその明かりがつく (電気代の節約)
  * - 部屋に入ったあと → その場で切り替える
  * 認証: お部屋の Cookie (宿泊中)。チェックイン時刻前の送迎中は Cookie が無いので、コンシェルジュの署名 (k) で確かめる
@@ -36,13 +37,14 @@ export async function POST(req: NextRequest, { params }: { params: { room: strin
   if (st.error) st = await supabaseAdmin.from("reservations").select("welcomed_at").eq("id", rid).maybeSingle() as any;
   const cur: any = st.data ?? {};
   if (cur.guest_checkout_at) return deny("CHECKED_OUT");
+  if (mode === "hana" && !(await readSpecialTheme(rid).catch(() => null))) return deny("NOT_SPECIAL");
 
   const saved = await saveLightPref(rid, mode).catch(() => false);
   // まだ部屋に入っていない → 保存だけ。Cookie が無い (チェックイン前) ときも、その場では点けない
   if (!cur.welcomed_at || !stay) {
     return NextResponse.json(saved ? { ok: true, live: false } : { ok: false, error: "SETUP" }, { status: saved ? 200 : 500 });
   }
-  const action = mode === "wafu" ? "wafu_mode" : "normal";
+  const action = mode === "wafu" ? "wafu_mode" : mode === "hana" ? "hana_mode" : "normal";
   try {
     const r = await executeDeviceAction(room, action, "Concierge light");
     await logDevice({ room_id: room.id, reservation_id: rid, action, source: "guest", success: r.ok }).catch(() => {});
