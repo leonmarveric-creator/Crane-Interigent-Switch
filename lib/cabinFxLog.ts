@@ -6,6 +6,7 @@
  *   ゲストの名前などは入れない (演出の名前・時刻・fps・画質だけ)
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { APP_VER } from "@/lib/appVer";
 export interface FxRec {
   k: string;          // 演出 (arrive2 / pickup / boost / depart / satlink / holo / drive …)
   t: number;          // 始まった時刻 (ms)
@@ -19,6 +20,7 @@ export interface FxRec {
   end?: "ok" | "stall" | "lost" | "crash"; // ok = ふつうに終わった / stall = 固まったので閉じた / lost = 3D が消えた / crash = 画面ごと落ちた
   dev?: string;       // 端末 (iPhone / iPad …)
   trip?: string;      // 送迎の ID (同じ送迎の記録をまとめる)
+  v?: string;         // 画面の版 (lib/appVer)
 }
 const KEY = "cabFxLog", SENT = "cabFxLogSent", MAX = 300;
 const rd = (k = KEY): FxRec[] => { try { const a = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
@@ -60,7 +62,11 @@ export function fxLogEnd(k: string, how: "ok" | "stall" | "lost" = "ok") {
 /** 一言の記録 (例: BOOST がなぜ終わったか)。k に中身を入れる (40 文字まで) */
 export function fxLogNote(k: string) { add({ k: k.slice(0, 40), t: Date.now(), s: 0, fps: 0, min: 0, slow: 0, cap: 0 }); }
 export function fxLogCrash(k: string, at: number) { add({ k, t: at, s: 0, fps: 0, min: 0, slow: 0, cap: 60, end: "crash" }); }
-function add(x: FxRec) { const a = rd(); a.push({ ...x, dev: dev(), trip: trip || undefined }); wr(a); }
+function add(x: FxRec) {
+  const a = rd(); a.push({ ...x, dev: dev(), trip: trip || undefined, v: APP_VER } as FxRec); wr(a);
+  // 送ったあとに、それより前の時刻の記録が足されることがある (演出の記録は「始まった時刻」で残すため)。送り漏れないように印を戻す (サーバーは同じものを 2 回入れない)
+  try { const sent = Number(localStorage.getItem(SENT) || 0); if (sent && x.t <= sent) localStorage.setItem(SENT, String(x.t - 1)); } catch { /* */ }
+}
 
 export function fxLogRead(): FxRec[] { return rd(); }
 export function fxLogClear() { try { localStorage.removeItem(KEY); localStorage.removeItem(SENT); } catch { /* */ } }

@@ -14,6 +14,7 @@
 import { rtJoinMsg, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
 import { createDepartureReceiver } from "@/lib/departRelay";
+import { fxLogNote } from "@/lib/cabinFxLog";
 import { createDepartureAudioPlayer } from "@/lib/departureAudio";
 import { createSecureChannel } from "@/lib/departSecure";
 import { loadDepartureKey } from "@/lib/departKey";
@@ -217,14 +218,15 @@ export function startRemoteVoice(tripId: string, h: {
       } else departure.receive(event, payload);
     },
   });
-  const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(), why: () => (!live ? "off" : hidden() ? "hidden" : !voiceReady() ? "sound" : ""),
+  let depN = [0, 0, 0, 0]; // 演出の音をこのスマホで鳴らした数: 声 OK / 声 NG / 効果音 OK / 効果音 NG (記録用)
+  const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(), why: () => { const w = !live ? "off" : hidden() ? "hidden" : !voiceReady() ? "sound" : ""; fxLogNote(`dep rx no:${w} ac:${AC ? AC.state : "none"}`); return w; },
     send: (event, payload) => secure.send(event, payload),
     player: {
-      prepare: async (scene) => { if (!AC || !voiceReady() || hidden()) return false; departurePlayer ||= createDepartureAudioPlayer({ audioContext: AC, onVoiceStart: () => { depVoiceUntil = Date.now() + 25000; activeStop?.(); h.onStart?.(); }, onVoiceEnd: () => { depVoiceUntil = 0; h.onEnd?.(); void pump(); } }); return departurePlayer.prepare(scene); },
-      voice: (name) => departurePlayer?.voice(name) ?? false,
-      fx: (name, args) => departurePlayer?.fx(name, args) ?? false,
+      prepare: async (scene) => { depN = [0, 0, 0, 0]; if (!AC || !voiceReady() || hidden()) { fxLogNote(`dep rx ng ac:${AC ? AC.state : "none"}`); return false; } departurePlayer ||= createDepartureAudioPlayer({ audioContext: AC, onVoiceStart: () => { depVoiceUntil = Date.now() + 25000; activeStop?.(); h.onStart?.(); }, onVoiceEnd: () => { depVoiceUntil = 0; h.onEnd?.(); void pump(); } }); const okp = await departurePlayer.prepare(scene); fxLogNote(`dep rx ${scene} ${okp ? "ready" : "prep-ng"} ac:${AC.state}`); return okp; },
+      voice: (name) => { const r = departurePlayer?.voice(name) ?? false; void Promise.resolve(r).then((ok) => { depN[ok ? 0 : 1]++; }, () => { depN[1]++; }); return r; },
+      fx: (name, args) => { const r = departurePlayer?.fx(name, args) ?? false; depN[r ? 2 : 3]++; return r; },
       ticks: (duration, interval) => departurePlayer?.ticks(duration, interval) ?? false,
-      stop: () => { departurePlayer?.stop(); departurePlayer = null; },
+      stop: () => { if (departurePlayer) fxLogNote(`dep rx end v${depN[0]}/${depN[1]} f${depN[2]}/${depN[3]} ${AC ? AC.state : ""}`); departurePlayer?.stop(); departurePlayer = null; },
     },
   });
   const departureReady = createReadiness(() => secure.prepare(), Date.now);
