@@ -427,7 +427,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       const solo = PHONE && window.parent === window;
       const t: CabinTrip | null = solo ? null : j.trip;
       // ✿ スペシャルゲスト (予約の ✿ スペシャル = ブルーム): ゲストが乗っている間だけ、送迎画面と演出をブルームに
-      setCabBloom(TEST_BLOOM ? !!tripRef.current : !!t && t.phase !== "dead" && j.gi?.theme === "bloom", root.current?.querySelector(".stage") as HTMLElement | null);
+      setCabBloom(TEST_BLOOM ? !!tripRef.current : !!t && t.phase !== "dead" && j.gi?.theme === "bloom", root.current?.querySelector(".stage") as HTMLElement | null, { name: TEST_BLOOM ? "袁心一" : (j.gi?.name ?? null) });
       if (t) {
         const first = e.tripId() !== t.id;
         tripRef.current = t;
@@ -632,6 +632,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     const t: CabinTrip = { id: "demo-" + Date.now(), deviceId: null, resId: null, dir, placeKey, placeName: null, placeLL: null, roomId: room?.id ?? null, lang: "zh", ac: acModeFor(Date.now()), startedAt: new Date().toISOString(), phone: null, np: null, cmd: null, npReady: true, aiQuiet: false, voiceSeen: null, phase: "guest", aiCmd: null };
     tripRef.current = t; setInTrip(true);
     await e.start(t, room); setTimeout(() => e.demo(), 2500);
+    if (TEST_BLOOM) setCabBloom(true, root.current?.querySelector(".stage") as HTMLElement | null, { name: "袁心一" }); // 確認用: すぐ夜桜に (待機中の問い合わせは間があくので)
   }
 
   // 🌏 お迎えの送迎中、ゲストが車の中でパスポート登録を済ませたら「WELCOME, ○○ FAMILY」(20 秒ごとに確認。済んだらその送迎ではもう聞かない)
