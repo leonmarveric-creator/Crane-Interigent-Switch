@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- 管理画面 LIVE (components/admin/LiveBuilding.tsx) の建物のホログラム。部屋ごとの状態と地下の便槽 (量) を postMessage で受け取って光らせる。音なし。
+     元: 作業用の bldg.js を esbuild でまとめたもの (public/holo/building.js)。作り直したら v と LiveBuilding.tsx の BUILDING_V を合わせる -->
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Building live</title><meta name="robots" content="noindex">
+<style>
+:root{--void:#02060c;--holo:#48c8ff;--holo2:#8fe6ff;--gold:#ffb347;--ink:#dff6ff;--mute:#6f97ad;--hud:ui-monospace,"SF Mono",Menlo,monospace;color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--void);color:var(--ink);font-family:-apple-system,"Hiragino Sans",sans-serif;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#app{position:fixed;inset:0}
+.fx{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(120,210,255,.03) 0 1px,transparent 1px 3px),radial-gradient(120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.7) 100%)}
+#hd{position:fixed;left:10px;top:8px;font:600 9px var(--hud);letter-spacing:.28em;color:var(--holo);pointer-events:none}
+#tags{position:fixed;inset:0;pointer-events:none}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:3px;flex-wrap:nowrap;white-space:nowrap;padding:2px 6px;border:1px solid rgba(72,200,255,.35);background:rgba(2,10,18,.72);font-size:11px}
+.tag b{font-size:13px}.tag .d{width:7px;height:7px;border-radius:50%;background:#56708a}.tag .d.stay{background:#7dffb2;box-shadow:0 0 6px #7dffb2}.tag .d.soon{background:var(--gold)}
+.tag i{font-style:normal;font:600 10px var(--hud);padding:1px 4px;border-radius:3px}
+.tag i.w{background:rgba(234,248,255,.18);color:#fff}.tag i.a{background:rgba(255,160,64,.22);color:#ffd09a}.tag i.c{background:rgba(72,200,255,.2);color:#bdf0ff}.tag i.v{background:rgba(176,125,255,.25);color:#e2d2ff}.tag i.o,.tag i.u{color:var(--mute)}
+.tag em{font-style:normal;font-size:10.5px;font-weight:700;color:#ff8a96}
+.tag i.r{background:rgba(255,59,79,.3);color:#ffc2c9}.tag.tank small{font-size:10px;color:var(--mute)}
+.tag.al{border-color:#ff3b4f;box-shadow:0 0 12px rgba(255,59,79,.45)}
+/* 見本: 夜桜の到着 */html,body{background:#000!important}.fx,#hd{display:none!important}.tag{visibility:hidden!important}.tag.keep{visibility:visible!important;border-color:#e8cf98!important;background:rgba(10,14,42,.85)!important;box-shadow:0 0 16px rgba(255,180,205,.55)!important;color:#fff!important}
+</style><script>/* 見本: 夜桜の色 (青 → 明るいところは淡い桜色、暗いところは藍色)。building.js の中の三次元の素材に直接かける */
+(function(){function h(r,g,b){var mx=Math.max(r,g,b),mn=Math.min(r,g,b),H=0,S=0,L=(mx+mn)/2;if(mx!==mn){var d=mx-mn;S=L>.5?d/(2-mx-mn):d/(mx+mn);H=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;H/=6}return[H,S,L]}
+function rg(H,S,L){if(!S)return[L,L,L];function f(p,q,t){if(t<0)t+=1;if(t>1)t-=1;return t<1/6?p+(q-p)*6*t:t<1/2?q:t<2/3?p+(q-p)*(2/3-t)*6:p}var q=L<.5?L*(1+S):L+S-L*S,p=2*L-q;return[f(p,q,H+1/3),f(p,q,H),f(p,q,H-1/3)]}
+function rose(r,g,b){var x=h(r,g,b);if(x[0]<.42||x[0]>.7||x[1]<.18){if(x[1]<.18&&x[2]>.8)return rg(.97,.42,.55+(x[2]-.5)*.85);return null}return x[2]>.55?rg(.955,Math.min(1,x[1]*.55),Math.min(.93,x[2]*1.08)):rg(.68,Math.min(1,x[1]*.75),Math.min(.9,x[2]*1.05))}
+function tc(c){if(!c||!c.isColor||c.__yz)return;var y=rose(c.r,c.g,c.b);if(y)c.setRGB(y[0],y[1],y[2]);c.__yz=1}
+function vf(src){return src.replace(/vec([34])\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*([,)])/g,function(m,n,a,b,c,e){var r=+a,g=+b,bl=+c;if(r>1||g>1||bl>1)return m;var y=rose(r,g,bl);return y?"vec"+n+"("+y[0].toFixed(3)+","+y[1].toFixed(3)+","+y[2].toFixed(3)+e:m})}
+function fm(M){if(!M||M.__yz)return;M.__yz=1;tc(M.color);tc(M.emissive);if(M.uniforms)for(var k in M.uniforms){var v=M.uniforms[k]&&M.uniforms[k].value;if(v&&v.isColor)tc(v)}if(M.fragmentShader){var f=vf(M.fragmentShader);if(f!==M.fragmentShader){M.fragmentShader=f;M.needsUpdate=true}}}
+window.__yzTint=function(sc){sc.traverse(function(o){var m=o.material;if(Array.isArray(m))m.forEach(fm);else fm(m);var ca=o.geometry&&o.geometry.attributes&&o.geometry.attributes.color;if(ca&&!o.geometry.__yz){o.geometry.__yz=1;for(var i=0;i<ca.count;i++){var y=rose(ca.getX(i),ca.getY(i),ca.getZ(i));if(y)ca.setXYZ(i,y[0],y[1],y[2])}ca.needsUpdate=true}})}})();</script></head><body>
+<div id="app"></div><div class="fx"></div><div id="hd">CRANE NEST · LIVE</div><div id="tags"></div>
+<script src="/special/samples/building-yz.js?v=1"></script>
+</body></html>
