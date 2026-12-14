@@ -61,7 +61,7 @@ export function fxLogEnd(k: string, how: "ok" | "stall" | "lost" = "ok") {
 }
 /** 前回、演出の途中で画面ごと落ちていた (cabinSafe が起動時に見つけたとき) */
 /** 一言の記録 (例: BOOST がなぜ終わったか)。k に中身を入れる (40 文字まで) */
-export function fxLogNote(k: string, x?: string) { add({ k: k.slice(0, 40), t: Date.now(), s: 0, fps: 0, min: 0, slow: 0, cap: 0, ...(x ? { x: x.slice(0, 60) } : {}) }); }
+export function fxLogNote(k: string, x?: string) { add({ k: k.slice(0, 40), t: Date.now(), s: 0, fps: 0, min: 0, slow: 0, cap: 0, ...(x ? { x: x.slice(0, 300) } : {}) }); }
 export function fxLogCrash(k: string, at: number, x?: string) { add({ k: k.slice(0, 40), t: at, s: 0, fps: 0, min: 0, slow: 0, cap: 60, end: "crash", ...(x ? { x: x.slice(0, 60) } : {}) }); }
 function add(x: FxRec) {
   const a = rd(); a.push({ ...x, dev: dev(), trip: trip || undefined, v: APP_VER } as FxRec); wr(a);
@@ -88,8 +88,9 @@ export function fxName(k: string): string {
   const N: Record<string, string> = {
     arr2: "到着 (1号車)", arr: "到着", pk: b === "home" ? "お迎え・乗車" : "お迎え・接近", boost: "BOOST", dep: "出発", sat: "衛星リンク", welcome: "部屋紹介",
     holo: "部屋紹介 (ホログラム)", drive: "走行画面", cmp: "空港案内", room: b === "off" ? "お部屋 自動オフ" : "お部屋 オン",
-    rl: "演出の外で落ちた", bg: "裏にある間に iPhone が片づけた",
+    rl: "演出の外で落ちた", bg: "裏にある間に iPhone が片づけた", err: "白い画面になるエラー → 自動で立て直した", js: "プログラムのエラー", rej: "プログラムのエラー (非同期)",
   };
+  if (a === "err" || a === "js" || a === "rej") return `${N[a]} (${b === "drv" ? "HIROSHI DRIVE" : b === "cab" ? "車内画面" : b})`;
   if (a === "rl" || a === "bg") return `${N[a]} (${({ map: "地図・走行中", dh: "回送中", idle: "待機中" } as Record<string, string>)[b] ?? fxName(b)})`;
   return (N[a] ?? k) + (b && !["pk", "room", "dep"].includes(a) ? ` · ${b}` : "");
 }
@@ -97,6 +98,7 @@ export function fxLogText(a: FxRec[]): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return a.map((x) => {
     const d = new Date(x.t + 9 * 3600e3);
+    if (/^(err|js|rej)_/.test(x.k)) return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}  🧨 ${fxName(x.k)}  ${x.x ?? ""}  ${x.dev ?? ""} v${x.v ?? "?"}`;
     if (x.k.startsWith("bg_")) return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}  💤 ${fxName(x.k)}${x.x ? `  [${x.x}]` : ""}  ${x.dev ?? ""}`;
     const st = x.end === "crash" ? `💥 落ちた${x.x ? ` [${x.x}]` : ""}` : x.end === "stall" ? "⚠ 固まったので閉じた" : x.end === "lost" ? "⚠ 3D が消えた" : x.slow > Math.max(3, x.s * 0.15) ? "△ カクつき" : "○";
     return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}  ${fxName(x.k)}  ${st}` +
