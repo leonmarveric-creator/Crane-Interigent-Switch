@@ -7,6 +7,7 @@ import { CMD_LIMIT_PER_MIN, checkGeofence } from "@/lib/smartkeyLogic";
 import { readLightPref, welcomeActionFor } from "@/lib/arrivalLight";
 
 export const runtime = "nodejs"; // aes-cmac のため Edge 不可
+export const maxDuration = 30; // 🌸 花あかりの開花 (応答のあと約 10 秒) を最後まで
 
 /**
  * ゲストの鍵操作。
