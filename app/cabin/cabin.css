@@ -1426,3 +1426,6 @@ html.lite .cab .box.trn-on::after{animation-timing-function:steps(75)!important}
 
 /* 画面の版が古いとき (待機画面) */
 .cab .vernew{margin-top:14px;min-height:48px;padding:0 22px;border-radius:99px;border:1px solid #ffcf6e;background:rgba(58,38,8,.9);color:#ffe2a8;font:700 15px/1 -apple-system,"Hiragino Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 0 18px rgba(255,190,90,.35)}
+/* ✿ スペシャルゲスト「ブルーム」 (components/cabin/cabinBloom.ts): 青をローズに寄せる色の層 + 舞う花びら。演出・ホログラム・ASTRAEA の字幕より下 */
+.cab .bloomTint{position:absolute;inset:0;z-index:1000;pointer-events:none;mix-blend-mode:color;background:rgba(255,150,178,.5)}
+.cab .bloomPet{position:absolute;inset:0;z-index:1001;width:100%;height:100%;pointer-events:none;transition:opacity .4s}
