@@ -123,7 +123,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   <div class="side">
    <div class="card wel"><h4>FOR YOU</h4><div class="nm">Welcome to Japan</div><p>長いフライト、おつかれさまでした。<br>今夜は「松」のお部屋で、ゆっくりどうぞ。</p></div>
    <div class="card"><h4>NOW PLAYING · あなたの好きな曲</h4><div class="np"><div class="cov"></div><div><b>招待状で選んだ曲</b><small>CarPlay で再生中</small><div class="bars"><s></s><s style="animation-delay:.2s"></s><s style="animation-delay:.4s"></s><s style="animation-delay:.1s"></s><s style="animation-delay:.3s"></s><s style="animation-delay:.5s"></s></div></div></div><div class="lyric" id="lyr">♪ — lyrics appear here —</div></div>
-   <div class="card"><h4>YOUR ROOM · TONIGHT</h4><div class="room"><div class="k">松</div><ul><li>エアコン<b id="rAc">26℃ · ON</b></li><li>和の灯り<b class="w" id="rWa">STANDBY</b></li><li>星空<b class="w" id="rSky">STANDBY</b></li><li>鍵<b>SMART LOCK</b></li></ul></div></div>
+   <div class="card"><h4>YOUR ROOM · TONIGHT</h4><div class="room"><div class="k">松</div><ul><li>エアコン<b id="rAc">26℃ · ON</b></li><li>行灯<b class="w" id="rWa">STANDBY</b></li><li>星空<b class="w" id="rSky">STANDBY</b></li><li>鍵<b>SMART LOCK</b></li></ul></div></div>
    <div class="card" id="ck"><h4 id="ckH">CHECK-IN · コンシェルジュ</h4><div class="qr"><div class="q"><svg viewBox="0 0 29 29" id="qrS" shape-rendering="crispEdges"></svg></div><p><b>スマホで読み取ってください</b>パスポートの登録と、お部屋の操作ができます</p></div><div class="ckok"><div class="stp">✿</div><p><b>チェックインは完了しています</b>登録はいりません。着いたら、そのままお部屋へどうぞ</p></div><div class="mood"><small>今夜のお部屋の雰囲気を、タッチでえらべます</small><div><button data-m="hana"><i>🌸</i>花あかり</button><button data-m="hoshi"><i>✨</i>星空</button><button data-m="wa"><i>🏮</i>和の灯り</button></div></div></div>
   </div>
  </div>
@@ -189,7 +189,7 @@ const D={wel:()=>{closeAll();$("ovWel").classList.add("on");burst=90;setTimeout(
  nopp:()=>{closeAll();const on=!$("ck").classList.contains("ok");$("ck").classList.toggle("ok",on);document.querySelector(".side").classList.toggle("tight",on);$("ckH").textContent=on?"CHECK-IN · 完了":"CHECK-IN · コンシェルジュ";
   if(on){burst=40;sayNow("Kaku さまは、チェックインの登録はいりません。そのままお部屋へご案内します。","No check-in needed, Kaku. I'll take you straight to your room.")}}};
 // 今夜の雰囲気 (タッチでえらぶ → お部屋のカードに反映。本番では、着く前にお部屋の灯りがこの雰囲気になる)
-const MOOD={hana:["花あかり","rWa","やわらかい花あかりで、お迎えします。","A soft blossom glow will be waiting for you."],hoshi:["星空","rSky","天井に星空をともして、お待ちしています。","I'll light the stars on your ceiling."],wa:["和の灯り","rWa","和の灯りで、静かにお迎えします。","A calm Japanese lantern light will welcome you."]};
+const MOOD={hana:["花あかり","rWa","行灯を桜色にして、お迎えします。","Your lantern will glow in soft cherry-blossom pink."],hoshi:["星空","rSky","天井に星空をともして、お待ちしています。","I'll light the stars on your ceiling."],wa:["和の灯り","rWa","和の灯りで、静かにお迎えします。","A calm Japanese lantern light will welcome you."]};
 document.querySelectorAll(".mood button").forEach(b=>b.onclick=()=>{unlock();const m=MOOD[b.dataset.m];document.querySelectorAll(".mood button").forEach(x=>x.classList.toggle("on",x===b));
  ["rWa","rSky"].forEach(id=>{const e=$(id),hit=id===m[1];e.textContent=hit?"予約 · "+m[0]:"STANDBY";e.classList.toggle("w",!hit)});burst=30;$("nextT").textContent="お部屋を「"+m[0]+"」で準備します ✿";nxHold=Date.now()+12000;sayNow(m[2],m[3])});
 document.querySelectorAll("#demo .ls button").forEach(b=>b.onclick=()=>{unlock();D[b.dataset.d]();$("demo").classList.remove("open")});$("dTg").onclick=()=>$("demo").classList.toggle("open");
