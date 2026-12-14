@@ -7,6 +7,7 @@
  *   ページ: ホーム / 送迎 (お迎え・お見送り) / 案内 (部屋を選んで QR と説明) / 設定。中央の START でお出迎え準備。
  */
 import { oneAcOn, setOneAc, directOn, setDirect } from "@/lib/sharedAc";
+import { installErrLog } from "@/lib/errLog";
 import { syncVoiceCache } from "@/lib/driverVoiceCache";
 import { primeHudAudio } from "@/lib/roomHudFx2";
 import { resetPlaybackSession } from "@/lib/iosAudio";
@@ -54,6 +55,7 @@ function wxInfo(code: number): { e: string; ja: string; zh: string } {
 }
 
 /** simple = お父さん専用の「今日の送迎」だけのページ (/driver/go)。今日の分だけ・ボタンひとつ */
+installErrLog("drv"); // 画面が白くなる (プログラムの例外) の原因を記録に残す
 export default function DriverApp({ data: initial, now: serverNow, simple }: { data: DriverData; now: number; simple?: boolean }) {
   const [data, setData] = useState(initial);
   const [lang, setLang] = useState<UiLang>("zh");
