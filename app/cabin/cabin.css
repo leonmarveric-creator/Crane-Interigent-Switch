@@ -1423,3 +1423,6 @@ html.lite .cab .box.trn-on::after{animation-timing-function:steps(75)!important}
 .cab .stage.port .phoneDriveWords strong{font-size:32px}
 .cab .stage.port .phoneDriveWords span{font-size:19px}
 .cab .stage.port .phoneDriveQr{top:40%;max-width:45%}
+
+/* 画面の版が古いとき (待機画面) */
+.cab .vernew{margin-top:14px;min-height:48px;padding:0 22px;border-radius:99px;border:1px solid #ffcf6e;background:rgba(58,38,8,.9);color:#ffe2a8;font:700 15px/1 -apple-system,"Hiragino Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 0 18px rgba(255,190,90,.35)}
