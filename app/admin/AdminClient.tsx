@@ -473,6 +473,13 @@ function ReservationsTab({ rooms, reservations, t, lang }: { rooms: Room[]; rese
           <Field label={t.pinField}>
             <input type="text" name="unlock_pin" inputMode="numeric" placeholder={t.autoPlaceholder} maxLength={6} className={`${selCls} font-mono`} />
           </Field>
+          <Field label="✈ 便名（お迎えのとき・任意）">
+            <input type="text" name="flight_no" placeholder="MU729" maxLength={12} className={`${selCls} font-mono uppercase`} />
+          </Field>
+          <label className="flex items-center gap-2 self-end rounded-xl border border-pink-300/30 bg-pink-400/5 px-3 py-3 text-xs text-pink-100">
+            <input type="checkbox" name="special" className="h-4 w-4 accent-pink-400" />
+            ✿ スペシャルゲスト（ブルーム・花あかり）
+          </label>
           <SubmitButton savedText={t.saved} idleIcon={<Plus className="h-4 w-4" />}
             className="sm:col-span-2 flex items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/15 py-3 text-sm text-emerald-200 active:bg-emerald-500/30">
             {t.addButton}

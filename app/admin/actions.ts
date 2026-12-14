@@ -43,6 +43,9 @@ export async function addReservation(formData: FormData) {
   const guest_name = String(formData.get("guest_name") || "") || null;
   const guest_lang = String(formData.get("guest_lang") || "en");
   const pinRaw = String(formData.get("unlock_pin") || "").replace(/\D/g, "");
+  // ✿ スペシャルゲスト (ブルーム) と便名 (お迎えの到着確認・到着演出に使う)。どちらも任意
+  const special = formData.get("special") === "on";
+  const flightNo = String(formData.get("flight_no") || "").replace(/\s+/g, "").toUpperCase().slice(0, 12) || null;
 
   if (!room_id || !checkInRaw || !checkOutRaw) throw new Error("MISSING_FIELDS");
 
@@ -52,10 +55,17 @@ export async function addReservation(formData: FormData) {
 
   const unlock_pin = pinRaw.length >= 4 ? pinRaw.slice(0, 6) : randomPin();
 
-  await supabaseAdmin.from("reservations").insert({
+  const row: Record<string, unknown> = {
     room_id, source: "manual", check_in, check_out, guest_name, guest_lang,
     status: "active", unlock_pin,
-  });
+  };
+  if (flightNo) row.flight_no = flightNo;
+  if (special) row.special_theme = "bloom";
+  let { error } = await supabaseAdmin.from("reservations").insert(row);
+  // 列がまだ無い (SQL 未実行) ときは、その項目を外して入れ直す (予約そのものは必ず入れる)
+  if (error && special) { delete row.special_theme; ({ error } = await supabaseAdmin.from("reservations").insert(row)); }
+  if (error && flightNo) { delete row.flight_no; ({ error } = await supabaseAdmin.from("reservations").insert(row)); }
+  if (error) throw new Error("INSERT_FAILED");
 
   revalidatePath("/admin");
 }
