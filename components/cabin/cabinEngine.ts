@@ -915,7 +915,10 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
      声・効果音はほかの声と同じ道 (iPhone。来ていなければ iPad)。右側の天気・お部屋・QR はそのまま見える */
   let holoDone = false, holoQr = false, holoCmdN = 0, holoAt = 0, holoHush = false, arrWait = false; const poiLater: PoiKey[] = [];
   let holoEndAt = 0; // 部屋紹介が終わった時刻 (スマホで次の 3D との間をあける)
-  const gapOk = () => !(window as any).__CAB_LITE || (Date.now() - holoEndAt > 12000 && air.since() > 12000);
+  /* スマホ: 3D と 3D の間をあける。開き直した直後 (落ちて読み直された・ほかのアプリから戻った) は、画面の準備 (地図・声) と 3D が重なると
+     続けて落ちた (12/7・12/10: 読み直しの 10〜90 秒後に部屋紹介でもう一度) → 開いてから 20 秒は 3D を始めない。この送迎で 1 回落ちたあとは 45 秒あける (__CAB_COOL) */
+  const pageAt = Date.now();
+  const gapOk = () => { const W = window as any; return !W.__CAB_LITE || (Date.now() - holoEndAt > 12000 && air.since() > 12000 && Date.now() - pageAt > 20000 && Date.now() > (Number(W.__CAB_COOL) || 0)); };
   const holo = createHolo({ host: () => ((window as any).__CAB_LITE ? stage : $("map")), /* スマホ: 部屋紹介は全画面 */ say: (k) => void say(k), sfx: (k) => sfx(k), beforeStart: () => { if ((window as any).__CAB_LITE) drive.suspend(); }, onEnd: () => {
     if (disposed) return;
     $("map").classList.remove("holo-on");
@@ -989,7 +992,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const holoOverlay = () => phoneTransitOn() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on") || $("qrp").classList.contains("on") || $("arrive").classList.contains("on") || (stage.classList.contains("np-on") && stage.dataset.np === "C");
   function holoStart(_manual: boolean) {
     const rk = cabinHoloOf(room);
-    if (!trip || trip.dir !== "in" || arrived || !rk || holo.on() || phoneTransitOn()) return false;
+    if (!trip || trip.dir !== "in" || arrived || !rk || holo.on() || phoneTransitOn() || (window as any).__CAB_HQ === "off") return false;
     if (!holo.start({ room: rk, lang, ac: trip.ac === "heat" ? "heat" : trip.ac === "none" ? "none" : "cool", eta: etaNow, ...((window as any).__CAB_BLOOM ? { theme: "bloom" } : {}) })) return false;
     holoDone = true; holoAt = Date.now(); holoHush = false; $("map").classList.add("holo-on"); markDone({ holo: true });
     // 効果音が聞こえるように、その間だけ音楽を小さく
@@ -1010,7 +1013,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (!after || bs.phase !== "off" || warpOn || prepSt > 0 || boostLive || Date.now() - boostEndAt < 15000) { if (holoQr && since > HOLO_AFTER_S + 15) { holoQr = false; cqShow(); if (!slDone) slPending = true; } return; } /* 衛星リンクは部屋紹介のあとで */
     }
     const sec = holoRemainS(Math.max(0, remNow - 200), vAvg);
-    if (sec < 30) { holoDone = true; holoHush = false; if (holoQr) { holoQr = false; cqShow(); } return; } // もう着く → 出さない (着いたあとは到着の画面)
+    if (sec < 30 || (window as any).__CAB_HQ === "off") { holoDone = true; holoHush = false; if (holoQr) { holoQr = false; cqShow(); } return; } // もう着く → 出さない (着いたあとは到着の画面)。スマホでこの送迎中に 2 回落ちた → 3D は出さずに QR へ
+    if (!gapOk()) return; // スマホ: 開き直した直後・落ちた直後は待つ
     if (!bridgeClear(HOLO_LEN_MS / 1000 + 15)) { if (holoQr && since > HOLO_AFTER_S + 15) { holoQr = false; cqShow(); if (!slDone) slPending = true; } return; } /* 衛星リンクは部屋紹介のあとで */ // 橋 (BOOST) の前に終わらない → BOOST のあとで。QR は先に出しておく
     if (air.since() < 15000) return; // 前の 3D の演出を閉じてすぐは始めない (iPhone がメモリを片づける時間)
     { const W = window as any; if (W.__CAB_RFX || Date.now() - (Number(W.__CAB_RFXEND) || 0) < 10000) return; } // スマホ: お部屋の自動 ON / OFF の演出の間・直後は待つ (同時に 3D を 2 つ動かすと落ちた)

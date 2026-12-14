@@ -7,7 +7,7 @@
 import QRCode from "qrcode";
 import type { GLang } from "@/lib/cabinGeo";
 import { holoQs } from "@/lib/cabinHolo";
-import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame } from "@/lib/cabinSafe";
+import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame, fxClosing } from "@/lib/cabinSafe";
 import { fxLogStart, fxLogEnd, fxLogNote } from "@/lib/cabinFxLog";
 
 const GUIDE_L: Record<GLang, string> = { zh: "zh-hans", ja: "ja", en: "en", ko: "ko" };
@@ -109,6 +109,8 @@ export function createAirport(c: AirportCtx) {
     const w = window as any; w.__cabAirLost = () => { if (cur) fxMark(cur); endHow = "lost"; close(); };
     clearInterval(dogT); let low = 0; const t0 = Date.now();
     dogT = window.setInterval(() => {
+      // スマホだけ (軽量) の夜桜: 演出のページが 3D の上に重ねる全画面の花びら (iPhone の 3 倍の画素の canvas を毎コマ描き直す) は止める。色は夜桜のまま
+      try { if (w.__CAB_LITE && w.__CAB_BLOOM) { const pc = fr?.contentDocument?.getElementById("bloomPet") as HTMLCanvasElement | null; if (pc && pc.width > 1) { pc.style.display = "none"; pc.width = pc.height = 1; } } } catch { /* */ }
       if (document.hidden || Date.now() - t0 < 8000) { low = 0; return; }
       let f = 99; try { f = (fr?.contentWindow as any)?.__fps ?? 99; } catch { /* */ }
       low = f < 4 ? low + 1 : 0;
@@ -132,7 +134,7 @@ export function createAirport(c: AirportCtx) {
   const off = () => (window as any).__CAB_HQ === "off";
   function skip() { mount(); if (!el) return; el.classList.add("on"); setTimeout(close, 60); }
   function close() {
-    if (!el) return; if (cur) fxLogEnd(cur, endHow); cur = null; closedAt = Date.now();
+    if (!el) return; if (cur) { fxLogEnd(cur, endHow); fxClosing(); } cur = null; closedAt = Date.now();
     clearInterval(duckT); clearTimeout(closeT); clearTimeout(maxT); clearInterval(dogT); duckT = closeT = maxT = dogT = 0;
     el.classList.remove("on", "scan"); clearTimeout(sndT); sndHide(); clearTimeout(rzT);
     // 順番が大事 (iPhone で落ちないように): ① 3D と音をすぐ捨てる → ② 1.2 秒おいて (メモリが片づいてから) うしろの車内画面を描き直す

@@ -35,6 +35,7 @@ import { playbackSession } from "@/lib/iosAudio";
 import { APP_VER } from "@/lib/appVer";
 import { setCabBloom } from "@/components/cabin/cabinBloom";
 import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec, fxLogNote } from "@/lib/cabinFxLog";
+import { aliveInit, aliveTrip, crashesIn } from "@/lib/cabinSafe";
 
 const WX = { lat: 34.4066, lng: 135.3269 };
 const POLL_MS = 3000;
@@ -69,6 +70,20 @@ if (PHONE && !/[?&]lite=0/.test(location.search)) {
   window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BGP = e.data.cabBg; W.__CAB_BG = e.data.cabBg || !!W.__CAB_FX || !!W.__CAB_RFX || !!W.__CAB_TRNV; document.documentElement.classList.toggle("bg", e.data.cabBg); }
     // お父さんのスマホで「お部屋の自動オン/オフ」の演出が出ている間は、車内画面の走行画面 (3D) と地図を止める (重ねると iPhone がカクつく・落ちる)
     if (e.origin === location.origin && e.data && e.data.cab === 1 && typeof e.data.roomFx === "boolean") { W.__CAB_RFX = e.data.roomFx; if (!e.data.roomFx) W.__CAB_RFXEND = Date.now(); if (e.data.roomFx) W.__CAB_BG = true; else W.__CAB_BG = !!W.__CAB_BGP || !!W.__CAB_FX || !!W.__CAB_TRNV; } });
+}
+/* 送迎中ずっとの見張り (lib/cabinSafe): 演出の外で落ちたときも「どこで」を記録に残す。
+   スマホだけの送迎で落ちたら、その送迎の残りを守る: 1 回目 = 残りの演出は全部 安全モード + 45 秒あける / 2 回目 = 3D の演出は出さない (地図・声・QR は続く) */
+if (typeof window !== "undefined") { try { aliveInit(() => (document.querySelector(".stage.dh-on") ? "dh" : "map")); } catch { /* 記録できなくても送迎は続ける */ } }
+let guardNoted = "";
+function guardTrip(id: string) {
+  try {
+    aliveTrip(id);
+    const W = window as any; if (!W.__CAB_LITE) return;
+    const n = crashesIn(id);
+    if (n >= 2) { if (W.__CAB_HQ !== "off") { W.__CAB_HQ0 = W.__CAB_HQ; W.__CAB_HQ = "off"; } }
+    else { if (W.__CAB_HQ0) { W.__CAB_HQ = W.__CAB_HQ0; W.__CAB_HQ0 = null; } W.__CAB_SAFEALL = n === 1; if (n === 1 && !W.__CAB_COOL) W.__CAB_COOL = Date.now() + 45000; }
+    if (n && guardNoted !== `${id}:${n}`) { guardNoted = `${id}:${n}`; fxLogNote(n >= 2 ? `guard x${n}: 3D off` : "guard x1: safe all"); }
+  } catch { /* ignore */ }
 }
 const toParent = (m: Record<string, unknown>) => { try { if (window.parent !== window) window.parent.postMessage({ cab: 1, ...m }, location.origin); } catch { /* ignore */ } };
 
@@ -426,6 +441,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       } else setNewVer(null);
       const solo = PHONE && window.parent === window;
       const t: CabinTrip | null = solo ? null : j.trip;
+      { const id = t?.id ?? tripRef.current?.id ?? null; if (id) guardTrip(id); else aliveTrip(null); }
       // ✿ スペシャルゲスト (予約の ✿ スペシャル = ブルーム): ゲストが乗っている間だけ、送迎画面と演出をブルームに
       setCabBloom(TEST_BLOOM ? !!tripRef.current : !!t && t.phase !== "dead" && j.gi?.theme === "bloom", root.current?.querySelector(".stage") as HTMLElement | null, { name: TEST_BLOOM ? "袁心一" : (j.gi?.name ?? null) });
       if (t) {

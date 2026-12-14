@@ -89,8 +89,10 @@ function bloomOnRoute(t: number) {
   setTimeout(() => f.remove(), 8200);
 }
 
+/** スマホだけ (軽量) は等倍 (iPhone の 3 倍の画素で全画面の canvas を持たない) */
+const DPR = () => ((window as any).__CAB_LITE ? 1 : Math.min(1.5, window.devicePixelRatio || 1));
 function size() {
-  if (!cv) return; const d = Math.min(1.5, window.devicePixelRatio || 1);
+  if (!cv) return; const d = DPR();
   W = cv.width = Math.round(cv.clientWidth * d) || 1; H = cv.height = Math.round(cv.clientHeight * d) || 1;
 }
 function petalPath(c: CanvasRenderingContext2D, s: number) { c.beginPath(); c.moveTo(0, s); c.bezierCurveTo(s * .95, s * .35, s * .75, -s * .6, s * .2, -s); c.lineTo(0, -s * .72); c.lineTo(-s * .2, -s); c.bezierCurveTo(-s * .75, -s * .6, -s * .95, s * .35, 0, s); c.closePath(); }
@@ -111,7 +113,7 @@ const mk = (k: P["k"], spread: boolean): P => {
 function start() {
   if (raf || !cv) return;
   size(); window.addEventListener("resize", size);
-  const sc = Math.max(.5, (cv.clientWidth || 1180) / 1180) * Math.min(1.5, window.devicePixelRatio || 1);
+  const sc = Math.max(.5, (cv.clientWidth || 1180) / 1180) * DPR();
   if (!SP) SP = { far: sprite(5 * sc, 1.4), mid: sprite(9 * sc, 0), near: sprite(22 * sc, 5) };
   const lite = !!(window as any).__CAB_LITE;
   P = [...Array.from({ length: lite ? 8 : 14 }, () => mk("far", true)), ...Array.from({ length: lite ? 6 : 10 }, () => mk("mid", true)), ...Array.from({ length: lite ? 0 : 2 }, () => mk("near", true))];
@@ -122,9 +124,9 @@ function start() {
     if (t - fxAt > 500) { fxAt = t; fxOn = !!document.querySelector(".airov.on, .holoFr.on"); }
     if (w.__CAB_FX || fxOn || document.hidden) { if (cv && cv.style.opacity !== "0") { cv.style.opacity = "0"; cx.clearRect(0, 0, W, H); } return; }
     bloomOnRoute(t);
-    if (t - last < 33) return; last = t; // 30fps で十分
+    if (t - last < (w.__CAB_LITE ? 66 : 33)) return; last = t; // 30fps で十分 (スマホは 15fps)
     if (cv && cv.style.opacity === "0") cv.style.opacity = "";
-    if (cv && cv.width !== Math.round(cv.clientWidth * Math.min(1.5, window.devicePixelRatio || 1))) size();
+    if (cv && cv.width !== Math.round(cv.clientWidth * DPR())) size();
     cx.clearRect(0, 0, W, H);
     for (const p of P) {
       p.ph += .012; p.y += p.v; p.x += Math.sin(p.ph + p.fl) * .35 * (p.k === "near" ? 1.5 : 1); p.r += p.vr;
