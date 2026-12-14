@@ -1006,7 +1006,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
           busy: holo.on() || air.on() || holoOverlay() || bs.phase === "on" || warpOn || prepSt > 0 || boostLive || Date.now() - boostEndAt < 15000,
           bridgeClear: (sec: number) => bridgeClear(sec),
           bridgeIn: () => (!bp || hit.has("bridge") || bs.phase !== "off" || d >= bp.d - 2500 ? null : holoRemainS(Math.max(0, bp.d - 2500 - d), vAvg)),
-          remainS: holoRemainS(Math.max(0, remNow - 200), vAvg), since: Date.now() - startedAt,
+          remainS: holoRemainS(Math.max(0, remNow - 200), vAvg), known: !!carLL && remNow > 0, since: Date.now() - startedAt,
           holoPending: !holoDone && !!cabinHoloOf(room), holoOn: holo.on(), holoEndAgo: holoEndAt ? Date.now() - holoEndAt : 1e9, airSince: air.since(),
         };
       },

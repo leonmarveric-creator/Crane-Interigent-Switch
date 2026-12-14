@@ -27,8 +27,8 @@ export interface SpState {
   bridgeClear: (sec: number) => boolean;
   /** 橋の BOOST の準備が始まるまでの秒数 (橋がもう無い・渡り始めた → null) */
   bridgeIn: () => number | null;
-  /** 着くまでの秒数 (目安) */
-  remainS: number;
+  /** 着くまでの秒数 (目安)。known = 車の位置と道のりがもう分かっている (分かる前の 0 秒で「もう着く」と勘違いしない) */
+  remainS: number; known: boolean;
   /** 送迎 (ゲストが乗ってから) の経過 ms */
   since: number;
   /** 部屋紹介のホログラム: まだ (これから出る) / 出ている / 終わってからの ms */
@@ -72,7 +72,8 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
     const st = pick(); mark(n);
     if (withCap) caption(n, s.lang);
     fxLogNote(`sp line ${n} ${st.id}`);
-    void c.say(spVoice(st, n)).finally(() => { if (withCap) setTimeout(capOff, 700); });
+    const t0 = Date.now(), minMs = Math.max(5000, Math.min(9000, st.lines[n].en.length * 70)); // 字幕は声が終わるまで (読めるように最低この長さ)
+    void c.say(spVoice(st, n)).finally(() => { if (withCap) setTimeout(capOff, Math.max(700, minMs - (Date.now() - t0))); });
   }
 
   /* ---------- 全画面の演出 (枠) ---------- */
@@ -113,7 +114,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   function tick() {
     try {
       if (!active() || !trip || el) return;
-      const s = c.state(); if (!s || s.dir !== "in" || s.tripId !== trip || s.arrived) return;
+      const s = c.state(); if (!s || s.dir !== "in" || s.tripId !== trip || s.arrived || !s.known) return;
       const st = pick();
       const free = !s.talking && !s.busy;
       // ① 乗ってすぐ: 名前が花びらから咲く (乗車のあいさつが終わってから。橋の BOOST と重ねない)
