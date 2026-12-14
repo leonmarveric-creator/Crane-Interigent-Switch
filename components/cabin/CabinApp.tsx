@@ -36,6 +36,7 @@ import { APP_VER } from "@/lib/appVer";
 import { setCabBloom } from "@/components/cabin/cabinBloom";
 import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec, fxLogNote } from "@/lib/cabinFxLog";
 import { aliveInit, aliveTrip, crashesIn } from "@/lib/cabinSafe";
+import { installErrLog } from "@/lib/errLog";
 
 const WX = { lat: 34.4066, lng: 135.3269 };
 const POLL_MS = 3000;
@@ -73,6 +74,7 @@ if (PHONE && !/[?&]lite=0/.test(location.search)) {
 }
 /* 送迎中ずっとの見張り (lib/cabinSafe): 演出の外で落ちたときも「どこで」を記録に残す。
    スマホだけの送迎で落ちたら、その送迎の残りを守る: 1 回目 = 残りの演出は全部 安全モード + 45 秒あける / 2 回目 = 3D の演出は出さない (地図・声・QR は続く) */
+installErrLog("cab");
 if (typeof window !== "undefined") { try { aliveInit(() => (document.querySelector(".stage.dh-on") ? "dh" : "map")); } catch { /* 記録できなくても送迎は続ける */ } }
 let guardNoted = "";
 function guardTrip(id: string) {
