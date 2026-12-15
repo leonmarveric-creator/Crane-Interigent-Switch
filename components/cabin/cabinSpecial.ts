@@ -36,10 +36,11 @@ export interface SpState {
   /** 前の空港・衛星リンクの演出を閉じてからの ms */
   airSince: number;
 }
-export interface SpInfo { name: string | null; flight: string | null; from: string | null; room: CabinRoom | null }
+export interface SpInfo { name: string | null; flight: string | null; from: string | null; landed?: string | null; room: CabinRoom | null }
 
 export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: string) => Promise<void>; hush: () => void; state: () => SpState | null; info: () => SpInfo }) {
-  let trip = "", set: SpSet | null = null, done = new Set<number>(), l1At = 0, quietUntil = 0; // quietUntil = 前のひと言の字幕が出ている間は、次を言わない
+  let trip = "", set: SpSet | null = null, done = new Set<number>(), lastAt = 0, quietUntil = 0; // quietUntil = 前のひと言の字幕が出ている間は、次を言わない / lastAt = 前の演出が終わった時刻
+  let wx: { a: number | null; b: number | null } | null = null, wxAt = 0; // 二つの街の気温 (出発の街 / 泉佐野)
   let el: HTMLDivElement | null = null, fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], onMsg: ((e: MessageEvent) => void) | null = null, cur = "";
   let capEl: HTMLDivElement | null = null, capT: ReturnType<typeof setTimeout> | undefined;
   const W = () => window as any;
@@ -50,7 +51,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   const mark = (n: number) => { done.add(n); save(); };
 
   function reset(id: string | null) {
-    stop(); trip = id ?? ""; set = null; l1At = 0; quietUntil = 0; done = new Set();
+    stop(); trip = id ?? ""; set = null; lastAt = 0; quietUntil = 0; done = new Set(); wx = null; wxAt = 0;
     if (!id) return;
     try { const a = JSON.parse(localStorage.getItem(key()) || "[]"); if (Array.isArray(a)) a.forEach((n) => typeof n === "number" && done.add(n)); } catch { /* */ }
   }
@@ -60,33 +61,43 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   /* ---------- 字幕 (声だけのとき) ---------- */
   function caption(n: SpN, lang: string) {
     const st = c.stage(); if (!st || !set) return;
-    if (!capEl) { capEl = document.createElement("div"); capEl.className = "spcap"; capEl.innerHTML = `<small>ASTRAEA</small><b></b><span></span>`; }
+    if (!capEl) { const wv = `<em>${"<i></i>".repeat(9)}</em>`; capEl = document.createElement("div"); capEl.className = "spcap"; capEl.innerHTML = `<div class="ln"></div><small>${wv}ASTRAEA${wv}</small><b></b><span></span>`; capEl.querySelectorAll("em i").forEach((x, j) => { (x as HTMLElement).style.animationDelay = `${(j % 9) * 0.08}s`; }); }
     if (!capEl.isConnected) st.appendChild(capEl);
-    const t = spCap(set, n, lang); (capEl.querySelector("b") as HTMLElement).textContent = t.a; (capEl.querySelector("span") as HTMLElement).textContent = t.b;
-    capEl.classList.remove("on"); void capEl.offsetWidth; capEl.classList.add("on");
+    const t = spCap(set, n, lang, flightVars());
+    // 1 文字ずつ浮かび上がる (送迎画面の声のバー)
+    const put = (el: HTMLElement, txt: string, step: number) => { el.textContent = ""; [...txt].forEach((ch, j) => { const sp = document.createElement("i"); sp.textContent = ch; el.appendChild(sp); setTimeout(() => sp.classList.add("v"), 120 + j * step); }); };
+    put(capEl.querySelector("b") as HTMLElement, t.a, 38); put(capEl.querySelector("span") as HTMLElement, t.b, 22);
+    capEl.classList.remove("on", "talk"); void capEl.offsetWidth; capEl.classList.add("on", "talk");
     clearTimeout(capT); capT = setTimeout(capOff, 15000);
   }
-  function capOff() { clearTimeout(capT); capEl?.classList.remove("on"); }
+  function capOff() { clearTimeout(capT); capEl?.classList.remove("on", "talk"); }
+  /** 着陸の追跡の便名・着陸時刻 (日本時間) */
+  function flightVars() {
+    const inf = c.info(), ms = inf.landed ? Date.parse(inf.landed) : NaN;
+    const td = Number.isFinite(ms) && Date.now() - ms < 6 * 3600e3 ? new Date(ms + 9 * 3600e3).toISOString().slice(11, 16) : null;
+    return { no: (inf.flight ?? "").toUpperCase().replace(/\s+/g, ""), td };
+  }
   /** 声 + 字幕。話し終わったら字幕を消す */
   function line(n: SpN, s: SpState, withCap = true) {
     const st = pick(); mark(n);
     if (withCap) caption(n, s.lang);
     fxLogNote(`sp line ${n} ${st.id}`);
-    const t0 = Date.now(), minMs = Math.max(5000, Math.min(9000, st.lines[n].en.length * 70)); // 字幕は声が終わるまで (読めるように最低この長さ)
-    quietUntil = t0 + minMs + 2500;
+    const t0 = Date.now(), minMs = Math.max(5000, Math.min(9000, ((st.lines as Record<number, { en: string } | undefined>)[n]?.en.length ?? 60) * 70)); // 字幕は声が終わるまで (読めるように最低この長さ)
+    quietUntil = t0 + minMs + 2500; lastAt = t0 + minMs;
     void c.say(spVoice(st, n)).finally(() => { if (withCap) setTimeout(capOff, Math.max(700, minMs - (Date.now() - t0))); });
   }
 
   /* ---------- 全画面の演出 (枠) ---------- */
-  function open(k: string, src: string, data: Record<string, unknown>, o: { onCue: (cue: string) => void; onEnd: () => void; maxMs: number }) {
+  function send(m: Record<string, unknown>) { try { fr?.contentWindow?.postMessage({ sp: 1, ...m }, location.origin); } catch { /* */ } }
+  function open(k: string, src: string, data: Record<string, unknown>, o: { onCue: (cue: string) => void; onEnd: () => void; maxMs: number; glass?: boolean }) {
     const st = c.stage(); if (!st) { o.onEnd(); return false; }
     close(true);
     cur = k; fxLogStart("sp_" + k, () => (fr?.contentWindow as Window | null) ?? null);
-    el = document.createElement("div"); el.className = "spov";
+    el = document.createElement("div"); el.className = o.glass ? "spov glass" : "spov";
     fr = document.createElement("iframe"); fr.title = "special"; fr.setAttribute("aria-hidden", "true"); fr.tabIndex = -1;
     el.appendChild(fr); st.appendChild(el);
     let ended = false, ready = false;
-    const finish = () => { if (ended) return; ended = true; close(); try { o.onEnd(); } catch { /* */ } };
+    const finish = () => { if (ended) return; ended = true; close(); lastAt = Date.now(); try { o.onEnd(); } catch { /* */ } };
     onMsg = (e: MessageEvent) => {
       if (!fr || e.source !== fr.contentWindow || e.origin !== location.origin) return;
       const m = e.data; if (!m || m.sp !== 1) return;
@@ -118,11 +129,12 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       const s = c.state(); if (!s || s.dir !== "in" || s.tripId !== trip || s.arrived || !s.known) return;
       const st = pick();
       const free = !s.talking && !s.busy;
+      const gap = (ms: number) => Date.now() - lastAt > ms;
       // ① 乗ってすぐ: 名前が花びらから咲く (乗車のあいさつが終わってから。橋の BOOST と重ねない)
       if (!done.has(1)) {
         if (s.remainS < 50) { mark(1); return; }
         if (s.since > 6000 && free && s.bridgeClear(18)) {
-          mark(1); l1At = Date.now();
+          mark(1); lastAt = Date.now();
           if (lite()) { line(1, s); return; }
           let said = false;
           const sayOnce = () => { if (said) return; said = true; void c.say(spVoice(st, 1)); };
@@ -132,11 +144,46 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
         }
         return;
       }
-      // ② 遠くから来てくれてありがとう
+      prefetchWx(st);
+      // ⑦ 着陸の追跡 (便名があるときだけ。着陸の時刻がわかれば時刻も)
+      if (!done.has(7)) {
+        const fv = flightVars();
+        if (!fv.no || s.remainS < 60) { mark(7); return; }
+        if (gap(6000) && free && s.bridgeClear(20)) {
+          mark(7);
+          if (lite()) { line(7, s); return; }
+          let said = false; const say7 = () => { if (said) return; said = true; void c.say(spVoice(st, 7)); };
+          open("flight", "/cabin/air/sp-hud.html", { k: "flight", d: { no: fv.no, td: fv.td, from: st.hop?.code ?? c.info().from ?? "", fromName: st.hop?.name ?? "", km: st.hop?.km ?? 1000 }, cap: spCap(st, 7, s.lang, fv), ms: 8200 },
+            { onCue: (q) => { if (q === "v") say7(); }, onEnd: () => { if (!said) line(7, s); }, maxMs: 30000, glass: true });
+        }
+        return;
+      }
+      // ② 出発した街から大阪へ (地球の演出 + 「遠くから来てくれてありがとう」。出発の街がわからない組は声と字幕だけ)
       if (!done.has(2)) {
-        if (s.remainS < 40) { mark(2); return; }
-        if (Date.now() - l1At > 20000 && free && s.bridgeClear(16)) line(2, s);
-        return; // ③④ は ② のあと
+        if (s.remainS < 45) { mark(2); return; }
+        const globe = !!st.org && !lite();
+        if (gap(5000) && free && s.bridgeClear(globe ? 34 : 16)) {
+          if (!globe) { line(2, s); return; }
+          mark(2);
+          let said = false; const say2 = () => { if (said) return; said = true; void c.say(spVoice(st, 2)); };
+          open("globe", "/cabin/air/sp-scene.html?s=2", { s: 2, lang: s.lang, gnm: st.latin ?? "", org: st.org, cap: spCap(st, 2, s.lang) },
+            { onCue: (q) => { if (q === "s2") say2(); }, onEnd: () => { if (!said) line(2, s); }, maxMs: 36000 });
+        }
+        return;
+      }
+      // ⑧ 二つの街 (出発の街と泉佐野の時刻と気温)
+      if (st.org && st.lines[8] && !done.has(8)) {
+        if (s.remainS < 40) { mark(8); return; }
+        if (gap(4000) && free && s.bridgeClear(18)) {
+          mark(8);
+          if (lite()) { line(8, s); return; }
+          const now = Date.now(), hm = (off: number) => new Date(now + (9 + off) * 3600e3).toISOString().slice(11, 16);
+          const o = st.org, d = { a: { city: o.local, en: `${o.en.toUpperCase()} · ${o.cc}`, hm: hm(o.tz), t: wx?.a ?? null }, b: { city: "泉佐野", en: "IZUMISANO · JP", hm: hm(0), t: wx?.b ?? null }, km: o.km };
+          let said = false; const say8 = () => { if (said) return; said = true; void c.say(spVoice(st, 8)); };
+          open("cities", "/cabin/air/sp-hud.html", { k: "cities", d, cap: spCap(st, 8, s.lang), ms: 8300 },
+            { onCue: (q) => { if (q === "v") say8(); }, onEnd: () => { if (!said) line(8, s); }, maxMs: 30000, glass: true });
+        }
+        return;
       }
       // ③ 橋の手前 (BOOST の準備より前に話し終わるときだけ。間に合わなければ言わない)
       if (!done.has(3)) {
@@ -144,9 +191,30 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
         if (bi == null) mark(3);
         else if (free && bi > 12 && bi < 150) { line(3, s); return; }
       }
-      // ④ 部屋紹介 (と、そのあとの衛星リンク) が終わってから
-      if (!done.has(4) && !s.holoPending && !s.holoOn && s.holoEndAgo > 20000 && s.airSince > 8000 && free && s.remainS > 30 && s.bridgeClear(12)) line(4, s);
+      // ④ 部屋紹介 (と、そのあとの衛星リンク) が終わってから: お部屋の灯りを「いま」ともす (本物の行灯に 花あかり を送る)
+      if (!done.has(4) && !s.holoPending && !s.holoOn && s.holoEndAgo > 20000 && s.airSince > 8000 && free && s.remainS > 40 && s.bridgeClear(16)) {
+        if (lite()) { line(4, s); return; }
+        mark(4); mark(9);
+        const inf = c.info(), rk = inf.room?.kanji || inf.room?.en || "";
+        let saidA = false, saidB = false;
+        open("lantern", "/cabin/air/sp-hud.html", { k: "lantern", d: { room: rk, bld: inf.room?.building ?? "Crane Nest", car: "CRANE NEST" }, cap: spCap(st, 9, s.lang), cap2: spCap(st, 10, s.lang), ms: 2800, ms2: 3800 },
+          { onCue: (q) => { if (q === "a" && !saidA) { saidA = true; void c.say(spVoice(st, 9)); } if (q === "b" && !saidB) { saidB = true; mark(10); void c.say(spVoice(st, 10)); } }, onEnd: () => { if (!saidB) line(4, s); }, maxMs: 40000, glass: true });
+        // 本物の行灯に「花あかり」を送って、返事を演出に渡す (送迎の見本 demo では送らない)
+        const t0 = Date.now(), id = trip;
+        const ack = (ok: boolean) => send({ ack: ok, ms: Math.min(999, Date.now() - t0) });
+        if (id.startsWith("demo")) setTimeout(() => ack(true), 1600);
+        else void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "lights", trip: id, hana: true }) })
+          .then((r) => r.json()).then((j) => { fxLogNote(`sp lantern ${j?.ok ? "ok" : "ng"}`); ack(!!j?.ok); }).catch(() => ack(false));
+      }
     } catch { /* 送迎は止めない */ }
+  }
+
+  /** 二つの街の気温 (open-meteo。送迎画面の天気と同じところ)。取れなければ気温は出さない */
+  function prefetchWx(st: SpSet) {
+    if (!st.org || wxAt || lite()) return; wxAt = Date.now();
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 6000);
+    void fetch(`https://api.open-meteo.com/v1/forecast?latitude=${st.org.lat},34.383&longitude=${st.org.lng},135.323&current=temperature_2m`, { signal: ac.signal })
+      .then((r) => r.json()).then((j) => { const a = Array.isArray(j) ? j : [j]; const t = (x: any) => (typeof x?.current?.temperature_2m === "number" ? x.current.temperature_2m : null); wx = { a: t(a[0]), b: t(a[1]) }; }).catch(() => { wx = null; });
   }
 
   /** 着いた (お迎え)。演出を出したら true (呼んだ側はいつもの到着の声を流さない)。いつもの到着の画面はうしろで先に出ている */
@@ -158,12 +226,19 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       const st = pick(), inf = c.info(), say = (n: SpN) => { mark(n); void c.say(spVoice(st, n)); };
       if (lite()) { line(5, s); return true; }
       const b = /2/.test(inf.room?.building ?? "") ? 2 : inf.room ? 1 : 2;
-      const sub = done.has(4) ? null : spCap(st, 4, s.lang);
+      const sub = done.has(4) || done.has(9) ? null : spCap(st, 4, s.lang);
       const c5 = spCap(st, 5, s.lang);
       let said5 = false;
       const card = () => showCard(s, st, inf, b);
       open("arrive", `/cabin/air/sp-arrive.html?b=${b}`, { b, nm: st.card ?? inf.name ?? "", sn: st.call ?? (inf.name ?? "SPECIAL GUEST"), sub, cap: { a: c5.a, en: st.home, b: c5.b } },
-        { onCue: (q) => { if (q === "sub" && !done.has(4)) say(4); if (q === "cap" && !said5) { said5 = true; say(5); } }, onEnd: () => { if (!said5) { said5 = true; say(5); } setTimeout(card, 300); }, maxMs: 26000 });
+        { onCue: (q) => { if (q === "sub" && !done.has(4)) say(4); if (q === "cap" && !said5) { said5 = true; say(5); } }, onEnd: () => { if (!said5) { said5 = true; say(5); } setTimeout(zh, 300); }, maxMs: 26000 });
+      // 最後に中国語でひと言 (組に 11 があるときだけ) → 記念カード
+      const zh = () => {
+        const L = st.lines[11]; if (!L || !active() || trip !== s.tripId) { card(); return; }
+        let said = false;
+        open("zh", "/cabin/air/sp-hud.html", { k: "zh", d: { text: L.zh, sub: L.ja } },
+          { onCue: (q) => { if (q === "v" && !said) { said = true; mark(11); void c.say(spVoice(st, 11)); } }, onEnd: () => setTimeout(card, 300), maxMs: 14000, glass: true });
+      };
       return true;
     } catch { return false; }
   }
