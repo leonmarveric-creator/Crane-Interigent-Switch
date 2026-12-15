@@ -231,6 +231,15 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       .then((r) => r.json()).then((j) => { const a = Array.isArray(j) ? j : [j]; const t = (x: any) => (typeof x?.current?.temperature_2m === "number" ? x.current.temperature_2m : null); wx = { a: t(a[0]), b: t(a[1]) }; }).catch(() => { wx = null; });
   }
 
+  /** 乗ったとき (お迎え)。組に乗車のひと言 (14) があれば、いつもの乗車のあいさつの代わりに流して true */
+  function board(): boolean {
+    try {
+      if (!active() || !trip || done.has(14)) return false;
+      const s = c.state(); if (!s || s.dir !== "in") return false;
+      if (!pick().lines[14]) return false;
+      line(14, s); return true;
+    } catch { return false; }
+  }
   /** 着いた (お迎え)。演出を出したら true (呼んだ側はいつもの到着の声を流さない)。いつもの到着の画面はうしろで先に出ている */
   function arrive(): boolean {
     try {
@@ -243,28 +252,54 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       const sub = done.has(4) || done.has(9) ? null : spCap(st, 4, s.lang);
       const c5 = spCap(st, 5, s.lang);
       let said5 = false;
-      const card = () => showCard(s, st, inf, b);
+      type Rm = { id: string; kanji: string; en: string };
+      const card = (picked?: Rm | null) => showCard(s, st, inf, b, picked ?? null);
+      // お部屋を選ぶ (組が roomPick のときだけ): 選べるお部屋を先に聞いておく。2 つ以上あれば、中国語のひと言のあとに出す
+      let rooms: Rm[] | null = null; const id0 = trip;
+      if (st.roomPick && st.lines[15]) {
+        if (id0.startsWith("demo")) rooms = [{ id: "demo-hayashi", kanji: "林", en: "HAYASHI" }, { id: "demo-matsu", kanji: "松", en: "MATSU" }];
+        else void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "sprooms", trip: id0 }) })
+          .then((r) => r.json()).then((j) => { if (j?.ok && Array.isArray(j.rooms)) rooms = j.rooms.filter((x: any) => x && typeof x.id === "string").slice(0, 4); fxLogNote(`sp rooms ${rooms?.length ?? "ng"}`); }).catch(() => { /* 出さない */ });
+      }
+      const roomPick = (next: (picked?: Rm | null) => void) => {
+        try {
+          if (!rooms || rooms.length < 2 || !active() || trip !== s.tripId) { next(null); return; }
+          const list = rooms; let picked: Rm | null = null, saidV = false, saidG = false, asked = false;
+          open("room", "/cabin/air/sp-room.html", { rooms: list, cap: spCap(st, 15, s.lang), cap2: spCap(st, 16, s.lang) },
+            { onCue: (q) => {
+              if (q === "v" && !saidV) { saidV = true; mark(15); void c.say(spVoice(st, 15)); }
+              else if (q === "g" && !saidG) { saidG = true; mark(16); void c.say(spVoice(st, 16)); }
+              else if (q.startsWith("pick:") && !asked) {
+                const rm = list.find((x) => x.id === q.slice(5)); if (!rm) return;
+                asked = true; picked = rm; fxLogNote(`sp room ${rm.en}`);
+                if (id0.startsWith("demo")) setTimeout(() => send({ ack: true }), 1500);
+                else void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "sproom", trip: id0, room: rm.id }) })
+                  .then((r) => r.json()).then((j) => { fxLogNote(`sp galaxy ${j?.ok ? "ok" : "ng"}`); send({ ack: !!j?.ok }); }).catch(() => send({ ack: false }));
+              }
+            }, onEnd: () => setTimeout(() => next(picked), 300), maxMs: 150000 });
+        } catch { next(null); }
+      };
       open("arrive", `/cabin/air/sp-arrive.html?b=${b}`, { b, nm: st.card ?? inf.name ?? "", sn: st.call ?? (inf.name ?? "SPECIAL GUEST"), sub, cap: { a: c5.a, en: st.home, b: c5.b } },
         { onCue: (q) => { if (q === "sub" && !done.has(4)) say(4); if (q === "cap" && !said5) { said5 = true; say(5); } }, onEnd: () => { if (!said5) { said5 = true; say(5); } setTimeout(zh, 300); }, maxMs: 26000 });
       // 最後に中国語でひと言 (組に 11 があるときだけ) → 記念カード
       const zh = () => {
-        const L = st.lines[11]; if (!L || !active() || trip !== s.tripId) { card(); return; }
+        const L = st.lines[11]; if (!L || !active() || trip !== s.tripId) { roomPick(card); return; }
         let said = false;
         open("zh", "/cabin/air/sp-hud.html", { k: "zh", d: { text: L.zh, sub: st.cap === "zh" ? L.en : L.ja } },
-          { onCue: (q) => { if (q === "v" && !said) { said = true; mark(11); void c.say(spVoice(st, 11)); } }, onEnd: () => setTimeout(card, 300), maxMs: 14000, glass: true });
+          { onCue: (q) => { if (q === "v" && !said) { said = true; mark(11); void c.say(spVoice(st, 11)); } }, onEnd: () => setTimeout(() => roomPick(card), 300), maxMs: 14000, glass: true });
       };
       return true;
     } catch { return false; }
   }
   /** 旅の記念カード (QR = ゲストのスマホで同じカード) */
-  function showCard(s: SpState, st: SpSet, inf: SpInfo, b: number) {
+  function showCard(s: SpState, st: SpSet, inf: SpInfo, b: number, picked: { kanji: string; en: string } | null = null) {
     try {
       if (!active() || trip !== s.tripId) return;
       const L = spCardLabels(st.cap ?? s.lang), d = new Date(Date.now() + 9 * 3600e3), p = (n: number) => String(n).padStart(2, "0");
       const when = `${d.getUTCFullYear()}.${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())}　${p(d.getUTCHours())}:${p(d.getUTCMinutes())} ${L.arrive}`;
       const route = st.route ?? (inf.from ? `${inf.from} → OSAKA` : null);
       const bld = inf.room?.building || (b === 2 ? "Crane Nest 2" : "Crane Nest");
-      const rows: [string, string | null][] = [[L.date, when], [L.flight, inf.flight || st.flight || null], [L.route, route], [L.room, inf.room ? `${bld} · ${inf.room.kanji || inf.room.en}` : bld]];
+      const rows: [string, string | null][] = [[L.date, when], [L.flight, inf.flight || st.flight || null], [L.route, route], [L.room, picked ? `${bld} · ${picked.kanji || picked.en}` : inf.room ? `${bld} · ${inf.room.kanji || inf.room.en}` : bld]];
       const url = trip.startsWith("demo") ? `${location.origin}/night/demo` : `${location.origin}/night/${trip}`;
       let said = false; const say6 = () => { if (said) return; said = true; mark(6); void c.say(spVoice(st, 6)); };
       void QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#1a1236", light: "#ffffff" } }).catch(() => null).then((qr) => {
@@ -275,6 +310,6 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   }
   const placeLabel = (k: string) => ({ kix: "KIX", kix2: "KIX T2", rinku: "RINKU", r833: "RINKU", hineno: "HINENO" } as Record<string, string>)[k] ?? "KIX";
 
-  return { reset, tick, arrive, stop, on: () => !!el, capOn: () => !!capEl?.classList.contains("on") };
+  return { reset, tick, board, arrive, stop, on: () => !!el, capOn: () => !!capEl?.classList.contains("on") };
 }
 export type Special = ReturnType<typeof createSpecial>;

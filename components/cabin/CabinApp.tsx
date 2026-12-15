@@ -485,7 +485,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           return;
         }
         if (dh?.on()) dh.hide();
-        if (first) { setInTrip(true); setMenu(false); await e.start(t, j.room); phoneAt.current = ""; if (own.current && Date.now() - own.current.t < OWN_FRESH_MS) e.feed(own.current.ll, own.current.kmh, "ipad"); }
+        if (first) { setInTrip(true); setMenu(false); e.setGuest(j.gi ?? null); /* ✿ 乗車のひと言が声の組を選べるように、先に渡す */ await e.start(t, j.room); phoneAt.current = ""; if (own.current && Date.now() - own.current.t < OWN_FRESH_MS) e.feed(own.current.ll, own.current.kmh, "ipad"); }
         // iPad の GPS が新しくなければ、お父さんのスマホの位置で
         const ownFresh = own.current && Date.now() - own.current.t < OWN_FRESH_MS;
         if (!ownFresh && t.phone && Date.now() - rtx.current.posAt > 6000 && t.phone.at !== phoneAt.current && Date.now() - Date.parse(t.phone.at) < 30000) {
@@ -649,6 +649,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     const room = rooms.find((r) => r.photo) ?? rooms[0] ?? null;
     const t: CabinTrip = { id: "demo-" + Date.now(), deviceId: null, resId: null, dir, placeKey, placeName: null, placeLL: null, roomId: room?.id ?? null, lang: "zh", ac: acModeFor(Date.now()), startedAt: new Date().toISOString(), phone: null, np: null, cmd: null, npReady: true, aiQuiet: false, voiceSeen: null, phase: "guest", aiCmd: null };
     tripRef.current = t; setInTrip(true);
+    if (TEST_BLOOM) { setCabBloom(true, root.current?.querySelector(".stage") as HTMLElement | null, { name: "袁心一" }); e.setGuest({ name: "袁心一", flight: "MU729", pax: 1, from: null, landed: new Date(Date.now() - 40 * 60e3).toISOString() }); } // 確認用: 乗車のひと言も夜桜の組で (始める前に渡す)
     await e.start(t, room); setTimeout(() => e.demo(), 2500);
     if (TEST_BLOOM) { setCabBloom(true, root.current?.querySelector(".stage") as HTMLElement | null, { name: "袁心一" }); e.setGuest({ name: "袁心一", flight: "MU729", pax: 1, from: null, landed: new Date(Date.now() - 40 * 60e3).toISOString() }); } // 確認用: すぐ夜桜に (待機中の問い合わせは間があくので)。名前入りの演出も
   }

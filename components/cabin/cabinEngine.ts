@@ -1268,7 +1268,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (done0.go) $("sweep").classList.add("on");
     else if (depS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); void depart(t.id, depS, departPending!); } // お見送り: 忘れ物チェック → 出発のホログラム (出発のセリフはその中で)
     else if (pickS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); ai.departDone(); const id = t.id, pending = pickupPending!; pickupTimer = setTimeout(() => startPickup(id, pickS, pending), 1500); } // お迎え: 1 号車の乗車演出
-    else { linkS(); void say(goKey); $("sweep").classList.add("on"); markDone({ go: true }); }
+    else { linkS(); if (!(t.dir === "in" && sp?.board())) void say(goKey); $("sweep").classList.add("on"); markDone({ go: true }); } // ✿ スペシャル: 組に乗車のひと言があれば、いつものあいさつの代わりに
     slDone = !!done0.sl; slNext = null; slPending = false; wcDone = !!done0.wc; wcWant = null; wcOn = false;
     cqOff(); holoQr = t.dir === "in" && !done0.holo && !!cabinHoloOf(r); if (t.dir === "in" && !holoQr) T_(20000, () => cqShow()); // 🛎 コンシェルジュの QR (乗車のあいさつのあと。部屋紹介があるときは、その終わったあと)
     T_(3000, rcarOn); sky.mount();
