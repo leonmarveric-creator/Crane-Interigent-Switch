@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { toCabinRoom } from "@/lib/cabinData";
-import { spSetFor, spCardLabels } from "@/lib/cabinSpecialLines";
+import { spSetFor, spSetById, spCardLabels } from "@/lib/cabinSpecialLines";
 
 /**
  * ✿ スペシャルゲスト「夜桜」: 旅の記念カード (ゲストのスマホ用)。車内 iPad の記念カードの QR から開く。
@@ -21,11 +21,15 @@ async function load(id: string): Promise<Card | null> {
   if (id === "demo") return { nm: "SPECIAL GUEST", lang: "zh", when: jst(Date.now(), "抵达"), flight: "MU 000", route: "SHANGHAI → OSAKA", room: "Crane Nest 2 · 松", bld: "Crane Nest 2", from: "KIX" };
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { data: t } = await supabaseAdmin.from("cabin_trips").select("reservation_id, room_id, direction, place_key, guest_lang, started_at, ended_at").eq("id", id).maybeSingle();
-  if (!t || (t as any).direction !== "in" || !(t as any).reservation_id) return null;
-  const { data: r } = await supabaseAdmin.from("reservations").select("*").eq("id", (t as any).reservation_id).maybeSingle();
-  if (!r || (r as any).special_theme !== "bloom") return null;
-  const name = ((r as any).entrance_name || (r as any).guest_name || "") as string;
-  const set = spSetFor(name), lang = String((t as any).guest_lang || "zh"), L = spCardLabels(lang);
+  if (!t || (t as any).direction !== "in") return null;
+  // スマホの「✿ スペシャル」ボタンで ON にした送迎 (cabin_trips.done.sp)。予約に ✿ が無くても・予約とつながっていなくても出す
+  const { data: td } = await supabaseAdmin.from("cabin_trips").select("done").eq("id", id).maybeSingle().then((x) => x, () => ({ data: null } as any));
+  const forced = spSetById(typeof (td as any)?.done?.sp === "string" ? (td as any).done.sp : null);
+  const { data: r0 } = (t as any).reservation_id ? await supabaseAdmin.from("reservations").select("*").eq("id", (t as any).reservation_id).maybeSingle() : { data: null };
+  const r: any = r0 ?? {};
+  if (!forced && r.special_theme !== "bloom") return null;
+  const name = (r.entrance_name || r.guest_name || "") as string;
+  const set = forced ?? spSetFor(name), lang = set.cap ?? String((t as any).guest_lang || "zh"), L = spCardLabels(lang);
   let room = "Crane Nest", bld = "Crane Nest";
   if ((t as any).room_id) {
     const { data: rm } = await supabaseAdmin.from("rooms").select("*").eq("id", (t as any).room_id).maybeSingle();
@@ -33,7 +37,7 @@ async function load(id: string): Promise<Card | null> {
   }
   const end = (t as any).ended_at ? Date.parse((t as any).ended_at) - 120000 : Date.now();
   const from = (r as any).flight_info?.from;
-  return { nm: set.card ?? (name || "SPECIAL GUEST"), lang, when: jst(end, L.arrive), flight: (r as any).flight_no || null, route: set.route ?? (typeof from === "string" ? `${from} → OSAKA` : null), room, bld, from: PLACE[String((t as any).place_key)] ?? "KIX" };
+  return { nm: set.card ?? (name || "SPECIAL GUEST"), lang, when: jst(end, L.arrive), flight: (r as any).flight_no || set.flight || null, route: set.route ?? (typeof from === "string" ? `${from} → OSAKA` : null), room, bld, from: PLACE[String((t as any).place_key)] ?? "KIX" };
 }
 
 const ROUTE = "M40 250 C 90 238, 120 226, 160 214 S 230 196, 254 172 S 300 118, 330 100 S 400 76, 440 58";
