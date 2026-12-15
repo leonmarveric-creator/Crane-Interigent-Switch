@@ -427,8 +427,8 @@ export function BoostPick({ initial, t }: { initial: string; t: T }) {
   );
 }
 
-export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, ui }: {
-  ui: "zh" | "ja"; open: boolean; onClose: () => void; res: DRes | null; dir0: "in" | "out"; data: DriverData; cab: Cabin; t: T; roomName: (id: string) => string;
+export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, ui, sp0 }: {
+  sp0?: string | null; ui: "zh" | "ja"; open: boolean; onClose: () => void; res: DRes | null; dir0: "in" | "out"; data: DriverData; cab: Cabin; t: T; roomName: (id: string) => string;
 }) {
   const devs = data.cabin.devices;
   const [dev, setDev] = useState<string | null>(null);
@@ -452,7 +452,7 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
     const pk = drop?.dest ? placeFromText(drop.dest, drop.terminal) : placeFromText(res?.pickupPlace ?? null, res?.flightInfo?.terminal ?? null);
     setPlace(pk ?? (res?.flightNo ? "kix" : "kix")); setOther(null); setHits([]); setQ(pk === null && res?.pickupPlace ? res.pickupPlace : "");
     setRoomId(res?.roomId ?? data.rooms[0]?.id ?? null);
-    setLang(res?.lang ?? "zh"); setAc(acModeFor(Date.now())); setSp(null);
+    setLang(res?.lang ?? "zh"); setAc(acModeFor(Date.now())); setSp(dir0 === "in" ? sp0 ?? null : null);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const search = async () => {
@@ -1005,8 +1005,8 @@ function PhotoEditor({ room, t, toast, onClose, onSaved }: { room: CabinRoom; t:
 
 /** 予約 → 出発のシートを開くときの初期値 (テスト用にも使う) */
 export function useCabinSheet() {
-  const [s, setS] = useState<{ res: DRes | null; dir: "in" | "out" } | null>(null);
-  return useMemo(() => ({ state: s, open: (res: DRes | null, dir: "in" | "out") => { sfx.blip(); setS({ res, dir }); }, close: () => setS(null) }), [s]);
+  const [s, setS] = useState<{ res: DRes | null; dir: "in" | "out"; sp?: string | null } | null>(null);
+  return useMemo(() => ({ state: s, open: (res: DRes | null, dir: "in" | "out", sp?: string | null) => { sfx.blip(); setS({ res, dir, sp: sp ?? null }); }, close: () => setS(null) }), [s]); // sp = ✿ スペシャルを選んだ状態で開く
 }
 
 

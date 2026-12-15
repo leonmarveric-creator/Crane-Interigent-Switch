@@ -25,6 +25,7 @@ import {
   driverSavePlaces, driverSaveSettings, driverResolveAlert, driverAllOff,
 } from "@/app/driver/actions";
 import { useDriverMusic, MusicPlayer, MusicSheet, MusicAdmin, MusicFull, useMusicFull, type MLang } from "@/components/driver/DriverMusic";
+import { SP_SETS } from "@/lib/cabinSpecialLines";
 import { useCabin, useCabinSheet, CabinSheet, CabinBar, CabinSettings, PhoneSave, HoloQPick } from "@/components/driver/DriverCabin";
 import { PLACES, acModeFor, placeFromText, type PlaceKey } from "@/lib/cabinGeo";
 import { toCountryCode } from "@/lib/countryCode";
@@ -638,7 +639,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
           <button className="sg-man" onClick={() => { sfx.tick(); cabS.open(null, "in"); }}>＋ {t("予約にない送迎")}</button>
           <a className="sg-full" href="/driver">{t("いつもの画面（HIROSHI DRIVE）へ")} ›</a>
         </div>
-        <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
+        <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} sp0={cabS.state?.sp ?? null} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
         <CabinBar cab={cab} data={data} t={t} ui={lang} music={music} />
         <MusicFull m={music} t={t} full={full} />
         {nearEl}{liveEl}
@@ -913,6 +914,13 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
         <div className="page">
           <div className="wrap top">
             <div className="sec">SETTINGS</div>
+            {/* ✿ スペシャルモード (夜桜): ここからお迎えを始める (出発の画面が ✿ を選んだ状態で開く) */}
+            <div className="card" style={{ borderColor: "rgba(255,190,210,.6)" }}>
+              <div className="ctitle">✿ {t("スペシャルモード")}</div>
+              <p className="note">{t("特別なゲストのお迎えを、夜桜の演出で始めます。押すと出発の画面が開きます。")}</p>
+              {SP_SETS.filter((x) => x.match).map((x) => <button key={x.id} className="btn main" style={{ width: "100%", minHeight: 56, marginTop: 8, fontSize: 17, background: "linear-gradient(135deg,#ff9fbd,#c86a94)", color: "#fff", border: 0 }} onClick={() => cabS.open(null, "in", x.id)}>✿ {x.label}</button>)}
+              <button className="btn" style={{ width: "100%", minHeight: 48, marginTop: 8 }} onClick={() => cabS.open(null, "in", "any")}>✿ {t("お名前なし")}</button>
+            </div>
             <div className="card">
               <div className="ctitle">🌐 语言 / 言語</div>
               <div className="segsw small"><button className={lang === "zh" ? "on" : ""} onClick={() => setUiLang("zh")}>简体中文</button><button className={lang === "ja" ? "on" : ""} onClick={() => setUiLang("ja")}>日本語</button></div>
@@ -1032,7 +1040,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
 
       <MusicSheet m={music} t={t} open={musicOpen} onClose={() => setMusicOpen(false)} autoLang={autoLang} autoWho={autoWho} onAdmin={() => { setMusicOpen(false); setPage("set"); setTimeout(() => document.getElementById("musicAdmin")?.scrollIntoView({ behavior: "smooth" }), 100); }} />
       <MusicFull m={music} t={t} full={full} />
-      <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
+      <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} sp0={cabS.state?.sp ?? null} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
       <CabinBar cab={cab} data={data} t={t} ui={lang} music={music} />
       {nearEl}{liveEl}
       <div className={`toast ${toastMsg ? "show" : ""}`}>{toastMsg}</div>
