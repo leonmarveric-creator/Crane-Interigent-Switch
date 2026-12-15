@@ -177,9 +177,10 @@ let li=0;setInterval(()=>{li=(li+1)%LINES.length;$("sZh").style.opacity=0;$("sJa
 const LY=["♪ — tonight is yours —","♪ 夜桜の道を、あなたと","♪ — Crane Nest 2 —"];let ly=0;setInterval(()=>{const e=$("lyr");e.style.opacity=0;setTimeout(()=>{e.textContent=LY[ly=(ly+1)%LY.length];e.style.opacity=1},600)},4800);
 const NX=[[0,"即将通过天空之门大桥，大阪湾的夜景很美。"],[.35,"正在经过临空城。"],[.6,"已为您点亮房间的花灯。"],[.85,"马上就到 Crane Nest 2 了 🌸"]];
 // ---- 場面 ----
-setTimeout(()=>{$("ovW").classList.add("on");burst=70},300);setTimeout(()=>$("ovW").classList.remove("on"),4600);
+const BG=/[?&]bg=1/.test(location.search); /* bg=1: シミュレーションの背景 (重ねる見出しは出さない・ゆっくり走る) */
+if(!BG){setTimeout(()=>{$("ovW").classList.add("on");burst=70},300);setTimeout(()=>$("ovW").classList.remove("on"),4600);}
 setTimeout(()=>{const e=$("rWa");e.classList.add("on");e.innerHTML="<i></i>花灯 · 已点亮";burst=16},14000);
-const ARR=26500;setTimeout(()=>{$("ovA").classList.add("on");burst=90},ARR);
+const ARR=BG?115000:26500;if(!BG)setTimeout(()=>{$("ovA").classList.add("on");burst=90},ARR);
 const t0=performance.now();
 (function loop(now){requestAnimationFrame(loop);const t=now-t0;
  // 空
