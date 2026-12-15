@@ -191,6 +191,20 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
         if (bi == null) mark(3);
         else if (free && bi > 12 && bi < 150) { line(3, s); return; }
       }
+      // ⑫ 今夜の月 (出発の街がわかる組だけ・iPad だけ): 本物の月の形と方角。月が泉佐野の空にあれば 12「西を見て」、沈んでいれば 13「でも天津ではまだ輝いている」
+      //    待たせない: 条件がそろわなければ次へ (橋の手前の声・灯りを先に)。部屋紹介の最中は出さない
+      if (st.org && st.lines[12] && !done.has(12)) {
+        if (lite() || s.remainS < 50) { mark(12); mark(13); }
+        else if (gap(5000) && free && !s.holoOn && (done.has(4) || s.remainS > 90)
+          && (s.bridgeIn() != null ? s.bridgeClear(30) /* 橋の手前: BOOST までに終わるときだけ */ : !s.holoPending && s.holoEndAgo > 20000 && s.airSince > 8000 && s.bridgeClear(16) /* 橋のあと: 部屋紹介・衛星リンクのあと */)) {
+          mark(12); mark(13);
+          let said = false; const sayM = (n: SpN) => { if (said) return; said = true; void c.say(spVoice(st, n)); };
+          open("moon", "/cabin/air/sp-moon.html", { cap: { up: spCap(st, 12, s.lang), set: spCap(st, 13, s.lang) }, org: [st.org.lat, st.org.lng] },
+            { onCue: (q) => { if (q === "up") sayM(12); else if (q === "set") sayM(13); }, onEnd: () => { /* 読み込めなければ何も言わない */ }, maxMs: 32000, glass: true });
+          fxLogNote(`sp moon ${st.id}`);
+          return;
+        }
+      }
       // ④ 部屋紹介 (と、そのあとの衛星リンク) が終わってから: お部屋の灯りを「いま」ともす (本物の行灯に 花あかり を送る)
       if (!done.has(4) && !s.holoPending && !s.holoOn && s.holoEndAgo > 20000 && s.airSince > 8000 && free && s.remainS > 40 && s.bridgeClear(16)) {
         if (lite()) { line(4, s); return; }
