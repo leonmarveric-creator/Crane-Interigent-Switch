@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStaff } from "@/lib/staffAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { activeTrip, cabinRoomById, cabinTrackById, toCabinDevice } from "@/lib/cabinData";
+import { activeTrip, cabinRoomById, cabinTrackById, toCabinDevice, toCabinRoom } from "@/lib/cabinData";
 import { cleanCmd } from "@/lib/cabinMusic";
 import { executeDeviceAction, logDevice } from "@/lib/deviceControl";
 import { boardTrip } from "@/lib/cabinRoomPrep";
@@ -150,6 +150,33 @@ export async function POST(req: NextRequest) {
     const r = await executeDeviceAction(room, action, "Cabin iPad").catch(() => ({ ok: false }));
     await logDevice({ room_id: room.id, action, source: "admin", success: r.ok }).catch(() => {});
     return J({ ok: r.ok });
+  }
+  // ✿ スペシャル: 着いたときに iPad でお部屋を選ぶ (Crane Nest 2 の、ギャラクシーがあって今夜あいているお部屋) → 選んだお部屋のギャラクシーをつける
+  //   sprooms = 選べるお部屋の一覧 / sproom = 選んだ (room = rooms.id)。✿ スペシャルの送迎 (予約の ✿ か、スマホのボタン) のお迎えだけ
+  if ((b.op === "sprooms" || b.op === "sproom") && isId(b.trip)) {
+    try {
+      const { data: t } = await supabaseAdmin.from("cabin_trips").select("*").eq("id", b.trip).maybeSingle();
+      if (!t || (t as any).status !== "active" || (t as any).direction !== "in") return J({ ok: false, error: "NO_TRIP" });
+      let spOn = typeof (t as any).done?.sp === "string";
+      if (!spOn && (t as any).reservation_id) { const { data: rs } = await supabaseAdmin.from("reservations").select("special_theme").eq("id", (t as any).reservation_id).maybeSingle(); spOn = (rs as any)?.special_theme === "bloom"; }
+      if (!spOn) return J({ ok: false, error: "NOT_SPECIAL" });
+      const { data: all } = await supabaseAdmin.from("rooms").select("*");
+      const cand = ((all ?? []) as any[]).filter((r) => r.is_active !== false && r.switchbot_galaxy_device_id && /2/.test(String(r.building || "")));
+      // ほかの予約が入っているお部屋は出さない (いま〜明日の朝に重なる予約。この送迎の予約は別)
+      const now = Date.now(), ids = cand.map((r) => r.id);
+      const { data: busy } = ids.length ? await supabaseAdmin.from("reservations").select("id, room_id").in("room_id", ids).eq("status", "active").lt("check_in", new Date(now + 12 * 3600e3).toISOString()).gt("check_out", new Date(now).toISOString()) : { data: [] as any[] };
+      const taken = new Set(((busy ?? []) as any[]).filter((x) => x.id !== (t as any).reservation_id).map((x) => x.room_id));
+      const free = cand.filter((r) => !taken.has(r.id));
+      if (b.op === "sprooms") return J({ ok: true, rooms: free.map((r) => { const c = toCabinRoom(r); return { id: r.id, kanji: c.kanji, en: c.en }; }) });
+      const room = free.find((r) => r.id === b.room);
+      if (!room) return J({ ok: false, error: "NO_ROOM" });
+      const r = await executeDeviceAction(room, "galaxy_on", "Cabin iPad").catch(() => ({ ok: false }));
+      await logDevice({ room_id: room.id, action: "galaxy_on", source: "admin", success: r.ok }).catch(() => {});
+      // 記念カード (ゲストのスマホ) にも選んだお部屋を出す
+      { const cur: any = (t as any).done && typeof (t as any).done === "object" ? (t as any).done : {}; await supabaseAdmin.from("cabin_trips").update({ done: { ...cur, sproom: room.id } }).eq("id", b.trip).then(() => null, () => null); }
+      const c = toCabinRoom(room);
+      return J({ ok: r.ok, room: { id: room.id, kanji: c.kanji, en: c.en, building: c.building } });
+    } catch { return J({ ok: false, error: "ERR" }); }
   }
   if (b.op === "cmd" && isId(b.trip)) {
     const cmd = cleanCmd(b.c, b.v); if (!cmd) return J({ ok: false, error: "BAD_CMD" }, 400);
