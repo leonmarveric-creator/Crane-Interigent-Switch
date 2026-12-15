@@ -266,6 +266,9 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
   const seenPrep = useRef(0);
   const showPrep = useCallback((p: RoomPrep) => {
     if (p.n <= seenPrep.current) return Promise.resolve(); seenPrep.current = p.n;
+    // 落ちて開き直したあとに、同じ「お部屋の自動 ON」の演出をもう一度流さない (立て直しと重なって、また落ちていた)。お知らせの帯だけ出す
+    let again = false; try { again = localStorage.getItem("drvPrepSeen") === String(p.n); localStorage.setItem("drvPrepSeen", String(p.n)); } catch { /* ignore */ }
+    if (again) { setPrep(p); return Promise.resolve(); }
     setPrep(p); sfx.chord(); vib([40, 60, 40]);
     // 画面いっぱいの自動 ON の演出
     return p.ok ? roomFx("on", auto.current?.roomKey ?? "room", p.room, ["ac"]) : Promise.resolve();
