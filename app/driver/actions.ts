@@ -228,6 +228,8 @@ export async function cabinStart(v: {
   placeLL: [number, number] | null; roomId: string | null; lang: string; ac: "cool" | "heat" | "none";
   /** お迎えは「回送」(迎えに行く途中) から始める。ゲストが乗ったら cabinBoard */
   phase?: "dead" | "guest";
+  /** ✿ スペシャルモード (夜桜) で始める: 声の組の id (出発の画面で選ぶ。お迎えだけ) */
+  sp?: string | null;
 }): Promise<R<{ trip: CabinTrip }>> {
   const g = guard(); if (g) return g;
   if (!/^(kix|kix2|rinku|r833|hineno|other)$/.test(v.placeKey)) return fail("BAD_PLACE");
@@ -248,6 +250,11 @@ export async function cabinStart(v: {
   if (ins.error && /phase/.test(ins.error.message)) { delete row.phase; ins = await supabaseAdmin.from("cabin_trips").insert(row).select("*").single(); }
   const { data, error } = ins;
   if (error || !data) return fail(error?.message || "INSERT");
+  // ✿ スペシャルで出発: この送迎に印を付ける (cabin_trips.done.sp)。付けられなくても送迎は始める (あとから送迎バーの ✿ でも付けられる)
+  if (v.dir !== "out" && typeof v.sp === "string" && /^[a-z0-9]{1,20}$/.test(v.sp)) {
+    const up = await supabaseAdmin.from("cabin_trips").update({ done: { sp: v.sp } }).eq("id", (data as any).id).then((x) => x, () => ({ error: { message: "ERR" } } as any));
+    if (!up.error) (data as any).done = { sp: v.sp };
+  }
   return { ok: true, trip: toCabinTrip(data) };
 }
 /** ゲスト乗車: 回送 → ゲストが乗っている (iPad がゲスト用の画面に切り替わる) */
