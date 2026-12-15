@@ -1184,12 +1184,20 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let departPending: object | null = null;
   let pickupPending: object | null = null;
   let pickupTimer: ReturnType<typeof setTimeout> | undefined;
-  function startPickup(id: string, s: string, pending: object) {
+  function startPickup(id: string, s: string, pending: object, tries = 0) {
+    let keep = false;
     try {
       if (trip?.id !== id || pickupPending !== pending || arrived || air.on()) return;
+      // スマホだけ: 乗車の瞬間は HIROSHI DRIVE 側の「お部屋の自動 ON」の演出・送迎画面の立ち上げ・音楽の切り替えが重なる (ここで iPhone が落ちていた)。
+      //   お部屋の演出が終わって 8 秒たつまで・落ちた直後の休みの間は待つ。40 秒待っても空かない / 3D を止めている (2 回落ちた) → 演出は出さずに、声だけ
+      const W = window as any;
+      if (W.__CAB_LITE && (W.__CAB_HQ === "off" || W.__CAB_RFX || Date.now() - (Number(W.__CAB_RFXEND) || 0) < 8000 || Date.now() < (Number(W.__CAB_COOL) || 0))) {
+        if (W.__CAB_HQ !== "off" && tries < 20) { keep = true; pickupTimer = setTimeout(() => startPickup(id, s, pending, tries + 1), 2000); return; }
+        fxLogNote("pickup: voice only"); if (!sp?.board()) void say(goKey); return;
+      }
       holo.stop();
       air.pickup({ m: "home", s, room: room ? `${room.kanji} ${room.en}`.trim() : null, ac: trip.ac, min: baseMin, hum: aiHumor });
-    } finally { if (pickupPending === pending) pickupPending = null; }
+    } finally { if (!keep && pickupPending === pending) pickupPending = null; }
   }
   async function depart(id: string, s: "dep_t1" | "dep_t2" | "dep_r" | "dep_h", pending: object) {
     /** 出発の演出が終わったら、ASTRAEA が旅立ちモード (ゲストのスマホのコンシェルジュ) を知らせる。予約に紐づいた送迎だけ */
@@ -1258,6 +1266,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     ($("etaM").firstChild as Text).textContent = String(baseMin); setText("km", T.km.replace("{k}", (R.total / 1000).toFixed(1)));
     // 引き継ぎ (iPad ⇄ スマホ): もう済んだ案内・あいさつ・演出は繰り返さない
     done0 = t.done ?? {}; (done0.poi ?? []).forEach((k) => hit.add(k as PoiKey));
+    // スマホだけ: 送迎の途中で開き直した (落ちた・iPhone が片づけた) → 60 秒は地図と声だけで立て直す (立ち上げと 3D を重ねない。開き直して数秒でまた落ちていた)
+    { const W = window as any; if (W.__CAB_LITE && done0.go) W.__CAB_COOL = Math.max(Number(W.__CAB_COOL) || 0, Date.now() + 60000); }
     const depS = t.dir === "out" && arriveNew() ? DEP_SCENE[t.placeKey] : undefined;
     const pickS = t.dir === "in" && air.pickMode() === "unit01" ? PICK_S[t.placeKey] : undefined;
     departPending = depS && !done0.go ? {} : null; // 出発演出が始まる前はスマホの走行用 3D を作らない
@@ -1267,7 +1277,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     // 出発の演出
     if (done0.go) $("sweep").classList.add("on");
     else if (depS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); void depart(t.id, depS, departPending!); } // お見送り: 忘れ物チェック → 出発のホログラム (出発のセリフはその中で)
-    else if (pickS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); ai.departDone(); const id = t.id, pending = pickupPending!; pickupTimer = setTimeout(() => startPickup(id, pickS, pending), 1500); } // お迎え: 1 号車の乗車演出
+    else if (pickS) { linkS(); $("sweep").classList.add("on"); markDone({ go: true }); ai.departDone(); const id = t.id, pending = pickupPending!; pickupTimer = setTimeout(() => startPickup(id, pickS, pending), (window as any).__CAB_LITE ? 4000 : 1500); } // スマホだけ: お部屋の演出の合図が届くのを待ってから // お迎え: 1 号車の乗車演出
     else { linkS(); if (!(t.dir === "in" && sp?.board())) void say(goKey); $("sweep").classList.add("on"); markDone({ go: true }); } // ✿ スペシャル: 組に乗車のひと言があれば、いつものあいさつの代わりに
     slDone = !!done0.sl; slNext = null; slPending = false; wcDone = !!done0.wc; wcWant = null; wcOn = false;
     cqOff(); holoQr = t.dir === "in" && !done0.holo && !!cabinHoloOf(r); if (t.dir === "in" && !holoQr) T_(20000, () => cqShow()); // 🛎 コンシェルジュの QR (乗車のあいさつのあと。部屋紹介があるときは、その終わったあと)

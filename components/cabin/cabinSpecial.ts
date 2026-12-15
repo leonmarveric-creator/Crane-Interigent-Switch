@@ -43,6 +43,8 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   let wx: { a: number | null; b: number | null } | null = null, wxAt = 0; // 二つの街の気温 (出発の街 / 泉佐野)
   let el: HTMLDivElement | null = null, fr: HTMLIFrameElement | null = null, timers: ReturnType<typeof setTimeout>[] = [], onMsg: ((e: MessageEvent) => void) | null = null, cur = "";
   let capEl: HTMLDivElement | null = null, capT: ReturnType<typeof setTimeout> | undefined;
+  type Rm = { id: string; kanji: string; en: string };
+  let roomsList: Rm[] | null = null, roomsAt = 0, warmed = false; // 着いたときに選ぶお部屋 (走っている間に聞いておく) / 演出のページを先に読んだか
   const W = () => window as any;
   const active = () => { try { return !!W().__CAB_BLOOM; } catch { return false; } };
   const lite = () => !!W().__CAB_LITE;
@@ -51,7 +53,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   const mark = (n: number) => { done.add(n); save(); };
 
   function reset(id: string | null) {
-    stop(); trip = id ?? ""; set = null; lastAt = 0; quietUntil = 0; done = new Set(); wx = null; wxAt = 0;
+    stop(); trip = id ?? ""; set = null; lastAt = 0; quietUntil = 0; done = new Set(); wx = null; wxAt = 0; roomsList = null; roomsAt = 0; warmed = false;
     if (!id) return;
     try { const a = JSON.parse(localStorage.getItem(key()) || "[]"); if (Array.isArray(a)) a.forEach((n) => typeof n === "number" && done.add(n)); } catch { /* */ }
   }
@@ -144,7 +146,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
         }
         return;
       }
-      prefetchWx(st);
+      prefetchWx(st); loadRooms(st); warm(/2/.test(c.info().room?.building ?? "") ? 2 : c.info().room ? 1 : 2);
       // ⑦ 着陸の追跡 (便名があるときだけ。着陸の時刻がわかれば時刻も)
       if (!done.has(7)) {
         const fv = flightVars();
@@ -223,6 +225,24 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
     } catch { /* 送迎は止めない */ }
   }
 
+  /** 演出のページと 3D の部品を、走っている間に先に読んでおく (送迎画面の保存の仕組み = cabin-sw.js に入る)。
+   *  着いた瞬間は電波が切れやすい (宿の Wi-Fi に切り替わる): 12/15 は到着の家紋が読み込めず、お部屋選びも出なかった */
+  function warm(b: number) {
+    if (warmed || lite()) return; warmed = true;
+    const T3 = ["three.min.js", "CopyShader.js", "EffectComposer.js", "LuminosityHighPassShader.js", "RenderPass.js", "ShaderPass.js", "UnrealBloomPass.js"].map((f) => "/depart/three/" + f);
+    const urls = ["/cabin/air/sp-arrive.html", `/cabin/air/sp-b${b}.html`, "/cabin/air/sp-building-yz.js?v=1", "/cabin/air/bloomify.js?v=3", "/cabin/air/sp-hud.html", "/cabin/air/sp-scene.html", "/cabin/air/sp-room.html", "/cabin/air/sp-moon.html", ...T3];
+    let i = 0; const next = () => { const u = urls[i++]; if (!u) return; void fetch(u).then(() => null, () => null).then(() => setTimeout(next, 400)); }; // 1 つずつ・間をあけて (走行中の通信と重ねない)
+    setTimeout(next, 3000);
+  }
+  /** 着いたときに選ぶお部屋の一覧 (Crane Nest 2 の、ギャラクシーがあって今夜あいているお部屋)。走っている間に聞いて、10 分ごとに聞き直す */
+  function loadRooms(st: SpSet) {
+    if (!st.roomPick || !st.lines[15] || lite() || !trip || Date.now() - roomsAt < 600000) return; roomsAt = Date.now();
+    const id0 = trip;
+    if (id0.startsWith("demo")) { roomsList = [{ id: "demo-hayashi", kanji: "林", en: "HAYASHI" }, { id: "demo-matsu", kanji: "松", en: "MATSU" }]; return; }
+    void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "sprooms", trip: id0 }) })
+      .then((r) => r.json()).then((j) => { if (trip !== id0) return; if (j?.ok && Array.isArray(j.rooms)) roomsList = j.rooms.filter((x: any) => x && typeof x.id === "string").slice(0, 4); else roomsAt = Date.now() - 540000; fxLogNote(`sp rooms ${j?.ok ? roomsList?.length ?? 0 : "ng " + String(j?.error ?? "").slice(0, 12)}`); })
+      .catch(() => { roomsAt = Date.now() - 540000; fxLogNote("sp rooms net"); }); // 取れなかった → 1 分後にもう一度
+  }
   /** 二つの街の気温 (open-meteo。送迎画面の天気と同じところ)。取れなければ気温は出さない */
   function prefetchWx(st: SpSet) {
     if (!st.org || wxAt || lite()) return; wxAt = Date.now();
@@ -252,18 +272,14 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       const sub = done.has(4) || done.has(9) ? null : spCap(st, 4, s.lang);
       const c5 = spCap(st, 5, s.lang);
       let said5 = false;
-      type Rm = { id: string; kanji: string; en: string };
       const card = (picked?: Rm | null) => showCard(s, st, inf, b, picked ?? null);
       // お部屋を選ぶ (組が roomPick のときだけ): 選べるお部屋を先に聞いておく。2 つ以上あれば、中国語のひと言のあとに出す
-      let rooms: Rm[] | null = null; const id0 = trip;
-      if (st.roomPick && st.lines[15]) {
-        if (id0.startsWith("demo")) rooms = [{ id: "demo-hayashi", kanji: "林", en: "HAYASHI" }, { id: "demo-matsu", kanji: "松", en: "MATSU" }];
-        else void fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "sprooms", trip: id0 }) })
-          .then((r) => r.json()).then((j) => { if (j?.ok && Array.isArray(j.rooms)) rooms = j.rooms.filter((x: any) => x && typeof x.id === "string").slice(0, 4); fxLogNote(`sp rooms ${rooms?.length ?? "ng"}`); }).catch(() => { /* 出さない */ });
-      }
+      // 選べるお部屋は走っている間に聞いてある (roomsList)。ここでもう一度聞いて、取れたら新しい方を使う (取れなくても、聞いてあった一覧で出す)
+      const id0 = trip; roomsAt = 0; loadRooms(st);
       const roomPick = (next: (picked?: Rm | null) => void) => {
         try {
-          if (!rooms || rooms.length < 2 || !active() || trip !== s.tripId) { next(null); return; }
+          const rooms = roomsList;
+          if (!rooms || rooms.length < 2 || !active() || trip !== s.tripId) { fxLogNote(`sp room skip ${rooms ? rooms.length : "none"}`); next(null); return; }
           const list = rooms; let picked: Rm | null = null, saidV = false, saidG = false, asked = false;
           open("room", "/cabin/air/sp-room.html", { rooms: list, cap: spCap(st, 15, s.lang), cap2: spCap(st, 16, s.lang) },
             { onCue: (q) => {
