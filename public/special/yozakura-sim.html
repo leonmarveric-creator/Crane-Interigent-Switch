@@ -4,19 +4,28 @@
 <style>
 /* ✿ スペシャルゲスト「夜桜」のお迎えの流れを、短くまとめて通しで見る (見本)。本番の演出のページ (/cabin/air/sp-*.html) と声 (/cabin/audio/sp/) をそのまま使う。
    背景の地図は見本の夜桜の送迎画面。本番では、道のりに合わせてそれぞれの場面が出る (上の帯に「本番ではいつ」を出す) */
-html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#f6eef2;font-family:"Noto Serif JP","Hiragino Mincho ProN",serif}
+:root{color-scheme:dark}html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#f6eef2;font-family:"Noto Serif JP","Hiragino Mincho ProN",serif}
 #stage{position:fixed;left:50%;top:50%;width:1180px;height:820px;transform-origin:50% 50%;overflow:hidden;border-radius:18px}
 #bg{position:absolute;inset:0;width:100%;height:100%;border:0}
 /* ✿ スペシャルゲスト「夜桜」の名前入りの演出 (components/cabin/cabinSpecial.ts) */
 .spov{position:absolute;inset:0;z-index:3150;background:#05071a;opacity:0;transition:opacity .7s;pointer-events:none}
 .spov.on{opacity:1;pointer-events:auto}
 .spov iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#05071a}
-.spcap{position:absolute;left:50%;bottom:86px;z-index:1350;transform:translate(-50%,14px);max-width:min(900px,88%);padding:14px 30px 16px;border-radius:20px;text-align:center;pointer-events:none;opacity:0;transition:opacity .9s,transform .9s;
- background:linear-gradient(165deg,rgba(32,38,92,.86),rgba(14,18,52,.9));border:1px solid rgba(232,207,152,.45);box-shadow:0 0 30px rgba(255,170,200,.22),0 14px 40px rgba(0,0,0,.45);font-family:"Noto Serif JP","Noto Serif CJK JP","Hiragino Mincho ProN",serif}
+.spov.glass,.spov.glass iframe{background:transparent}
+/* 声のバー (名前入りの演出のひと言): 箱ではなく、細い線・声に合わせて動く波形・1 文字ずつ浮かぶ文字 */
+.spcap{position:absolute;left:50%;bottom:70px;z-index:1350;width:min(900px,90%);transform:translate(-50%,10px);padding:16px 22px 18px;text-align:center;pointer-events:none;opacity:0;transition:opacity .8s,transform .8s;
+ background:radial-gradient(60% 100% at 50% 62%,rgba(5,7,26,.88),rgba(5,7,26,0) 100%);font-family:"Noto Serif JP","Noto Serif CJK JP","Hiragino Mincho ProN",serif}
 .spcap.on{opacity:1;transform:translate(-50%,0)}
-.spcap small{display:block;font:500 10px "Cormorant Garamond",serif;letter-spacing:.5em;color:#e8cf98;margin-bottom:6px}
-.spcap b{display:block;font-weight:500;font-size:24px;line-height:1.5;letter-spacing:.08em;color:#fff;text-shadow:0 0 18px rgba(255,180,205,.5)}
-.spcap span{display:block;margin-top:4px;font-size:13px;color:#b9b6d6;letter-spacing:.08em}
+.spcap .ln{height:1px;width:0;margin:0 auto 12px;background:linear-gradient(90deg,transparent,rgba(255,214,226,.85),transparent);transition:width 1s cubic-bezier(.2,.9,.2,1)}
+.spcap.on .ln{width:100%}
+.spcap small{display:flex;align-items:center;justify-content:center;gap:10px;font:600 10px ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.5em;color:#e8cf98;margin-bottom:9px}
+.spcap small em{display:flex;gap:2px;align-items:center;height:14px}.spcap small em i{width:2px;height:3px;background:#ffd6e2;border-radius:1px}
+.spcap.talk small em i{animation:spwv .9s ease-in-out infinite}
+@keyframes spwv{0%,100%{height:3px}50%{height:14px}}
+.spcap b{display:block;font-weight:500;font-size:24px;line-height:1.55;letter-spacing:.1em;color:#fff;text-shadow:0 0 18px rgba(255,180,205,.45),0 2px 10px rgba(0,0,0,.8)}
+.spcap span{display:block;margin-top:6px;font-size:13px;color:#c9c6e4;letter-spacing:.1em;text-shadow:0 2px 8px rgba(0,0,0,.9)}
+.spcap b i,.spcap span i{font-style:normal;opacity:0;filter:blur(6px);transition:opacity .5s,filter .5s}
+.spcap b i.v,.spcap span i.v{opacity:1;filter:none}
 
 .spov{z-index:3150}
 #chip{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:4000;padding:8px 18px;border-radius:99px;background:rgba(10,14,42,.88);border:1px solid rgba(232,207,152,.5);font:500 14px/1.4 -apple-system,"Hiragino Sans",sans-serif;color:#ffe6ee;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.4);transition:opacity .4s}
@@ -26,34 +35,39 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#f6eef2;fon
 #go i{width:96px;height:96px;border-radius:50%;border:1.5px solid #e8cf98;display:grid;place-items:center;font-style:normal;font-size:34px;color:#ffd6e2;box-shadow:0 0 30px rgba(255,180,205,.4)}
 </style></head><body>
 <div id="stage"><iframe id="bg" src="/special/yozakura-cabin.html?bg=1"></iframe><div id="chip" style="opacity:0"></div>
-<div id="go"><i>▶</i><b>夜桜 · お迎えの流れ</b><span>タップで通しで再生（音が出ます・約2分）</span></div></div>
+<div id="go"><i>▶</i><b>夜桜 · お迎えの流れ</b><span>タップで通しで再生（音が出ます・約3分）</span></div></div>
 <script>
 (function(){
 const $=id=>document.getElementById(id),ST=$("stage");
 function fit(){const s=Math.min(innerWidth/1180,innerHeight/820);ST.style.transform=`translate(-50%,-50%) scale(${s})`}addEventListener("resize",fit);fit();
 const L={"1": {"a": "欢迎你，心一。今晚的这条路，只为你而准备。", "b": "ようこそ、心一さん。今夜の道は、あなたのためだけに用意しました。"}, "2": {"a": "从天津远道而来，将近九个小时的旅程。谢谢你，走了这么远来看我们。", "b": "天津から9時間近くの長い旅。遠くから来てくれて、ありがとう。"}, "3": {"a": "前方是天空之门大桥。今晚，它是只属于你的樱花之路。", "b": "この先はスカイゲートブリッジ。今夜は、あなただけの桜の道です。"}, "4": {"a": "你的房间已经准备好了。柔和的花灯，正在等你。", "b": "お部屋の準備ができました。やわらかな花あかりが、お待ちしています。"}, "5": {"a": "我们到了，心一。欢迎回家。", "b": "着きました、心一さん。おかえりなさい。"}, "6": {"a": "这是今晚的小小纪念。扫一扫，把这个夜晚带走吧。", "b": "今夜の小さな記念です。読み取って、この夜を持ち帰ってください。"}},CARD={"nm": "袁心一", "bld": "CRANE NEST 2", "rows": [["日期 · 日付", "2026.12.15　21:48 抵达"], ["航班 · 便", "MU729"], ["旅程 · 旅", "天津 → 上海 → 大阪"], ["今晚的房间 · お部屋", "Crane Nest 2 · 松"]], "from": "KIX", "to": "Crane Nest 2"},ORG={"cc": "CN", "en": "Tianjin", "lat": 39.13, "lng": 117.2, "local": "天津"},QR="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 35 35\" shape-rendering=\"crispEdges\"><path fill=\"#ffffff\" d=\"M0 0h35v35H0z\"/><path stroke=\"#1a1236\" d=\"M1 1.5h7m3 0h1m5 0h5m2 0h2m1 0h7M1 2.5h1m5 0h1m2 0h1m1 0h1m3 0h1m1 0h1m2 0h2m4 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h3m2 0h4m3 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h1m2 0h1m3 0h1m1 0h1m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h3m1 0h3m2 0h1m2 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h1m1 0h1m2 0h1m6 0h3m1 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h2m4 0h1m1 0h1m3 0h4M1 9.5h1m1 0h5m2 0h2m2 0h2m1 0h2m1 0h1m2 0h3m1 0h5M4 10.5h2m3 0h1m4 0h1m2 0h6m1 0h1m2 0h2m1 0h2m1 0h1M1 11.5h2m2 0h1m1 0h2m1 0h2m1 0h6m2 0h1m1 0h1m1 0h3m1 0h1m1 0h2M1 12.5h2m1 0h1m6 0h1m1 0h2m1 0h1m1 0h2m2 0h3m2 0h1m1 0h3m1 0h1M1 13.5h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h4m1 0h3m1 0h1M1 14.5h3m1 0h1m3 0h1m4 0h1m1 0h1m1 0h4m2 0h1m2 0h2m1 0h4M4 15.5h5m1 0h1m3 0h1m1 0h3m2 0h2m3 0h3m1 0h3M5 16.5h1m2 0h2m2 0h1m3 0h1m2 0h1m1 0h4m1 0h2m1 0h3M2 17.5h1m1 0h2m1 0h1m1 0h3m1 0h1m2 0h1m1 0h1m4 0h4m1 0h3m2 0h1M2 18.5h3m1 0h1m2 0h1m3 0h2m2 0h1m2 0h2m2 0h1m2 0h2m1 0h4M6 19.5h2m1 0h1m2 0h1m1 0h1m1 0h2m1 0h1m2 0h1m5 0h2m1 0h2M1 20.5h3m1 0h2m1 0h2m1 0h1m2 0h1m2 0h1m2 0h1m1 0h1m2 0h2m1 0h4m1 0h1M1 21.5h1m4 0h2m3 0h2m1 0h3m2 0h1m3 0h1m1 0h2m1 0h3m1 0h2M1 22.5h2m2 0h1m4 0h2m1 0h5m2 0h2m1 0h5m3 0h1m1 0h1M1 23.5h1m1 0h1m2 0h2m1 0h1m1 0h5m7 0h1m1 0h1m6 0h1M1 24.5h1m1 0h2m5 0h2m3 0h1m1 0h1m1 0h1m1 0h2m2 0h3m2 0h3M1 25.5h1m3 0h1m1 0h1m1 0h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h5m2 0h1M9 26.5h1m1 0h1m1 0h1m1 0h1m1 0h7m1 0h1m3 0h1m1 0h1m1 0h1M1 27.5h7m5 0h1m2 0h3m2 0h5m1 0h1m1 0h1m1 0h1M1 28.5h1m5 0h1m1 0h2m1 0h2m4 0h2m1 0h2m1 0h2m3 0h3M1 29.5h1m1 0h3m1 0h1m1 0h1m3 0h5m7 0h6m2 0h1M1 30.5h1m1 0h3m1 0h1m1 0h1m3 0h2m1 0h1m1 0h5m3 0h1m2 0h1m1 0h3M1 31.5h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h3m3 0h3m1 0h4m1 0h1M1 32.5h1m5 0h1m4 0h5m3 0h3m1 0h1m4 0h3M1 33.5h7m1 0h1m6 0h3m1 0h1m2 0h3m2 0h1m3 0h1\"/></svg>\n";
-const A={};for(let n=1;n<=6;n++){A[n]=new Audio("/cabin/audio/sp/xinyi-"+n+".mp3");A[n].preload="auto"}
+const A={};for(let n=1;n<=11;n++){A[n]=new Audio("/cabin/audio/sp/xinyi-"+n+".mp3");A[n].preload="auto"}
 const say=n=>{try{A[n].currentTime=0;A[n].play().catch(()=>{})}catch(e){}window.__SAY&&window.__SAY(n)};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function chip(t,w){const c=$("chip");c.innerHTML=`<small>${w}</small>${t}`;c.style.opacity=1}
-function scene(src,data,cues){return new Promise(res=>{const o=document.createElement("div");o.className="spov";const f=document.createElement("iframe");o.appendChild(f);ST.appendChild(o);let done=false;
+function scene(src,data,cues,glass){return new Promise(res=>{const o=document.createElement("div");o.className=glass?"spov glass":"spov";const f=document.createElement("iframe");o.appendChild(f);ST.appendChild(o);let done=false;
  const end=()=>{if(done)return;done=true;removeEventListener("message",on);o.classList.remove("on");setTimeout(()=>{try{f.contentWindow.__cabFree&&f.contentWindow.__cabFree()}catch(e){}o.remove()},800);res()};
- const on=e=>{if(e.source!==f.contentWindow)return;const m=e.data;if(!m||m.sp!==1)return;if(m.ready){f.contentWindow.postMessage({sp:1,start:1,...data},location.origin);requestAnimationFrame(()=>o.classList.add("on"))}if(m.cue&&cues[m.cue])cues[m.cue]();if(m.end||m.tap)end()};
+ const on=e=>{if(e.source!==f.contentWindow)return;const m=e.data;if(!m||m.sp!==1)return;if(m.ready){f.contentWindow.postMessage({sp:1,start:1,...data},location.origin);if(data.k==="lantern")setTimeout(()=>f.contentWindow.postMessage({sp:1,ack:true,ms:128},location.origin),1600);requestAnimationFrame(()=>o.classList.add("on"))}if(m.cue&&cues[m.cue])cues[m.cue]();if(m.end||m.tap)end()};
  addEventListener("message",on);setTimeout(end,40000);f.src=src})}
-async function cap(n,ms){const c=document.createElement("div");c.className="spcap";c.innerHTML=`<small>ASTRAEA</small><b>${L[n].a}</b><span>${L[n].b}</span>`;ST.appendChild(c);void c.offsetWidth;c.classList.add("on");say(n);await wait(ms);c.classList.remove("on");await wait(900);c.remove()}
+async function cap(n,ms){const c=document.createElement("div");c.className="spcap";const wv=`<em>${"<i></i>".repeat(9)}</em>`;c.innerHTML=`<div class="ln"></div><small>${wv}ASTRAEA${wv}</small><b></b><span></span>`;c.querySelectorAll("em i").forEach((x,j)=>x.style.animationDelay=((j%9)*.08)+"s");const put=(el,t,st)=>[...t].forEach((ch,j)=>{const s=document.createElement("i");s.textContent=ch;el.appendChild(s);setTimeout(()=>s.classList.add("v"),120+j*st)});put(c.querySelector("b"),L[n].a,38);put(c.querySelector("span"),L[n].b,22);ST.appendChild(c);void c.offsetWidth;c.classList.add("on","talk");say(n);await wait(ms);c.classList.remove("on","talk");await wait(900);c.remove()}
 let running=false;
 async function run(){if(running)return;running=true;$("go").style.display="none";
+ const C={7:{a:"你的航班 MU729 今晚 21:09 平安落地。你在天上的时候，我一直在守护着你。",b:"MU729 は今夜 21時09分に無事着陸しました。空にいる間も、ずっと見守っていました。"},8:{a:"天津，今晚是寒冷的冬夜。泉佐野稍微温暖一些。欢迎来到温柔的冬天。",b:"天津はいま寒い冬の夜。泉佐野は少しあたたかい夜です。やさしい冬へ、ようこそ。"},9:{a:"现在，为你点亮房间的灯。",b:"いま、お部屋の灯りをおつけします。"},10:{a:"好了。你的花灯已经点亮，正在等你。",b:"はい。花あかりがともりました。あなたを待っています。"}};
+ const hm=o=>new Date(Date.now()+(9+o)*3600e3).toISOString().slice(11,16);
  chip("お迎え：ゲストが乗車","本番 0:00");await wait(2500);
  chip("① 名前が花びらから咲く","本番 乗車して数秒");await scene("/cabin/air/sp-scene.html?s=1",{s:1,nm:"袁心一",cap:L[1]},{s1:()=>say(1)});
- chip("地図に戻る（いつもの案内）","");await wait(3000);
- chip("② 天津から大阪へ・地球","本番 ①の約20秒後・橋の前");await scene("/cabin/air/sp-scene.html?s=2",{s:2,lang:"zh",gnm:"XIN YI",org:ORG,cap:L[2]},{s2:()=>say(2)});
- chip("③ スカイゲートブリッジの手前","本番 BOOST の準備の前");await wait(1500);await cap(3,8800);
+ chip("地図に戻る（いつもの案内）","");await wait(2500);
+ chip("② 着陸の追跡（本物の着陸時刻）","本番 ①のあと");await scene("/cabin/air/sp-hud.html",{k:"flight",d:{no:"MU729",td:"21:09",from:"PVG",fromName:"SHANGHAI",km:1368},cap:C[7],ms:8200},{v:()=>say(7)},true);
+ chip("③ 天津から大阪へ・地球","本番 ②のあと・橋の前");await scene("/cabin/air/sp-scene.html?s=2",{s:2,lang:"zh",gnm:"XIN YI",org:ORG,cap:L[2]},{s2:()=>say(2)});
+ chip("④ 二つの街（本物の時刻と気温）","本番 ③のあと");await scene("/cabin/air/sp-hud.html",{k:"cities",d:{a:{city:"天津",en:"TIANJIN · CN",hm:hm(-1),t:-2},b:{city:"泉佐野",en:"IZUMISANO · JP",hm:hm(0),t:10},km:1695},cap:C[8],ms:8300},{v:()=>say(8)},true);
+ chip("⑤ スカイゲートブリッジの手前","本番 BOOST の準備の前");await wait(1200);await cap(3,8800);
  chip("BOOST・部屋紹介のホログラム（いつもの演出）","本番 橋の上〜りんくう");await wait(3500);
- chip("④ お部屋の準備ができました","本番 部屋紹介のあと");await wait(800);await cap(4,6500);
+ chip("⑥ お部屋の灯りを「いま」ともす（本物の行灯に花あかりを送る）","本番 部屋紹介のあと");await scene("/cabin/air/sp-hud.html",{k:"lantern",d:{room:"松",bld:"Crane Nest 2",car:"CRANE NEST"},cap:C[9],cap2:C[10],ms:2800,ms2:3800},{a:()=>say(9),b:()=>say(10)},true);
  chip("走行中（いつもの案内）","");await wait(2500);
- chip("⑤ 到着：建物のホログラムと家紋","本番 Crane Nest に着いたとき");
+ chip("⑦ 到着：建物のホログラムと家紋","本番 Crane Nest に着いたとき");
  await scene("/cabin/air/sp-arrive.html?b=2",{b:2,nm:"袁心一",sn:"心一 · XIN YI",sub:null,cap:{a:L[5].a,en:"Welcome home, Xin Yi",b:L[5].b}},{cap:()=>say(5)});
- chip("⑥ 旅の記念カード（QR で彼女のスマホへ）","本番 ⑤のすぐあと・約25秒");await scene("/cabin/air/sp-scene.html?s=6",{s:6,cap:L[6],qr:QR,card:CARD},{s6:()=>say(6)});
+ chip("⑧ 最後に中国語で","本番 ⑦のすぐあと");await scene("/cabin/air/sp-hud.html",{k:"zh",d:{text:"欢迎回家，心一。",sub:"おかえりなさい、心一さん"}},{v:()=>say(11)},true);
+ chip("⑨ 旅の記念カード（QR で彼女のスマホへ）","本番 ⑧のあと・約25秒");await scene("/cabin/air/sp-scene.html?s=6",{s:6,cap:L[6],qr:QR,card:CARD},{s6:()=>say(6)});
  chip("おわり → いつもの到着画面へ","");running=false;const g=$("go");g.querySelector("b").textContent="もう一度見る";g.style.display="flex"}
 $("go").addEventListener("click",()=>{for(const n in A){const a=A[n];a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})}run()});
 window.__run=run;
