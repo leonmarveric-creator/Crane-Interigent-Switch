@@ -368,6 +368,19 @@ export async function cabinSetQuiet(tripId: string, quiet: boolean): Promise<R> 
   if (error) return fail(/ai_quiet/.test(error.message) ? "SETUP_AI" : error.message);
   return { ok: true };
 }
+/** ✿ スペシャルモード (夜桜) を、この送迎だけ ON / OFF (お父さんのスマホのボタン)。sp = 声の組の id (null = OFF)。cabin_trips.done.sp に入れる */
+export async function cabinSetSpecial(tripId: string, sp: string | null): Promise<R> {
+  const g = guard(); if (g) return g;
+  if (!isId(tripId) || (sp !== null && !/^[a-z0-9]{1,20}$/.test(sp))) return fail("BAD");
+  const { data: t, error: e1 } = await supabaseAdmin.from("cabin_trips").select("done, status").eq("id", tripId).maybeSingle();
+  if (e1) return fail(/done/.test(e1.message) ? "SETUP_DONE" : e1.message);
+  if (!t || (t as any).status !== "active") return fail("NO_TRIP");
+  const cur: any = (t as any).done && typeof (t as any).done === "object" ? (t as any).done : {};
+  const next: any = { ...cur }; if (sp) next.sp = sp; else delete next.sp;
+  const { error } = await supabaseAdmin.from("cabin_trips").update({ done: next }).eq("id", tripId);
+  if (error) return fail(error.message);
+  return { ok: true };
+}
 export async function cabinEnd(tripId: string): Promise<R> {
   const g = guard(); if (g) return g;
   if (!isId(tripId)) return fail("BAD");
