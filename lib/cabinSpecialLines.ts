@@ -15,6 +15,12 @@ export interface SpSet {
   id: string;
   /** 予約の名前 (entrance_name / guest_name) に当たる */
   match: RegExp | null;
+  /** お父さんのスマホの「✿ スペシャル」ボタンで選ぶときの名前 */
+  label?: string;
+  /** 字幕の言語を決め打ちにする (zh = 大きく中国語・小さく英語。送迎の言語に関係なく) */
+  cap?: "zh";
+  /** 便名 (予約に便名が無いとき・予約とつながっていない送迎のとき) */
+  flight?: string;
   /** 花びらで描く名前 (無ければ予約の名前) */
   draw?: string;
   /** 到着の画面の「GUEST」の欄 */
@@ -36,7 +42,7 @@ export interface SpSet {
 
 export const SP_SETS: SpSet[] = [
   {
-    id: "xinyi", match: /心一|xin\s*-?\s*yi|xinyi/i, draw: "袁心一", call: "心一 · XIN YI", card: "袁心一", route: "天津 → 上海 → 大阪", home: "Welcome home, Xin Yi", latin: "XIN YI",
+    id: "xinyi", match: /心一|xin\s*-?\s*yi|xinyi/i, label: "袁心一 · XIN YI", cap: "zh", flight: "MU729", draw: "袁心一", call: "心一 · XIN YI", card: "袁心一", route: "天津 → 上海 → 大阪", home: "Welcome home, Xin Yi", latin: "XIN YI",
     org: { cc: "CN", en: "Tianjin", local: "天津", lat: 39.13, lng: 117.2, tz: -1, km: 1695 }, hop: { code: "PVG", name: "SHANGHAI", km: 1368 },
     lines: {
       1: { zh: "欢迎你，心一。今晚的这条路，只为你而准备。", ja: "ようこそ、心一さん。今夜の道は、あなたのためだけに用意しました。", en: "Welcome, Xin Yi. Tonight's road has been prepared, just for you." },
@@ -74,6 +80,8 @@ export function spSetFor(name: string | null | undefined): SpSet {
   const n = (name ?? "").trim();
   return SP_SETS.find((s) => s.match && n && s.match.test(n)) ?? SP_SETS[SP_SETS.length - 1];
 }
+/** ボタンで選んだ組 (id)。無ければ null */
+export const spSetById = (id: string | null | undefined): SpSet | null => (id ? SP_SETS.find((s) => s.id === id) ?? null : null);
 /** 声のファイル (cabinEngine の say のキー: /cabin/audio/<key>.mp3) */
 export const spVoice = (set: SpSet, n: SpN) => `sp/${set.id}-${n}`;
 /** 字幕: 上 = ゲストの言語 / 下 = 日本語 (日本語のゲストは下を英語に) */
@@ -82,6 +90,7 @@ export function spCap(set: SpSet, n: SpN, lang: string, v: { no?: string | null;
   const no = (v.no ?? "").trim(), td = v.td ?? null;
   const f = (t: string, k: "zh" | "ja" | "en") => t.replace("{no}", no).replace(/\s+(?=は|平)/, " ").replace("{td}", td ? (k === "zh" ? ` ${td} ` : k === "ja" ? ` ${td.replace(":", "時")}分に` : ` at ${td}`) : (k === "ja" ? "、" : "")).replace(/\s{2,}/g, " ").trim();
   const L = { zh: f(L0.zh, "zh"), ja: f(L0.ja, "ja"), en: f(L0.en, "en") };
+  if (set.cap === "zh") return { a: L.zh, b: L.en }; // 大きく中国語・小さく英語
   if (lang === "zh") return { a: L.zh, b: L.ja };
   if (lang === "ja") return { a: L.ja, b: L.en };
   return { a: L.en, b: L.ja };

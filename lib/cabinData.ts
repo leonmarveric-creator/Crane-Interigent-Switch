@@ -48,7 +48,7 @@ export interface CabinTrip {
   done?: CabinDone | null;
 }
 /** true = 済んだ。false は「途中で止めたので、まだ」(記録から消す) */
-export interface CabinDone { poi?: string[]; holo?: boolean; air?: boolean; boost?: boolean; go?: boolean; sl?: boolean; wc?: boolean }
+export interface CabinDone { poi?: string[]; holo?: boolean; air?: boolean; boost?: boolean; go?: boolean; sl?: boolean; wc?: boolean; /** ✿ スペシャルモードをお父さんのスマホのボタンで ON にした (声の組の id: lib/cabinSpecialLines.ts) */ sp?: string }
 
 const SEASON: [RegExp, string, string, CabinRoom["fx"]][] = [
   [/spring|haru/, "春", "HARU", "petal"], [/summer|natsu|natu/, "夏", "NATSU", "firefly"], [/autumn|aki/, "秋", "AKI", "leaf"], [/winter|fuyu/, "冬", "FUYU", "snow"],
