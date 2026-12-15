@@ -6,7 +6,6 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getBootVoice } from "@/lib/bootVoice";
 import { getDriverSettings } from "@/lib/driverData";
 import { listDevices } from "@/lib/switchbot";
-import SpecialTripButton from "@/components/admin/SpecialTripButton";
 import AdminClient, { type Room, type Reservation, type SwitchBotInfo, type LogEntry } from "./AdminClient";
 import type { AdminEntrance, EntranceLog, AdminSesameLock } from "./SmartKeyTab";
 import { getSmartKeySettings } from "@/lib/smartkey";
@@ -194,9 +193,8 @@ export default async function AdminPage() {
     action: l.action, source: l.source, success: l.success, created_at: l.created_at,
   }));
 
-  return (<>
-    <SpecialTripButton />
+  return (
     <AdminClient pendingCheers={await pendingFreeCheers()} rooms={rooms} reservations={enriched} switchbot={switchbot} logs={logs} bootVoice={await getBootVoice()} driverDesign={(await getDriverSettings()).design}
       smartkey={{ entrances, settings: smartkeySettings, logs: entranceLogs, setupMissing: !!entranceErr, locks, locksMissing: !!lockErr }} />
-  </>);
+  );
 }
