@@ -14,6 +14,7 @@ import { isGuestLang, saveGuestLang } from "@/lib/guestLang";
 import { APP_VER } from "@/lib/appVer";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30; // 花あかり (hana_mode) は開花の続きを裏で流す (waitUntil)
 const J = (v: any, status = 200) => NextResponse.json(v, { status, headers: { "cache-control": "no-store" } });
 const isId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
 const isTripId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -84,14 +85,14 @@ export async function GET(req: NextRequest) {
   const gift = trip?.dir === "out" && trip.resId ? await pendingInviteFor(trip.resId) : null;
   // 到着のホログラム演出に出す: ゲスト名・便名 (予約があれば)
   // dep = お見送り: 旅立ちモードを開く、この予約だけのリンク (iPad の小さな QR。読むと 4 桁なしで開く)
-  let gi: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; theme?: string | null; from?: string | null } | null = null;
+  let gi: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; theme?: string | null; from?: string | null; landed?: string | null } | null = null;
   if (trip?.resId) {
     try {
       const { data: r } = await supabaseAdmin.from("reservations").select("*").eq("id", trip.resId).maybeSingle();
       if (r) {
         gi = { name: (r as any).entrance_name || (r as any).guest_name || null, flight: (r as any).flight_no || null, pax: null };
         gi.theme = (r as any).special_theme === "bloom" ? "bloom" : null; // ✿ スペシャルゲスト → 送迎画面と演出をブルームに
-        if (gi.theme) { const fr = (r as any).flight_info?.from; gi.from = typeof fr === "string" ? fr.slice(0, 40) : null; } // 記念カードの「旅」(便の出発地)
+        if (gi.theme) { const fi = (r as any).flight_info, fr = fi?.from, ac = fi?.actual; gi.from = typeof fr === "string" ? fr.slice(0, 40) : null; gi.landed = typeof ac === "string" ? ac : null; } // 記念カードの「旅」(便の出発地)・着陸の追跡 (着陸した時刻)
         if (trip.dir === "out" && room?.slug && (r as any).check_out) gi.dep = `/g/${encodeURIComponent(room.slug)}?k=${encodeURIComponent(guideKeyFor({ rid: String((r as any).id), roomSlug: room.slug, checkOut: (r as any).check_out }))}`;
       }
     } catch { /* ignore */ }
@@ -132,11 +133,16 @@ export async function POST(req: NextRequest) {
   }
   // ゲストが iPad で「お部屋の明かりをつけて」(送迎中のお迎えだけ)
   if (b.op === "lights" && isId(b.trip)) {
-    const { data: t } = await supabaseAdmin.from("cabin_trips").select("room_id, direction, status").eq("id", b.trip).maybeSingle();
+    const { data: t } = await supabaseAdmin.from("cabin_trips").select("room_id, direction, status, reservation_id").eq("id", b.trip).maybeSingle();
     if (!t || t.status !== "active" || t.direction !== "in" || !t.room_id) return J({ ok: false, error: "NO_TRIP" });
     const { data: room } = await supabaseAdmin.from("rooms").select("*").eq("id", t.room_id).maybeSingle();
     if (!room) return J({ ok: false, error: "NO_ROOM" });
-    const action = room.switchbot_wafu_device_id ? "wafu_on_warm" : "light_on";
+    let action: "wafu_on_warm" | "light_on" | "hana_mode" = room.switchbot_wafu_device_id ? "wafu_on_warm" : "light_on";
+    // ✿ スペシャルゲストの「お部屋の灯りをいまともす」演出: 行灯を 花あかり (電球色 → 桜色) に。✿ スペシャルの予約だけ
+    if (b.hana === true && room.switchbot_wafu_device_id && (t as any).reservation_id) {
+      const { data: rs } = await supabaseAdmin.from("reservations").select("special_theme").eq("id", (t as any).reservation_id).maybeSingle().then((x) => x, () => ({ data: null } as any));
+      if ((rs as any)?.special_theme === "bloom") action = "hana_mode";
+    }
     const r = await executeDeviceAction(room, action, "Cabin iPad").catch(() => ({ ok: false }));
     await logDevice({ room_id: room.id, action, source: "admin", success: r.ok }).catch(() => {});
     return J({ ok: r.ok });
