@@ -1,0 +1,116 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>夜桜 · 追加の演出</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+JP:wght@400;500;600&display=swap">
+<style>
+/* ✿ スペシャルゲスト「夜桜」: 追加の演出の見本 (① 着陸の時刻 ② 天津と泉佐野 ③ お部屋の灯りをいまともす ④ 中国語のひと言)。下のボタンで 1 つずつ、または通しで */
+:root{--gold:#e8cf98;--sakura:#ffc6d6;--mute:#a9a6c8;--hud:ui-monospace,"SF Mono",Menlo,monospace;--serif:"Noto Serif JP","Hiragino Mincho ProN",serif;--latin:"Cormorant Garamond",serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#f6eef2;font-family:var(--serif)}
+#stage{position:fixed;left:50%;top:50%;width:1180px;height:820px;transform-origin:50% 50%;overflow:hidden;border-radius:18px}
+#bg{position:absolute;inset:0;width:100%;height:100%;border:0}
+/* ✿ スペシャルゲスト「夜桜」の名前入りの演出 (components/cabin/cabinSpecial.ts) */
+.spov{position:absolute;inset:0;z-index:3150;background:#05071a;opacity:0;transition:opacity .7s;pointer-events:none}
+.spov.on{opacity:1;pointer-events:auto}
+.spov iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#05071a}
+.spcap{position:absolute;left:50%;bottom:86px;z-index:1350;transform:translate(-50%,14px);max-width:min(900px,88%);padding:14px 30px 16px;border-radius:20px;text-align:center;pointer-events:none;opacity:0;transition:opacity .9s,transform .9s;
+ background:linear-gradient(165deg,rgba(32,38,92,.86),rgba(14,18,52,.9));border:1px solid rgba(232,207,152,.45);box-shadow:0 0 30px rgba(255,170,200,.22),0 14px 40px rgba(0,0,0,.45);font-family:"Noto Serif JP","Noto Serif CJK JP","Hiragino Mincho ProN",serif}
+.spcap.on{opacity:1;transform:translate(-50%,0)}
+.spcap small{display:block;font:500 10px "Cormorant Garamond",serif;letter-spacing:.5em;color:#e8cf98;margin-bottom:6px}
+.spcap b{display:block;font-weight:500;font-size:24px;line-height:1.5;letter-spacing:.08em;color:#fff;text-shadow:0 0 18px rgba(255,180,205,.5)}
+.spcap span{display:block;margin-top:4px;font-size:13px;color:#b9b6d6;letter-spacing:.08em}
+
+#chip{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:4000;padding:8px 18px;border-radius:99px;background:rgba(10,14,42,.88);border:1px solid rgba(232,207,152,.5);font:500 14px/1.4 -apple-system,"Hiragino Sans",sans-serif;color:#ffe6ee;white-space:nowrap;transition:opacity .4s}
+#chip small{color:var(--gold);margin-right:8px}
+#menu{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:4100;display:flex;gap:6px}
+#menu button{padding:9px 14px;border-radius:99px;border:1px solid rgba(232,207,152,.45);background:rgba(10,14,42,.9);color:#f6eef2;font:13px -apple-system,"Hiragino Sans",sans-serif;cursor:pointer}
+body.rec #menu{display:none}
+/* 共通の札 */
+.card{position:absolute;z-index:3200;border-radius:18px;background:linear-gradient(165deg,rgba(32,38,92,.92),rgba(12,16,48,.95));border:1px solid rgba(232,207,152,.5);box-shadow:0 0 40px rgba(255,170,200,.25),0 20px 60px rgba(0,0,0,.55);opacity:0;transform:translateY(16px) scale(.97);transition:opacity .8s,transform .8s}
+.card.on{opacity:1;transform:none}
+.card small.k{display:block;font:600 10px var(--hud);letter-spacing:.34em;color:var(--sakura)}
+/* ① 着陸 */
+#fl{left:50%;top:120px;width:620px;margin-left:-310px;padding:20px 26px}
+#fl .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}
+#fl .no{font:600 38px var(--hud);letter-spacing:.08em;color:#fff}#fl .rt{font:500 13px var(--hud);letter-spacing:.2em;color:var(--gold)}
+#fl svg{display:block;width:100%;height:110px;margin-top:8px}
+#fl .td{display:flex;gap:26px;margin-top:6px;font:500 12px var(--hud);letter-spacing:.16em;color:var(--mute)}#fl .td b{display:block;font:600 26px var(--hud);color:#fff;letter-spacing:.06em;margin-top:4px}#fl .td b.ok{color:var(--gold);text-shadow:0 0 10px rgba(232,207,152,.6)}
+/* ② 二つの街 */
+#tw{left:50%;top:130px;width:760px;margin-left:-380px;padding:22px 26px}
+#tw .two{display:grid;grid-template-columns:1fr 120px 1fr;align-items:center;margin-top:14px}
+#tw .c{text-align:center}#tw .c .n{font:500 30px var(--serif);letter-spacing:.14em;color:#fff}#tw .c .e{font:500 11px var(--hud);letter-spacing:.34em;color:var(--gold)}
+#tw .c .t{font:600 34px var(--hud);color:#fff;margin-top:10px}#tw .c .w{font:500 15px var(--hud);color:var(--sakura);margin-top:4px}
+#tw .mid{text-align:center;font:600 13px var(--hud);color:var(--gold);letter-spacing:.1em}#tw .mid i{display:block;height:1px;margin:10px 0;background:linear-gradient(90deg,transparent,#ffc6d6,transparent)}
+/* ③ お部屋の灯り */
+#rm{left:50%;top:96px;width:640px;margin-left:-320px;padding:22px 26px;display:grid;grid-template-columns:220px 1fr;gap:22px;align-items:center}
+#rm svg{width:220px;height:260px}
+#rm h4{margin:6px 0 12px;font:500 40px var(--serif);letter-spacing:.2em;color:#fff}#rm h4 span{font:500 13px var(--hud);letter-spacing:.3em;color:var(--gold);margin-left:10px}
+#rm ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+#rm li{display:flex;justify-content:space-between;font:500 12px var(--hud);letter-spacing:.14em;color:#6f6c95;transition:color .4s}#rm li b{font-weight:600}
+#rm li.go{color:#f3dfe6}#rm li.ok b{color:var(--gold);text-shadow:0 0 8px rgba(232,207,152,.6)}
+#rm .st{margin-top:14px;font:600 15px var(--hud);letter-spacing:.14em;color:var(--mute)}#rm .st.ok{color:#ffd6e2;text-shadow:0 0 12px rgba(255,180,205,.8)}
+/* ④ 中国語のひと言 */
+#zh{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);z-index:3300;text-align:center;opacity:0;transition:opacity 1.2s}
+#zh.on{opacity:1}#zh b{display:block;font:500 64px var(--serif);letter-spacing:.24em;color:#fff;text-shadow:0 0 30px rgba(255,180,205,.7)}#zh span{display:block;margin-top:14px;font:15px var(--serif);color:var(--mute);letter-spacing:.2em}
+#zh small{display:block;margin-bottom:18px;font:500 12px var(--latin);letter-spacing:.6em;color:var(--gold)}
+</style></head><body>
+<div id="stage"><iframe id="bg" src="/special/yozakura-cabin.html?bg=1"></iframe><div id="chip" style="opacity:0"></div>
+ <div class="card" id="fl"><small class="k">ASTRAEA · FLIGHT LOG</small><div class="row"><span class="no">MU729</span><span class="rt">SHANGHAI PVG → KANSAI KIX</span></div>
+  <svg viewBox="0 0 560 110"><path id="arc" d="M20 96 C 160 -8, 400 -8, 540 96" fill="none" stroke="rgba(255,198,214,.35)" stroke-width="1.5" stroke-dasharray="4 6"/><path id="arcD" d="M20 96 C 160 -8, 400 -8, 540 96" fill="none" stroke="#ffc6d6" stroke-width="2.4" stroke-dasharray="700" stroke-dashoffset="700" style="filter:drop-shadow(0 0 6px rgba(255,170,200,.9))"/>
+   <circle cx="20" cy="96" r="4" fill="#e8cf98"/><circle cx="540" cy="96" r="5" fill="#ffc6d6"/><text x="20" y="108" font-size="10" fill="#a9a6c8" font-family="monospace">PVG</text><text x="522" y="108" font-size="10" fill="#a9a6c8" font-family="monospace">KIX</text>
+   <g id="pl"><path d="M-9 0 L9 0 M0 0 L-4 -7 M0 0 L-4 7 M-8 0 L-10 -3 M-8 0 L-10 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g></svg>
+  <div class="td"><div>SCHEDULED<b>21:15</b></div><div>TOUCHDOWN<b class="ok" id="tdT">--:--</b></div><div>STATUS<b id="tdS">EN ROUTE</b></div></div></div>
+ <div class="card" id="tw"><small class="k">ASTRAEA · TWO CITIES TONIGHT</small><div class="two">
+  <div class="c"><div class="e">TIANJIN · 中国</div><div class="n">天津</div><div class="t">20:15</div><div class="w">☾ −2°C · 晴</div></div>
+  <div class="mid">1,695 km<i></i>+12°C</div>
+  <div class="c"><div class="e">IZUMISANO · 日本</div><div class="n">泉佐野</div><div class="t">21:15</div><div class="w">☾ 10°C · 晴</div></div></div></div>
+ <div class="card" id="rm"><svg viewBox="0 0 220 260"><defs><radialGradient id="lg"><stop offset="0" id="lg0" stop-color="#ffcf9a" stop-opacity="1"/><stop offset="1" id="lg1" stop-color="#ffcf9a" stop-opacity="0"/></radialGradient></defs>
+   <ellipse id="halo" cx="110" cy="130" rx="105" ry="120" fill="url(#lg)" opacity="0"/>
+   <g fill="none" stroke="rgba(232,207,152,.75)" stroke-width="2"><path d="M70 40 H150 L160 60 H60Z"/><rect x="66" y="60" width="88" height="140" rx="4"/><path d="M80 200 L74 236 M140 200 L146 236 M110 200 V236"/><path d="M66 236 H154"/></g>
+   <rect id="paper" x="70" y="64" width="80" height="132" fill="#1a1f52"/><g stroke="rgba(13,16,51,.9)" stroke-width="2.5"><path d="M70 108 H150 M70 152 H150 M110 64 V196"/></g></svg>
+  <div><small class="k">ASTRAEA · YOUR ROOM</small><h4>松<span>CRANE NEST 2 · 1F</span></h4>
+   <ol><li id="s1"><span>SIGNAL</span><b>…</b></li><li id="s2"><span>SWITCHBOT HUB</span><b>…</b></li><li id="s3"><span>行灯 · LANTERN</span><b>…</b></li><li id="s4"><span>COLOR · 花あかり</span><b>…</b></li></ol>
+   <div class="st" id="rmS">STANDBY</div></div></div>
+ <div id="zh"><small>ASTRAEA</small><b>欢迎回家，心一。</b><span>おかえりなさい、心一さん</span></div>
+ <div id="menu"><button data-k="1">① 着陸の時刻</button><button data-k="2">② 天津と泉佐野</button><button data-k="3">③ お部屋の灯り</button><button data-k="4">④ 中国語 A</button><button data-k="5">④ 中国語 B</button><button data-k="0">▶ 通しで</button></div>
+</div>
+<script>
+(function(){
+const $=id=>document.getElementById(id),ST=$("stage");
+function fit(){const s=Math.min(innerWidth/1180,innerHeight/820);ST.style.transform=`translate(-50%,-50%) scale(${s})`}addEventListener("resize",fit);fit();
+if(/[?&]rec=1/.test(location.search))document.body.classList.add("rec");
+const V=k=>{const a=new Audio("/special/samples/v/"+k+".mp3");return a};const AU={};["x7","x8","x9a","x9b","x10","x10b","yz5"].forEach(k=>AU[k]=k==="yz5"?new Audio("/cabin/audio/sp/xinyi-5.mp3"):V(k));
+const say=k=>{try{AU[k].currentTime=0;AU[k].play().catch(()=>{})}catch(e){}window.__SAY&&window.__SAY(k)};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));let tok=0;
+function chip(t,w){const c=$("chip");c.innerHTML=(w?`<small>${w}</small>`:"")+t;c.style.opacity=t?1:0}
+async function cap(a,b,ms){const c=document.createElement("div");c.className="spcap";c.innerHTML=`<small>ASTRAEA</small><b>${a}</b><span>${b}</span>`;ST.appendChild(c);void c.offsetWidth;c.classList.add("on");await wait(ms);c.classList.remove("on");await wait(900);c.remove()}
+function reset(){document.querySelectorAll(".card,#zh").forEach(e=>e.classList.remove("on"));document.querySelectorAll(".spcap").forEach(e=>e.remove());Object.values(AU).forEach(a=>{try{a.pause()}catch(e){}})}
+// ① 着陸
+async function s1(){const my=++tok;reset();chip("① 着陸の時刻（本物の着陸時刻を使う）","本番 名前の花びらのあと");
+ $("tdT").textContent="--:--";$("tdS").textContent="EN ROUTE";$("arcD").style.transition="none";$("arcD").style.strokeDashoffset=700;$("fl").classList.add("on");await wait(600);
+ const P=$("arc"),L=P.getTotalLength(),t0=performance.now();$("arcD").style.transition="stroke-dashoffset 3.2s ease-in-out";$("arcD").style.strokeDashoffset=0;
+ await new Promise(res=>{(function f(now){const k=Math.min(1,(now-t0)/3200),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,p=P.getPointAtLength(L*e),q=P.getPointAtLength(Math.min(L,L*e+2));$("pl").setAttribute("transform",`translate(${p.x} ${p.y}) rotate(${Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI})`);if(k<1)requestAnimationFrame(f);else res()})(t0)});
+ if(my!==tok)return;$("tdT").textContent="21:09";$("tdS").textContent="LANDED ✓";$("tdS").style.color="#e8cf98";say("x7");
+ await cap("心一，你的航班 MU729 今晚 21:09 平安落地。你在天上的时候，我一直在守护着你。","心一さん、MU729 は今夜 21時09分に無事着陸しました。空にいる間も、ずっと見守っていました。",8600);if(my!==tok)return;$("fl").classList.remove("on");await wait(900)}
+// ② 天津と泉佐野
+async function s2(){const my=++tok;reset();chip("② 天津と泉佐野（時刻と気温はその時の本物）","本番 地球の演出のあと");$("tw").classList.add("on");await wait(1500);if(my!==tok)return;say("x8");
+ await cap("天津，今晚是寒冷的冬夜。泉佐野稍微温暖一些。欢迎来到温柔的冬天，心一。","天津はいま寒い冬の夜。泉佐野は少しあたたかい夜です。やさしい冬へようこそ、心一さん。",8900);if(my!==tok)return;$("tw").classList.remove("on");await wait(900)}
+// ③ お部屋の灯り (本物の 花あかり と同じ色の順: 電球色 → 桜色)
+const STEPS=[[255,207,154],[255,181,130],[255,186,155],[255,191,181],[255,196,206]];
+function lamp(c,a){const col=`rgb(${c})`;$("paper").setAttribute("fill",a>0?col:"#1a1f52");$("paper").setAttribute("opacity",a>0?(.35+.65*a).toFixed(2):"1");$("lg0").setAttribute("stop-color",col);$("lg1").setAttribute("stop-color",col);$("halo").setAttribute("opacity",(a*.9).toFixed(2))}
+async function s3(){const my=++tok;reset();chip("③ お部屋の灯りを「いま」ともす（本物の電球と連動）","本番 部屋紹介のあと");
+ ["s1","s2","s3","s4"].forEach(i=>{$(i).className="";$(i).querySelector("b").textContent="…"});$("rmS").className="st";$("rmS").textContent="STANDBY";lamp(STEPS[0],0);$("rm").classList.add("on");await wait(900);
+ say("x9a");const c=cap("心一，现在为你点亮房间的灯。","心一さん、いまお部屋の灯りをおつけします。",3300);
+ const st=async(i,txt,ms)=>{await wait(ms);if(my!==tok)return;$(i).className="go ok";$(i).querySelector("b").textContent=txt};
+ await st("s1","SENT ✓",700);await st("s2","OK ✓",700);await wait(500);if(my!==tok)return;$("rmS").textContent="LANTERN · WARM";
+ for(let a=0;a<=1;a+=.1){lamp(STEPS[0],a);await wait(40)}$("s3").className="go ok";$("s3").querySelector("b").textContent="ON ✓";
+ for(let i=1;i<STEPS.length;i++){await wait(1100);if(my!==tok)return;const from=STEPS[i-1],to=STEPS[i];for(let k=0;k<=1.001;k+=.1){lamp(from.map((v,j)=>Math.round(v+(to[j]-v)*k)),1);await wait(45)}}
+ $("s4").className="go ok";$("s4").querySelector("b").textContent="255:196:206 ✓";$("rmS").className="st ok";$("rmS").textContent="花あかり · ON · 確認済み";await c;if(my!==tok)return;
+ say("x9b");await cap("好了。你的花灯已经点亮，正在等你。","はい。花あかりがともりました。あなたを待っています。",4600);if(my!==tok)return;await wait(800);$("rm").classList.remove("on");await wait(900)}
+// ④ 中国語のひと言 (到着の家紋の最後に)
+async function s4(k){const my=++tok;reset();chip("④ 最後に中国語で「欢迎回家，心一」"+(k==="x10"?"（A）":"（B）"),"本番 到着の家紋の最後");
+ say("yz5");await cap("我们到了，心一。欢迎回家。","着きました、心一さん。おかえりなさい。",3600);if(my!==tok)return;await wait(400);$("zh").classList.add("on");await wait(500);say(k);await wait(4200);if(my!==tok)return;$("zh").classList.remove("on");await wait(1200)}
+async function all(){await s1();await wait(1200);await s2();await wait(1200);await s3();await wait(1200);await s4("x10");await wait(1000);await s4("x10b");chip("おわり","");window.__DONE=1}
+document.querySelectorAll("#menu button").forEach(b=>b.onclick=()=>{Object.values(AU).forEach(a=>{a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})});const k=+b.dataset.k;
+ setTimeout(()=>{if(k===0)all();else if(k===1)s1();else if(k===2)s2();else if(k===3)s3();else s4(k===4?"x10":"x10b")},150)});
+window.__all=all;
+})();
+</script></body></html>
