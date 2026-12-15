@@ -298,7 +298,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       const L = spCardLabels(st.cap ?? s.lang), d = new Date(Date.now() + 9 * 3600e3), p = (n: number) => String(n).padStart(2, "0");
       const when = `${d.getUTCFullYear()}.${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())}　${p(d.getUTCHours())}:${p(d.getUTCMinutes())} ${L.arrive}`;
       const route = st.route ?? (inf.from ? `${inf.from} → OSAKA` : null);
-      const bld = inf.room?.building || (b === 2 ? "Crane Nest 2" : "Crane Nest");
+      const bld = picked ? "Crane Nest 2" : inf.room?.building || (b === 2 ? "Crane Nest 2" : "Crane Nest"); // 選んでもらうお部屋は Crane Nest 2 だけ
       const rows: [string, string | null][] = [[L.date, when], [L.flight, inf.flight || st.flight || null], [L.route, route], [L.room, picked ? `${bld} · ${picked.kanji || picked.en}` : inf.room ? `${bld} · ${inf.room.kanji || inf.room.en}` : bld]];
       const url = trip.startsWith("demo") ? `${location.origin}/night/demo` : `${location.origin}/night/${trip}`;
       let said = false; const say6 = () => { if (said) return; said = true; mark(6); void c.say(spVoice(st, 6)); };
