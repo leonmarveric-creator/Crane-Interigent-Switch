@@ -6,10 +6,11 @@
  *     1 = 乗ってすぐ (名前が花びらから咲く) / 2 = 遠くから来てくれてありがとう / 3 = スカイゲートブリッジの手前
  *     4 = お部屋の準備ができた / 5 = 到着 (家紋) / 6 = 記念カード
  *     7 = 着陸の追跡 ({no} 便名・{td} 着陸時刻) / 8 = 二つの街 (出発の街がわかる組だけ) / 9・10 = お部屋の灯りをいまともす (前・後)
+ *     14 = 乗ったとき (いつもの乗車のあいさつの代わり。組だけ。名前は呼ばない: すぐあとの ① で呼ぶ)
  *     12・13 = 今夜の月 (12 = まだ西の空にある / 13 = もう沈んだ。組だけ)
  *     11 = 到着の最後の中国語のひと言 (組だけ。字幕ではなく大きな文字: zh = 出す文字 / ja = 下の小さな日本語)
  */
-export type SpN = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+export type SpN = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 export interface SpLine { zh: string; ja: string; en: string }
 export interface SpSet {
   id: string;
@@ -19,6 +20,8 @@ export interface SpSet {
   label?: string;
   /** 字幕の言語を決め打ちにする (zh = 大きく中国語・小さく英語。送迎の言語に関係なく) */
   cap?: "zh";
+  /** お父さんのスマホの「乗車」ボタンの文字 (無ければ「ゲスト乗車」) */
+  board?: string;
   /** 便名 (予約に便名が無いとき・予約とつながっていない送迎のとき) */
   flight?: string;
   /** 花びらで描く名前 (無ければ予約の名前) */
@@ -37,12 +40,12 @@ export interface SpSet {
   org?: { cc: string; en: string; local: string; lat: number; lng: number; tz: number; km: number };
   /** 着陸の追跡の出発空港 (code・街) と距離 (km) */
   hop?: { code: string; name: string; km: number };
-  lines: Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10, SpLine> & Partial<Record<8 | 11 | 12 | 13, SpLine>>;
+  lines: Record<1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10, SpLine> & Partial<Record<8 | 11 | 12 | 13 | 14, SpLine>>;
 }
 
 export const SP_SETS: SpSet[] = [
   {
-    id: "xinyi", match: /心一|xin\s*-?\s*yi|xinyi/i, label: "袁心一 · XIN YI", cap: "zh", flight: "MU729", draw: "袁心一", call: "心一 · XIN YI", card: "袁心一", route: "天津 → 上海 → 大阪", home: "Welcome home, Xin Yi", latin: "XIN YI",
+    id: "xinyi", match: /心一|xin\s*-?\s*yi|xinyi/i, label: "袁心一 · XIN YI", cap: "zh", flight: "MU729", board: "心一さん 乗車", draw: "袁心一", call: "心一 · XIN YI", card: "袁心一", route: "天津 → 上海 → 大阪", home: "Welcome home, Xin Yi", latin: "XIN YI",
     org: { cc: "CN", en: "Tianjin", local: "天津", lat: 39.13, lng: 117.2, tz: -1, km: 1695 }, hop: { code: "PVG", name: "SHANGHAI", km: 1368 },
     lines: {
       1: { zh: "欢迎你，心一。今晚的这条路，只为你而准备。", ja: "ようこそ、心一さん。今夜の道は、あなたのためだけに用意しました。", en: "Welcome, Xin Yi. Tonight's road has been prepared, just for you." },
@@ -56,6 +59,7 @@ export const SP_SETS: SpSet[] = [
       10: { zh: "好了。你的花灯已经点亮，正在等你。", ja: "はい。花あかりがともりました。あなたを待っています。", en: "There. Your lantern is on, waiting for you." },
       8: { zh: "天津，今晚是寒冷的冬夜。泉佐野稍微温暖一些。欢迎来到温柔的冬天。", ja: "天津はいま寒い冬の夜。泉佐野は少しあたたかい夜です。やさしい冬へ、ようこそ。", en: "In Tianjin, it's a cold winter night. Here in Izumisano, it's a little warmer. Welcome to a softer winter." },
       11: { zh: "欢迎回家，心一。", ja: "おかえりなさい、心一さん", en: "Welcome home, Xin Yi." },
+      14: { zh: "晚上好。今晚，我一直在等你。请安心坐好，一切交给我。", ja: "こんばんは。今夜、ずっとお待ちしていました。どうぞ、すべてお任せください。", en: "Good evening. I've been waiting for you tonight. Please, sit back, and leave everything to me." },
       12: { zh: "请看西边。今晚的弯月，正落向大阪湾。此刻，同一轮月亮也照在天津的天空。", ja: "西を見てください。今夜の月が、大阪湾に沈んでいきます。いま、同じ月が天津の空も照らしています。", en: "Look to the west. Tonight's crescent moon is setting over Osaka Bay. The same moon is shining over Tianjin, right now." },
       13: { zh: "今晚的弯月，刚刚沉入大海。但在天津，它依然闪耀。同一轮月亮，守护着你的家人。", ja: "今夜の月は、いま海に沈みました。でも天津の空では、まだ輝いています。同じ月が、あなたの家族を見守っています。", en: "Tonight's crescent moon has just set into the sea. But over Tianjin, it's still shining. The same moon, watching over your family." },
     },
