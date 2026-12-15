@@ -570,7 +570,7 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0, music }: { tr: CabinTrip;
     <div className="cabbar">
       <span className="live" />
       <span className="tx"><b>🚗 {dev}</b><small>{tr.phase === "dead" ? (tr.dir === "in" ? `${t("回送")} · ${t("お宿")} → ${pn}` : `${t("帰り道")} · ${pn} → ${t("お宿")}`) : tr.dir === "in" ? `${pn} → ${t("お宿")}` : `${t("お宿")} → ${pn}`} · {cab.sending === "ok" ? "📡 " + t("位置を送信中") : cab.sending === "ng" ? "⚠ " + t("位置を送れません") : "…"}</small></span>
-      {tr.phase === "dead" && tr.dir === "in" && <button className="board" onClick={() => void cab.board()}>🧳<small>{t("ゲスト乗車")}</small></button>}
+      {tr.phase === "dead" && tr.dir === "in" && <button className="board" onClick={() => void cab.board()}>{spSet ? "✿" : "🧳"}<small>{SP_SETS.find((x) => x.id === spSet)?.board ?? t("ゲスト乗車")}</small></button>}
       <button className="abtn" onClick={() => { sfx.tick(); setTalk(true); }}>🎙<small>ASTRAEA</small></button>
       {/* ✈ 空港への行き方: いつでも押せる (5 番出口などで着く前に「帰り道」に切り替わっても、着いてから流せるように) */}
       <button className={`airbtn ${air ? "on" : ""}`} onClick={() => { sfx.tick(); setAir((v) => !v); }}>✈<small>{t("空港")}</small></button>
