@@ -1,0 +1,197 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>sp-hud</title><style>
+/* ✿ スペシャルゲスト「夜桜」: 追加の演出の見本 v2 (ハイテク・洗練)。① 着陸の追跡 ② 二つの街 ③ お部屋の灯りの通信 ④ 中国語のひと言。下のボタンで 1 つずつ、または通しで
+   名前を呼ぶのは最初 (ようこそ) と到着 (おかえりなさい) だけ。ここの声は名前を呼ばない (④ の中国語の最後のひと言だけ) */
+:root{color-scheme:dark;--gold:#e8cf98;--sak:#ffd6e2;--sak2:#ff9fbd;--mute:#9a97c0;--line:rgba(255,214,226,.55);--hud:ui-monospace,"SF Mono",Menlo,monospace;--serif:"Noto Serif JP","Hiragino Mincho ProN",serif;--latin:"Cormorant Garamond",serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#f6eef2;font-family:var(--serif)}
+#stage{position:fixed;left:50%;top:50%;width:1180px;height:820px;transform-origin:50% 50%;overflow:hidden;border-radius:18px}
+#bg{position:absolute;inset:0;width:100%;height:100%;border:0}
+#dim{position:absolute;inset:0;z-index:3100;pointer-events:none;background:radial-gradient(70% 65% at 50% 42%,rgba(5,7,26,.72),rgba(3,4,16,.93));opacity:0;transition:opacity .9s}
+#dim.on{opacity:1}
+#chip{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:4000;padding:7px 16px;border-radius:99px;background:rgba(10,14,42,.88);border:1px solid rgba(232,207,152,.45);font:500 13px/1.4 -apple-system,"Hiragino Sans",sans-serif;color:#ffe6ee;white-space:nowrap;transition:opacity .4s}
+#chip small{color:var(--gold);margin-right:8px}
+#menu{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:4100;display:flex;gap:6px}
+#menu button{padding:8px 13px;border-radius:99px;border:1px solid rgba(232,207,152,.4);background:rgba(10,14,42,.9);color:#f6eef2;font:12.5px -apple-system,"Hiragino Sans",sans-serif;cursor:pointer}
+body.rec #menu{display:none}
+
+/* ---- 共通: ホログラムの枠 (四隅の金具・細い線・走る光) ---- */
+.hp{position:absolute;z-index:3200;background:linear-gradient(165deg,rgba(16,20,58,.94),rgba(7,9,32,.96));border:1px solid rgba(255,214,226,.16);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 60px rgba(255,170,200,.05);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transform:translateY(10px);transition:opacity .9s,transform .9s cubic-bezier(.2,.9,.2,1);pointer-events:none}
+.hp.on{opacity:1;transform:none}
+.frame{position:absolute;inset:0;pointer-events:none}
+.frame i{position:absolute;width:22px;height:22px;border:1.5px solid var(--sak);opacity:.9}
+.frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.frame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.frame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+.frame b{position:absolute;left:30px;right:30px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,214,226,.5),transparent)}
+.frame b::after{content:"";position:absolute;top:-1px;width:120px;height:3px;background:linear-gradient(90deg,transparent,#fff,transparent);filter:blur(1px);animation:run 3.2s linear infinite}
+@keyframes run{from{left:-120px}to{left:100%}}
+.hd{display:flex;align-items:center;gap:12px;font:600 10px var(--hud);letter-spacing:.38em;color:var(--sak)}
+.hd::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sak);box-shadow:0 0 10px var(--sak);animation:blink 1.6s infinite}
+.hd em{font-style:normal;color:var(--gold);margin-left:auto;letter-spacing:.2em}
+@keyframes blink{50%{opacity:.25}}
+.ty{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom}
+.tl{font:500 10px var(--hud);letter-spacing:.24em;color:var(--mute)}
+.tv{font:600 20px var(--hud);letter-spacing:.06em;color:#fff}
+.tv.gold{color:var(--gold);text-shadow:0 0 12px rgba(232,207,152,.55)}
+
+/* ---- 字幕 (声のバー): 箱ではなく、細い線と波形と文字だけ ---- */
+#vb{position:absolute;left:50%;bottom:44px;z-index:3400;width:900px;margin-left:-450px;padding:16px 20px 18px;text-align:center;opacity:0;transition:opacity .7s;background:radial-gradient(60% 100% at 50% 60%,rgba(5,7,26,.85),rgba(5,7,26,0) 100%)}
+#vb.on{opacity:1}
+#vb .ln{height:1px;margin:0 auto 14px;width:0;background:linear-gradient(90deg,transparent,rgba(255,214,226,.8),transparent);transition:width 1s cubic-bezier(.2,.9,.2,1)}
+#vb.on .ln{width:100%}
+#vb .who{display:flex;align-items:center;justify-content:center;gap:10px;font:600 10px var(--hud);letter-spacing:.5em;color:var(--gold);margin-bottom:10px}
+#vb .wv{display:flex;gap:2px;align-items:center;height:14px}#vb .wv i{width:2px;height:3px;background:var(--sak);border-radius:1px}
+#vb.talk .wv i{animation:wv .9s ease-in-out infinite}
+@keyframes wv{0%,100%{height:3px}50%{height:14px}}
+#vb .a{font:500 25px/1.55 var(--serif);letter-spacing:.1em;color:#fff;text-shadow:0 0 18px rgba(255,180,205,.45),0 2px 10px rgba(0,0,0,.8)}
+#vb .b{margin-top:6px;font:13px var(--serif);letter-spacing:.1em;color:#c9c6e4;text-shadow:0 2px 8px rgba(0,0,0,.9)}
+#vb .a span,#vb .b span{opacity:0;filter:blur(6px);transition:opacity .5s,filter .5s;display:inline}
+#vb .a span.v,#vb .b span.v{opacity:1;filter:none}
+
+/* ① 着陸の追跡 */
+#fl{left:140px;top:96px;width:900px;height:380px;padding:26px 30px}
+#fl canvas{position:absolute;left:30px;top:62px;width:560px;height:290px}
+#fl .tm{position:absolute;right:30px;top:66px;width:270px;display:flex;flex-direction:column;gap:13px}
+#fl .tm div{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid rgba(255,214,226,.12);padding-bottom:6px}
+#fl .td{margin-top:6px;padding:12px 14px;border:1px solid rgba(232,207,152,.4);background:linear-gradient(90deg,rgba(232,207,152,.08),transparent)}
+#fl .td .tv{font-size:34px}
+#fl .lock{position:absolute;right:30px;bottom:24px;font:600 11px var(--hud);letter-spacing:.3em;color:var(--mute)}
+#fl .lock.ok{color:var(--gold);text-shadow:0 0 10px rgba(232,207,152,.7)}
+
+/* ② 二つの街 */
+#tw{left:120px;top:96px;width:940px;height:380px;padding:26px 30px}
+#tw svg.dial{position:absolute;top:70px;width:250px;height:250px}
+#tw .ga{position:absolute;top:96px;width:38px;height:200px}
+#tw .mid{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:250px;text-align:center}
+#tw .mid .tv{font-size:16px}#tw .mid .tl{display:block;margin-top:4px}
+
+/* ③ お部屋の灯りの通信 */
+#ln{left:110px;top:90px;width:960px;height:400px;padding:26px 30px}
+#ln svg.net{position:absolute;left:30px;top:56px;width:900px;height:220px;overflow:visible}
+#ln .spec{position:absolute;left:60px;right:60px;bottom:58px;height:8px;border-radius:4px;background:linear-gradient(90deg,#ffcf9a,#ffb582,#ffba9b,#ffbfb5,#ffc4ce);box-shadow:0 0 14px rgba(255,190,200,.35)}
+#ln .spec i{position:absolute;top:-6px;width:2px;height:20px;background:#fff;box-shadow:0 0 10px #fff;left:0;transition:left 1s cubic-bezier(.2,.9,.2,1)}
+#ln .spl{position:absolute;left:60px;right:60px;bottom:28px;display:flex;justify-content:space-between;font:500 10px var(--hud);letter-spacing:.2em;color:var(--mute)}
+#ln .st{position:absolute;right:30px;top:52px;font:600 11px var(--hud);letter-spacing:.3em;color:var(--mute)}
+#ln .st.ok{color:var(--sak);text-shadow:0 0 12px rgba(255,180,205,.9)}
+
+/* ④ 中国語 */
+#zh{position:absolute;left:0;right:0;top:300px;z-index:3300;text-align:center;opacity:0;transition:opacity .8s;pointer-events:none}
+#zh.on{opacity:1}
+#zh .hd{justify-content:center;margin-bottom:22px}#zh .hd::before{display:none}
+#zh .big{font:500 66px var(--serif);letter-spacing:.3em;color:#fff;text-shadow:0 0 34px rgba(255,180,205,.75)}
+#zh .big span{display:inline-block;opacity:0;transform:translateY(8px);filter:blur(10px);transition:opacity .9s,transform .9s,filter .9s}
+#zh .big span.v{opacity:1;transform:none;filter:none}
+#zh .sw{height:1px;width:520px;margin:26px auto 0;background:linear-gradient(90deg,transparent,var(--sak),transparent);transform:scaleX(0);transition:transform 1.6s cubic-bezier(.2,.9,.2,1)}
+#zh.on .sw{transform:none}
+#zh .sub{margin-top:14px;font:14px var(--serif);letter-spacing:.24em;color:#c9c6e4}
+#zh svg{position:absolute;left:50%;top:-120px;margin-left:-170px;width:340px;height:340px;opacity:.5}
+</style></head><body>
+<div id="stage"><div id="dim"></div>
+
+ <!-- ① -->
+ <div class="hp" id="fl"><div class="frame"><i></i><i></i><i></i><i></i><b></b></div>
+  <div class="hd">ASTRAEA · INBOUND TRACK<em id="fR">MU729 · PVG → KIX</em></div>
+  <canvas id="flc" width="1120" height="580"></canvas>
+  <div class="tm"><div><span class="tl">ALTITUDE</span><span class="tv" id="fA">35,000 ft</span></div><div><span class="tl">GROUND SPEED</span><span class="tv" id="fS">482 kt</span></div><div><span class="tl">DIST TO KIX</span><span class="tv" id="fD">1,368 km</span></div>
+   <div class="td"><span class="tl">TOUCHDOWN · JST</span><span class="tv gold" id="fT">--:--</span></div></div>
+  <div class="lock" id="fL">TRACKING …</div></div>
+
+ <!-- ② -->
+ <div class="hp" id="tw"><div class="frame"><i></i><i></i><i></i><i></i><b></b></div>
+  <div class="hd">ASTRAEA · TWO CITIES · ONE NIGHT<em>LIVE</em></div>
+  <svg class="dial" id="dA" viewBox="-125 -125 250 250" style="left:60px"></svg><svg class="ga" id="gA" viewBox="0 0 38 200" style="left:322px"></svg>
+  <div class="mid"><svg viewBox="0 0 250 30" style="width:250px;height:30px;overflow:visible"><path d="M0 15 H250" stroke="rgba(255,214,226,.35)" stroke-dasharray="3 5"/><circle id="mv" r="3.5" cy="15" cx="0" fill="#fff" style="filter:drop-shadow(0 0 6px #ffd6e2)"/></svg>
+   <div class="tv" id="mD">1,695 km</div><span class="tl">DISTANCE</span><div class="tv gold" id="mT" style="margin-top:14px">+12°C</div><span class="tl">WARMER HERE</span><div class="tv" style="margin-top:14px">+1 h</div><span class="tl">TIME DIFFERENCE</span></div>
+  <svg class="ga" id="gB" viewBox="0 0 38 200" style="left:580px"></svg><svg class="dial" id="dB" viewBox="-125 -125 250 250" style="left:630px"></svg></div>
+
+ <!-- ③ -->
+ <div class="hp" id="ln"><div class="frame"><i></i><i></i><i></i><i></i><b></b></div>
+  <div class="hd">ASTRAEA · ROOM LINK<em id="lR">CRANE NEST 2 · 松</em></div><div class="st" id="lS">STANDBY</div>
+  <svg class="net" id="net" viewBox="0 0 900 220"></svg>
+  <div class="spec"><i id="spI"></i></div><div class="spl"><span>2700K · WARM</span><span>BLOOM</span><span>花あかり · 255:196:206</span></div></div>
+
+ <!-- ④ -->
+ <div id="zh"><svg viewBox="-170 -170 340 340"><circle r="150" fill="none" stroke="rgba(255,214,226,.35)" stroke-dasharray="2 8"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="40s" repeatCount="indefinite"/></circle><circle r="130" fill="none" stroke="rgba(232,207,152,.3)" stroke-dasharray="40 14"><animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="28s" repeatCount="indefinite"/></circle></svg>
+  <div class="hd">ASTRAEA · 中文</div><div class="big" id="zhB"></div><div class="sw"></div><div class="sub" id="zhS"></div></div>
+
+ <div id="vb"><div class="ln"></div><div class="who"><span class="wv">${"<i></i>".repeat(9)}</span>ASTRAEA<span class="wv">${"<i></i>".repeat(9)}</span></div><div class="a" id="vbA"></div><div class="b" id="vbB"></div></div>
+</div>
+<script>
+/* ✿ スペシャルゲスト「夜桜」: 送迎中のハイテクの札 (本番)。components/cabin/cabinSpecial.ts が枠の中に出す。見本は /special/yozakura-extras.html
+   合図: ready → start {k: "flight"|"cities"|"lantern"|"zh", d: 中身, cap / cap2: 字幕 {a,b}, ms: 声の長さ} → cue (いま声) → end。
+   lantern は、本物の行灯に「つけて」を送った返事 {ack:true|false} を送迎画面から受け取ってから開花する (来なければ 7 秒で進む)。音はここでは鳴らさない */
+(function(){
+const $=id=>document.getElementById(id),ST=$("stage");
+function fit(){const s=Math.min(innerWidth/1180,innerHeight/820);ST.style.transform=`translate(-50%,-50%) scale(${s})`}addEventListener("resize",fit);fit();
+const post=m=>{try{parent.postMessage({sp:1,...m},location.origin)}catch(e){}};
+document.querySelectorAll("#vb .wv").forEach(w=>{w.innerHTML="<i></i>".repeat(9);[...w.children].forEach((i,n)=>i.style.animationDelay=(n*.08)+"s")});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;const esc=t=>String(t??"").replace(/[<&>]/g,"");
+let D=null,ACK=null,ended=false;const end=()=>{if(ended)return;ended=true;post({end:1})};
+function chars(el,t,step){el.innerHTML=[...String(t||"")].map(c=>`<span>${esc(c)}</span>`).join("");[...el.children].forEach((s,i)=>setTimeout(()=>s.classList.add("v"),i*step))}
+async function voice(cue,cap,ms){const v=$("vb");chars($("vbA"),cap?.a,38);chars($("vbB"),cap?.b,22);v.classList.add("on","talk");post({cue});await wait(ms);v.classList.remove("talk");await wait(500);v.classList.remove("on");await wait(700)}
+/* ① 着陸の追跡 */
+async function flight(d){$("fR").textContent=`${d.no||""} · ${d.from||""} → KIX`.trim();$("dim").classList.add("on");$("fT").textContent="--:--";$("fl").classList.add("on");
+ const cv=$("flc"),x=cv.getContext("2d"),W=1120,H=580,A=[140,420],B=[980,300],C=[560,40];const P=t=>[(1-t)*(1-t)*A[0]+2*(1-t)*t*C[0]+t*t*B[0],(1-t)*(1-t)*A[1]+2*(1-t)*t*C[1]+t*t*B[1]];
+ const DOT=[];for(let i=0;i<900;i++){DOT.push([40+(i%45)*24,40+Math.floor(i/45)*26,Math.random()])}
+ const t0=performance.now(),DUR=5200,fromL=(d.fromName||d.from||"").toUpperCase();
+ await new Promise(res=>{(function f(now){const k=Math.min(1,(now-t0)/DUR),e=ease(k);x.clearRect(0,0,W,H);
+  for(const p of DOT){const near=Math.hypot(p[0]-B[0],p[1]-B[1])<160||Math.hypot(p[0]-A[0],p[1]-A[1])<120;x.fillStyle=`rgba(255,214,226,${near?.32:.1+p[2]*.06})`;x.fillRect(p[0],p[1],2,2)}
+  x.setLineDash([4,8]);x.strokeStyle="rgba(255,214,226,.28)";x.lineWidth=2;x.beginPath();for(let t=0;t<=1.001;t+=.02){const p=P(t);t?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])}x.stroke();x.setLineDash([]);
+  x.strokeStyle="#ffd6e2";x.lineWidth=3.5;x.shadowColor="rgba(255,160,190,.95)";x.shadowBlur=16;x.beginPath();for(let t=0;t<=e;t+=.01){const p=P(t);t?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])}x.stroke();x.shadowBlur=0;
+  const pa=P(e),pb=P(Math.min(1,e+.01)),ang=Math.atan2(pb[1]-pa[1],pb[0]-pa[0]);x.save();x.translate(pa[0],pa[1]);x.rotate(ang);x.fillStyle="#fff";x.shadowColor="#fff";x.shadowBlur=14;x.beginPath();x.moveTo(16,0);x.lineTo(-10,-9);x.lineTo(-5,0);x.lineTo(-10,9);x.closePath();x.fill();x.restore();
+  [[A,(d.from||"")+(fromL&&fromL!==d.from?" · "+fromL:"")],[B,"KIX · OSAKA"]].forEach(([p,l],i)=>{x.strokeStyle=i?"#ffd6e2":"#e8cf98";x.lineWidth=2;x.beginPath();x.arc(p[0],p[1],8,0,7);x.stroke();x.font="600 20px ui-monospace,Menlo,monospace";x.fillStyle=i?"#ffd6e2":"#e8cf98";x.fillText(l,p[0]-(i?150:20),p[1]+44)});
+  const pr=(now/900)%1;x.strokeStyle=`rgba(255,214,226,${1-pr})`;x.lineWidth=2;x.beginPath();x.arc(B[0],B[1],10+pr*44,0,7);x.stroke();
+  if(k>=1){const q=Math.min(1,(now-t0-DUR)/900);x.strokeStyle=`rgba(255,255,255,${1-q})`;x.lineWidth=3;x.beginPath();x.arc(B[0],B[1],10+q*90,0,7);x.stroke()}
+  const alt=Math.round(35000*(1-e)/100)*100;$("fA").textContent=alt.toLocaleString()+" ft";$("fS").textContent=Math.round(482*(1-e))+" kt";$("fD").textContent=Math.round((d.km||1368)*(1-e)).toLocaleString()+" km";
+  if(now-t0<DUR+1100)requestAnimationFrame(f);else res()})(t0)});
+ const T=d.td||"";if(T){for(let i=0;i<14;i++){$("fT").textContent=T.replace(/\d/g,()=>Math.floor(Math.random()*10));await wait(45)}$("fT").textContent=T}else $("fT").parentElement.style.display="none";
+ $("fL").textContent="LANDED · ON BLOCK ✓";$("fL").className="lock ok";
+ await voice("v",D.cap,D.ms||8000);$("fl").classList.remove("on");$("dim").classList.remove("on");await wait(900);end()}
+/* ② 二つの街 */
+function dial(el,city,en,hm,col){const [h,m]=hm.split(":").map(Number),fr=(h*60+m)/1440;let s=`<circle r="112" fill="none" stroke="rgba(255,214,226,.18)"/>`;
+ for(let i=0;i<96;i++){const a=i/96*Math.PI*2,r1=i%4?104:98;s+=`<line x1="${(Math.sin(a)*r1).toFixed(1)}" y1="${(-Math.cos(a)*r1).toFixed(1)}" x2="${(Math.sin(a)*110).toFixed(1)}" y2="${(-Math.cos(a)*110).toFixed(1)}" stroke="rgba(255,214,226,${i%4?.25:.6})"/>`}
+ const R=92,L=2*Math.PI*R;s+=`<circle r="${R}" fill="none" stroke="rgba(255,214,226,.1)" stroke-width="6"/><circle class="arc" r="${R}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 2.2s cubic-bezier(.2,.9,.2,1);filter:drop-shadow(0 0 6px ${col})" data-to="${L*(1-fr)}"/>`;
+ s+=`<text y="-30" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11" letter-spacing="4" fill="#e8cf98">${esc(en)}</text><text y="10" text-anchor="middle" font-family="Noto Serif JP,serif" font-size="30" fill="#fff" letter-spacing="6">${esc(city)}</text><text class="clk" y="50" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="26" font-weight="600" fill="#fff">00:00</text>`;
+ el.innerHTML=s;el.dataset.hm=hm}
+function gauge(el,t,col){if(t==null||!isFinite(t)){el.style.display="none";return}const k=Math.max(0,Math.min(1,(t+10)/30));el.innerHTML=`<rect x="15" y="10" width="8" height="160" rx="4" fill="rgba(255,214,226,.1)"/><rect class="fill" x="15" y="170" width="8" height="0" rx="4" fill="${col}" style="transition:all 2s cubic-bezier(.2,.9,.2,1);filter:drop-shadow(0 0 5px ${col})" data-h="${160*k}"/>${[-10,0,10,20].map(v=>`<line x1="26" x2="32" y1="${170-160*(v+10)/30}" y2="${170-160*(v+10)/30}" stroke="rgba(255,214,226,.45)"/>`).join("")}<text x="19" y="196" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="13" font-weight="600" fill="#fff">${t>0?"+":""}${Math.round(t)}°</text>`}
+async function cities(d){const a=d.a,b=d.b;dial($("dA"),a.city,a.en,a.hm,"#e8cf98");dial($("dB"),b.city,b.en,b.hm,"#ffd6e2");gauge($("gA"),a.t,"#9fc8ff");gauge($("gB"),b.t,"#ffc4ce");
+ $("mD").textContent=d.km?Math.round(d.km).toLocaleString()+" km":"";const dt=(a.t!=null&&b.t!=null)?Math.round(b.t-a.t):null;$("mT").textContent=dt==null?"—":(dt>0?"+":"")+dt+"°C";$("mT").nextElementSibling.textContent=dt==null?"":(dt>=0?"WARMER HERE":"COOLER HERE");
+ $("dim").classList.add("on");$("tw").classList.add("on");await wait(500);
+ document.querySelectorAll("#tw .arc").forEach(x=>x.style.strokeDashoffset=x.dataset.to);document.querySelectorAll("#tw .fill").forEach(r=>{r.setAttribute("height",r.dataset.h);r.setAttribute("y",170-r.dataset.h)});
+ const t0=performance.now();let run=true;(function f(now){if(!run)return;const k=Math.min(1,(now-t0)/2000),e=ease(k);
+  document.querySelectorAll("#tw .dial").forEach(el=>{const [h,m]=el.dataset.hm.split(":").map(Number),mm=Math.round((h*60+m)*e);el.querySelector(".clk").textContent=String(Math.floor(mm/60)).padStart(2,"0")+":"+String(mm%60).padStart(2,"0")});
+  $("mv").setAttribute("cx",(250*((now/1600)%1)).toFixed(1));requestAnimationFrame(f)})(t0);
+ await wait(2400);await voice("v",D.cap,D.ms||8000);run=false;$("tw").classList.remove("on");$("dim").classList.remove("on");await wait(900);end()}
+/* ③ お部屋の灯りの通信 */
+const STEPS=[[255,207,154],[255,181,130],[255,186,155],[255,191,181],[255,196,206]];
+function net(d){const N=[[90,110,"VEHICLE",d.car||"CRANE NEST"],[450,110,"SWITCHBOT HUB",d.bld||"CRANE NEST"],[790,110,"行灯 · LANTERN","ROOM "+(d.room||"")]];let s=`<defs><radialGradient id="lg"><stop offset="0" id="l0" stop-color="#ffcf9a"/><stop offset="1" id="l1" stop-color="#ffcf9a" stop-opacity="0"/></radialGradient></defs><path d="M90 110 H790" stroke="rgba(255,214,226,.3)" stroke-dasharray="3 7"/>`;
+ N.forEach(([x,y,a,b],i)=>{s+=`<g transform="translate(${x} ${y})"><circle r="34" fill="rgba(10,14,42,.8)" stroke="rgba(255,214,226,.5)"/><circle id="rg${i}" r="34" fill="none" stroke="#ffd6e2" stroke-width="2" opacity="0"/><text y="66" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11" letter-spacing="3" fill="#ffd6e2">${esc(a)}</text><text y="84" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#9a97c0">${esc(b)}</text>`;
+  if(i===0)s+=`<path d="M-16 6 H16 M-14 6 L-10 -6 H10 L14 6 M-10 10 a3 3 0 1 0 .1 0 M10 10 a3 3 0 1 0 .1 0" fill="none" stroke="#fff" stroke-width="1.6"/>`;
+  if(i===1)s+=`<rect x="-12" y="-12" width="24" height="24" rx="5" fill="none" stroke="#fff" stroke-width="1.6"/><circle r="4" fill="#fff"/>`;
+  if(i===2)s+=`<ellipse id="halo" rx="90" ry="90" fill="url(#lg)" opacity="0"/><g fill="none" stroke="#fff" stroke-width="1.4"><path d="M-14 -20 H14 L17 -15 H-17Z"/><rect id="pap" x="-13" y="-15" width="26" height="32" fill="rgba(255,207,154,0)"/><path d="M-13 -4 H13 M-13 7 H13 M0 -15 V17 M-10 17 L-12 24 M10 17 L12 24"/></g>`;
+  s+=`</g>`});
+ s+=`<circle id="pk" r="5" fill="#fff" opacity="0" style="filter:drop-shadow(0 0 8px #ffd6e2)"/><text id="ack" x="600" y="96" font-family="ui-monospace,Menlo,monospace" font-size="11" letter-spacing="2" fill="#e8cf98" opacity="0">ACK</text>`;$("net").innerHTML=s}
+function lamp(c,a){const col=`rgb(${c})`;$("pap").setAttribute("fill",`rgba(${c},${(a*.9).toFixed(2)})`);$("l0").setAttribute("stop-color",col);$("l1").setAttribute("stop-color",col);$("halo").setAttribute("opacity",(a*.85).toFixed(2))}
+async function pulse(x0,x1,ms,col){const pk=$("pk");pk.setAttribute("fill",col);pk.setAttribute("opacity",1);const t0=performance.now();await new Promise(res=>{(function f(now){const k=Math.min(1,(now-t0)/ms),e=ease(k);pk.setAttribute("cx",x0+(x1-x0)*e);pk.setAttribute("cy",110);if(k<1)requestAnimationFrame(f);else res()})(t0)});pk.setAttribute("opacity",0)}
+function ring(i){try{$("rg"+i).animate([{opacity:1,transform:"scale(1)"},{opacity:0,transform:"scale(2.1)"}],{duration:900,easing:"ease-out"})}catch(e){}}
+async function lantern(d){net(d);$("lR").textContent=`${(d.bld||"").toUpperCase()} · ${d.room||""}`;$("lS").textContent="STANDBY";$("lS").className="st";$("spI").style.left="0%";$("dim").classList.add("on");$("ln").classList.add("on");await wait(900);
+ const t0=Date.now();const v=voice("a",D.cap,D.ms||2800);
+ $("lS").textContent="SIGNAL → HUB";ring(0);await pulse(90,450,900,"#fff");ring(1);$("lS").textContent="HUB → LANTERN";await pulse(450,790,900,"#fff");
+ // 本物の返事を待つ (最大 7 秒)
+ while(ACK===null&&Date.now()-t0<7000)await wait(150);
+ ring(2);for(let a=0;a<=1.001;a+=.1){lamp(STEPS[0],a);await wait(35)}$("lS").textContent="ACK ←";await pulse(790,450,700,"#e8cf98");$("ack").textContent=ACK&&ACK.ms?`ACK · ${ACK.ms} ms`:"ACK";$("ack").setAttribute("opacity",1);
+ for(let i=1;i<STEPS.length;i++){$("spI").style.left=(i/(STEPS.length-1)*100)+"%";const from=STEPS[i-1],to=STEPS[i];for(let k=0;k<=1.001;k+=.1){lamp(from.map((x,j)=>Math.round(x+(to[j]-x)*k)),1);await wait(70)}}
+ $("lS").textContent="LANTERN ONLINE · 花あかり ✓";$("lS").className="st ok";await v;
+ await voice("b",D.cap2,D.ms2||3800);await wait(400);$("ln").classList.remove("on");$("dim").classList.remove("on");await wait(900);end()}
+/* ④ 中国語のひと言 */
+async function zh(d){$("zhS").textContent=d.sub||"";$("zhB").innerHTML=[...String(d.text||"")].map(c=>`<span>${esc(c)}</span>`).join("");$("dim").classList.add("on");$("zh").classList.add("on");await wait(300);post({cue:"v"});
+ [...$("zhB").children].forEach((s,i)=>setTimeout(()=>s.classList.add("v"),i*180));await wait(5200);$("zh").classList.remove("on");$("dim").classList.remove("on");await wait(1100);end()}
+addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.sp!==1)return;const m=e.data;
+ if(m.ack!==undefined){ACK={ok:!!m.ack,ms:m.ms|0};return}
+ if(!m.start||D)return;D=m;const d=m.d||{};
+ const f={flight,cities,lantern,zh}[m.k];if(!f){end();return}f(d).catch(()=>end())});
+$("stage").addEventListener("click",()=>post({tap:1}));
+window.__cabFree=function(){};
+post({ready:1});
+})();
+</script>
+</body></html>
