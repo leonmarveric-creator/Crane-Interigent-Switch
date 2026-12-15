@@ -440,6 +440,7 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
   const [lang, setLang] = useState("zh");
   const [ac, setAc] = useState<"cool" | "heat" | "none">("cool");
   const [busy, setBusy] = useState(false);
+  const [sp, setSp] = useState<string | null>(null); // ✿ スペシャルモード (夜桜) で出発: 声の組 (null = ふつう)
   // 開くたびに予約から自動で入れる
   useEffect(() => {
     if (!open) return;
@@ -451,7 +452,7 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
     const pk = drop?.dest ? placeFromText(drop.dest, drop.terminal) : placeFromText(res?.pickupPlace ?? null, res?.flightInfo?.terminal ?? null);
     setPlace(pk ?? (res?.flightNo ? "kix" : "kix")); setOther(null); setHits([]); setQ(pk === null && res?.pickupPlace ? res.pickupPlace : "");
     setRoomId(res?.roomId ?? data.rooms[0]?.id ?? null);
-    setLang(res?.lang ?? "zh"); setAc(acModeFor(Date.now()));
+    setLang(res?.lang ?? "zh"); setAc(acModeFor(Date.now())); setSp(null);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const search = async () => {
@@ -466,7 +467,7 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
     setBusy(true);
     try { if (dev) localStorage.setItem("drvCabDev", dev); } catch { /* ignore */ }
     try { if (["ja", "en", "zh", "ko"].includes(lang)) cab.mus().startWith(dir, lang as "ja" | "en" | "zh" | "ko"); } catch { /* ignore */ } // 押した瞬間に音楽 (iPhone は指で押した流れでないと鳴らない)
-    const ok = await cab.start({ deviceId: dev, resId: res?.id ?? null, dir, placeKey: place, placeName: place === "other" ? other!.name : null, placeLL: place === "other" ? other!.ll : null, roomId, lang, ac, phase: dir === "in" ? "dead" : "guest" });
+    const ok = await cab.start({ deviceId: dev, resId: res?.id ?? null, dir, placeKey: place, placeName: place === "other" ? other!.name : null, placeLL: place === "other" ? other!.ll : null, roomId, lang, ac, phase: dir === "in" ? "dead" : "guest", sp: dir === "in" ? sp : null });
     setBusy(false); if (ok) onClose();
   };
   const ago = (s: string | null) => { if (!s) return "—"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? t("今") : m < 60 ? t("{m}分前", { m }) : t("{h}時間前", { h: Math.round(m / 60) }); };
@@ -503,11 +504,19 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
           <div><div className="csec">{t("画面の言語")}</div><div className="cchips sm">{LANGS.map(([k, n]) => <button key={k} className={lang === k ? "on" : ""} onClick={() => setLang(k)}>{n}</button>)}</div></div>
           <div><div className="csec">{t("エアコン")}</div><div className="cchips sm">{(["cool", "heat", "none"] as const).map((k) => <button key={k} className={ac === k ? "on" : ""} onClick={() => setAc(k)}>{k === "cool" ? "❄ " + t("冷房") : k === "heat" ? "🔥 " + t("暖房") : t("なし")}</button>)}</div></div>
         </div>
+        {dir === "in" && (<>
+          <div className="csec">✿ {t("スペシャルモード")}</div>
+          <div className="cchips">
+            <button className={sp === null ? "on" : ""} onClick={() => { sfx.tick(); setSp(null); }}>{t("ふつう")}</button>
+            {SP_SETS.filter((x) => x.match).map((x) => <button key={x.id} className={sp === x.id ? "on" : ""} onClick={() => { sfx.tick(); setSp(x.id); }}>✿ {x.label ?? x.id}</button>)}
+            <button className={sp === "any" ? "on" : ""} onClick={() => { sfx.tick(); setSp("any"); }}>✿ {t("お名前なし")}</button>
+          </div>
+        </>)}
         <HumorPick initial={data.cabin.humor} t={t} />
         <p className="note">{t("声はすべて英語です。送迎中はこのスマホの画面をつけたままにしてください（GPS の無い iPad にスマホの位置を送ります）。")}</p>
         <div className="acts">
           <button onClick={onClose}>{t("やめる")}</button>
-          <button className="ok" disabled={busy || (place === "other" && !other)} onClick={() => void go()}>{busy ? "…" : "🚗 " + t("出発")}</button>
+          <button className="ok" disabled={busy || (place === "other" && !other)} onClick={() => void go()}>{busy ? "…" : (dir === "in" && sp ? "✿ " + t("スペシャルで出発") : "🚗 " + t("出発"))}</button>
         </div>
       </div>
     </>
