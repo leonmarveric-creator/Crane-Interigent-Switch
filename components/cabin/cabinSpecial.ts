@@ -15,7 +15,7 @@ import QRCode from "qrcode";
 import { freeFrame } from "@/lib/cabinSafe";
 import { fxLogStart, fxLogEnd, fxLogNote } from "@/lib/cabinFxLog";
 import type { CabinRoom } from "@/lib/cabinData";
-import { spSetFor, spVoice, spCap, spCardLabels, type SpN, type SpSet } from "@/lib/cabinSpecialLines";
+import { spSetFor, spSetById, spVoice, spCap, spCardLabels, type SpN, type SpSet } from "@/lib/cabinSpecialLines";
 
 export interface SpState {
   tripId: string; dir: "in" | "out"; lang: string; arrived: boolean; place: string;
@@ -36,7 +36,7 @@ export interface SpState {
   /** 前の空港・衛星リンクの演出を閉じてからの ms */
   airSince: number;
 }
-export interface SpInfo { name: string | null; flight: string | null; from: string | null; landed?: string | null; room: CabinRoom | null }
+export interface SpInfo { name: string | null; flight: string | null; from: string | null; landed?: string | null; /** お父さんのスマホの「✿ スペシャル」ボタンで選んだ声の組 (無ければ予約の名前から) */ set?: string | null; room: CabinRoom | null }
 
 export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: string) => Promise<void>; hush: () => void; state: () => SpState | null; info: () => SpInfo }) {
   let trip = "", set: SpSet | null = null, done = new Set<number>(), lastAt = 0, quietUntil = 0; // quietUntil = 前のひと言の字幕が出ている間は、次を言わない / lastAt = 前の演出が終わった時刻
@@ -56,7 +56,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
     try { const a = JSON.parse(localStorage.getItem(key()) || "[]"); if (Array.isArray(a)) a.forEach((n) => typeof n === "number" && done.add(n)); } catch { /* */ }
   }
   /** 予約の名前から声の組を決める (送迎の途中で名前が届くこともあるので、そのたびに) */
-  const pick = () => { const s = spSetFor(c.info().name); if (set?.id !== s.id) set = s; return s; };
+  const pick = () => { const inf = c.info(), s = spSetById(inf.set) ?? spSetFor(inf.name); if (set?.id !== s.id) set = s; return s; };
 
   /* ---------- 字幕 (声だけのとき) ---------- */
   function caption(n: SpN, lang: string) {
@@ -75,7 +75,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   function flightVars() {
     const inf = c.info(), ms = inf.landed ? Date.parse(inf.landed) : NaN;
     const td = Number.isFinite(ms) && Date.now() - ms < 6 * 3600e3 ? new Date(ms + 9 * 3600e3).toISOString().slice(11, 16) : null;
-    return { no: (inf.flight ?? "").toUpperCase().replace(/\s+/g, ""), td };
+    return { no: (inf.flight || pick().flight || "").toUpperCase().replace(/\s+/g, ""), td };
   }
   /** 声 + 字幕。話し終わったら字幕を消す */
   function line(n: SpN, s: SpState, withCap = true) {
@@ -166,7 +166,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
           if (!globe) { line(2, s); return; }
           mark(2);
           let said = false; const say2 = () => { if (said) return; said = true; void c.say(spVoice(st, 2)); };
-          open("globe", "/cabin/air/sp-scene.html?s=2", { s: 2, lang: s.lang, gnm: st.latin ?? "", org: st.org, cap: spCap(st, 2, s.lang) },
+          open("globe", "/cabin/air/sp-scene.html?s=2", { s: 2, lang: st.cap ?? s.lang, gnm: st.latin ?? "", org: st.org, cap: spCap(st, 2, s.lang) },
             { onCue: (q) => { if (q === "s2") say2(); }, onEnd: () => { if (!said) line(2, s); }, maxMs: 36000 });
         }
         return;
@@ -207,7 +207,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       }
       // ④ 部屋紹介 (と、そのあとの衛星リンク) が終わってから: お部屋の灯りを「いま」ともす (本物の行灯に 花あかり を送る)
       if (!done.has(4) && !s.holoPending && !s.holoOn && s.holoEndAgo > 20000 && s.airSince > 8000 && free && s.remainS > 40 && s.bridgeClear(16)) {
-        if (lite()) { line(4, s); return; }
+        if (lite() || !c.info().room) { line(4, s); return; } // お部屋が決まっていない送迎 → 声と字幕だけ
         mark(4); mark(9);
         const inf = c.info(), rk = inf.room?.kanji || inf.room?.en || "";
         let saidA = false, saidB = false;
@@ -250,7 +250,7 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
       const zh = () => {
         const L = st.lines[11]; if (!L || !active() || trip !== s.tripId) { card(); return; }
         let said = false;
-        open("zh", "/cabin/air/sp-hud.html", { k: "zh", d: { text: L.zh, sub: L.ja } },
+        open("zh", "/cabin/air/sp-hud.html", { k: "zh", d: { text: L.zh, sub: st.cap === "zh" ? L.en : L.ja } },
           { onCue: (q) => { if (q === "v" && !said) { said = true; mark(11); void c.say(spVoice(st, 11)); } }, onEnd: () => setTimeout(card, 300), maxMs: 14000, glass: true });
       };
       return true;
@@ -260,11 +260,11 @@ export function createSpecial(c: { stage: () => HTMLElement | null; say: (k: str
   function showCard(s: SpState, st: SpSet, inf: SpInfo, b: number) {
     try {
       if (!active() || trip !== s.tripId) return;
-      const L = spCardLabels(s.lang), d = new Date(Date.now() + 9 * 3600e3), p = (n: number) => String(n).padStart(2, "0");
+      const L = spCardLabels(st.cap ?? s.lang), d = new Date(Date.now() + 9 * 3600e3), p = (n: number) => String(n).padStart(2, "0");
       const when = `${d.getUTCFullYear()}.${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())}　${p(d.getUTCHours())}:${p(d.getUTCMinutes())} ${L.arrive}`;
       const route = st.route ?? (inf.from ? `${inf.from} → OSAKA` : null);
       const bld = inf.room?.building || (b === 2 ? "Crane Nest 2" : "Crane Nest");
-      const rows: [string, string | null][] = [[L.date, when], [L.flight, inf.flight], [L.route, route], [L.room, inf.room ? `${bld} · ${inf.room.kanji || inf.room.en}` : bld]];
+      const rows: [string, string | null][] = [[L.date, when], [L.flight, inf.flight || st.flight || null], [L.route, route], [L.room, inf.room ? `${bld} · ${inf.room.kanji || inf.room.en}` : bld]];
       const url = trip.startsWith("demo") ? `${location.origin}/night/demo` : `${location.origin}/night/${trip}`;
       let said = false; const say6 = () => { if (said) return; said = true; mark(6); void c.say(spVoice(st, 6)); };
       void QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#1a1236", light: "#ffffff" } }).catch(() => null).then((qr) => {

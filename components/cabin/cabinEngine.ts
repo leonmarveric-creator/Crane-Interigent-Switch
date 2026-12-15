@@ -108,7 +108,7 @@ export interface Engine {
   /** 目的地に着いたか (お見送りの招待くじを出すタイミング) */
   arrived(): boolean;
   /** 予約のゲスト名・便名 (到着のホログラム演出に出す) */
-  setGuest(g: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; from?: string | null; landed?: string | null } | null): void;
+  setGuest(g: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; from?: string | null; landed?: string | null; sp?: string | null } | null): void;
   /** 到着演出の画像 (スマホで登録したもの。空なら最初から入っている絵) */
   setArriveImgs(urls: string[]): void;
   /** 回送中、迎え先 (関空) に近づいたとき: お父さん向けの到着ホログラム (最後にお出迎えボード) */
@@ -882,7 +882,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- AI「ASTRAEA」: 状況に合わせて自分から話す ---------- */
   let aiQuiet = false, aiHumor = false, startedAt = 0, npId: string | null = null;
   const arriveNew = () => { if ((window as any).__CAB_LITE) return true; try { return localStorage.getItem("cabArrive") !== "old"; } catch { return true; } }; // スマホだけのときは、いつも演出あり
-  let gInfo: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; from?: string | null; landed?: string | null } | null = null;
+  let gInfo: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; from?: string | null; landed?: string | null; sp?: string | null } | null = null;
   let sp: Special | null = null; // ✿ スペシャルゲスト「夜桜」の名前入りの演出 (cabinSpecial)。下で作る
   const air = createAirport({ hush: () => hush(), host: () => stage, lang: () => lang, ac: () => ac(), sfx: (k) => sfx(k), onClose: () => airClosed(), duck: (sec) => { if (disposed) return; const id = trip?.id ?? airTrip; if (id && !id.startsWith("demo")) hooks.onCmd?.(id, "duck", sec); } });
   let dhCmdN: number | null = null; // 回送中に受け取った ✈ 空港の案内の指示 (同じものは 1 回だけ)
@@ -996,7 +996,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   try {
     sp = createSpecial({
       stage: () => stage, say: (k) => say(k), hush: () => hush(),
-      info: () => ({ name: gInfo?.name ?? null, flight: gInfo?.flight ?? null, from: gInfo?.from ?? null, landed: gInfo?.landed ?? null, room }),
+      info: () => ({ name: gInfo?.name ?? null, flight: gInfo?.flight ?? null, from: gInfo?.from ?? null, landed: gInfo?.landed ?? null, set: gInfo?.sp ?? null, room }),
       state: () => {
         if (!trip) return null;
         const bp = pois.find((p) => p.k === "bridge");
