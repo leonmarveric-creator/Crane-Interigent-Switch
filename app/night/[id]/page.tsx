@@ -31,8 +31,9 @@ async function load(id: string): Promise<Card | null> {
   const name = (r.entrance_name || r.guest_name || "") as string;
   const set = forced ?? spSetFor(name), lang = set.cap ?? String((t as any).guest_lang || "zh"), L = spCardLabels(lang);
   let room = "Crane Nest", bld = "Crane Nest";
-  if ((t as any).room_id) {
-    const { data: rm } = await supabaseAdmin.from("rooms").select("*").eq("id", (t as any).room_id).maybeSingle();
+  const roomId = (typeof (td as any)?.done?.sproom === "string" && (td as any).done.sproom) || (t as any).room_id; // 着いたときに iPad で選んだお部屋があれば、そちら
+  if (roomId) {
+    const { data: rm } = await supabaseAdmin.from("rooms").select("*").eq("id", roomId).maybeSingle();
     if (rm) { const c = toCabinRoom(rm); bld = c.building || bld; room = `${bld} · ${c.kanji || c.en}`; }
   }
   const end = (t as any).ended_at ? Date.parse((t as any).ended_at) - 120000 : Date.now();
