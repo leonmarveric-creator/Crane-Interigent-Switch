@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
   const gift = trip?.dir === "out" && trip.resId ? await pendingInviteFor(trip.resId) : null;
   // 到着のホログラム演出に出す: ゲスト名・便名 (予約があれば)
   // dep = お見送り: 旅立ちモードを開く、この予約だけのリンク (iPad の小さな QR。読むと 4 桁なしで開く)
-  let gi: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; theme?: string | null; from?: string | null; landed?: string | null } | null = null;
+  let gi: { name: string | null; flight: string | null; pax: number | null; dep?: string | null; theme?: string | null; from?: string | null; landed?: string | null; sp?: string | null } | null = null;
   if (trip?.resId) {
     try {
       const { data: r } = await supabaseAdmin.from("reservations").select("*").eq("id", trip.resId).maybeSingle();
@@ -97,6 +97,8 @@ export async function GET(req: NextRequest) {
       }
     } catch { /* ignore */ }
   }
+  // ✿ お父さんのスマホの「スペシャル」ボタン (cabin_trips.done.sp = 声の組): 予約に ✿ が無くても・予約とつながっていなくても、この送迎を夜桜に
+  { const f = (trip as any)?.done?.sp; if (trip && typeof f === "string" && f) { gi = gi ?? { name: null, flight: null, pax: null }; gi.theme = "bloom"; gi.sp = f.slice(0, 20); } }
   const arrImgs = trip ? await arriveImageUrls().catch(() => []) : [];
   const wifi = trip ? await guestWifi().catch(() => null) : null; // ゲスト Wi-Fi (お父さんのスマホで変えられる)
   const pp = trip ? await placePoints().catch(() => ({})) : {};
@@ -139,9 +141,11 @@ export async function POST(req: NextRequest) {
     if (!room) return J({ ok: false, error: "NO_ROOM" });
     let action: "wafu_on_warm" | "light_on" | "hana_mode" = room.switchbot_wafu_device_id ? "wafu_on_warm" : "light_on";
     // ✿ スペシャルゲストの「お部屋の灯りをいまともす」演出: 行灯を 花あかり (電球色 → 桜色) に。✿ スペシャルの予約だけ
-    if (b.hana === true && room.switchbot_wafu_device_id && (t as any).reservation_id) {
-      const { data: rs } = await supabaseAdmin.from("reservations").select("special_theme").eq("id", (t as any).reservation_id).maybeSingle().then((x) => x, () => ({ data: null } as any));
-      if ((rs as any)?.special_theme === "bloom") action = "hana_mode";
+    if (b.hana === true && room.switchbot_wafu_device_id) {
+      let spOn = false;
+      if ((t as any).reservation_id) { const { data: rs } = await supabaseAdmin.from("reservations").select("special_theme").eq("id", (t as any).reservation_id).maybeSingle().then((x) => x, () => ({ data: null } as any)); spOn = (rs as any)?.special_theme === "bloom"; }
+      if (!spOn) { const { data: td } = await supabaseAdmin.from("cabin_trips").select("done").eq("id", b.trip).maybeSingle().then((x) => x, () => ({ data: null } as any)); spOn = typeof (td as any)?.done?.sp === "string"; } // スマホのボタンで ON
+      if (spOn) action = "hana_mode";
     }
     const r = await executeDeviceAction(room, action, "Cabin iPad").catch(() => ({ ok: false }));
     await logDevice({ room_id: room.id, action, source: "admin", success: r.ok }).catch(() => {});
