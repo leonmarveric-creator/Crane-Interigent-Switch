@@ -1,66 +1,85 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
-<title>夜桜 · 今夜の月</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+JP:wght@400;500;600&display=swap">
+<title>夜桜 · 今夜の月 v2</title>
 <style>
-/* ✿ スペシャルゲスト「夜桜」: 今夜の月 (見本)。泉佐野と出発の街 (天津) の、いまの本物の月の形・方角・高さを計算して出す (ネットも使わない)。
-   月が泉佐野の空にあるとき → 「西を見て。大阪湾に沈む三日月」/ もう沈んだとき → 「天津ではまだ輝いている」。下のボタンで時刻を切り替えて見られる */
-:root{color-scheme:dark;--gold:#e8cf98;--sak:#ffd6e2;--mute:#9a97c0;--hud:ui-monospace,"SF Mono",Menlo,monospace;--serif:"Noto Serif JP","Hiragino Mincho ProN",serif;--latin:"Cormorant Garamond",serif}
+/* ✿ スペシャルゲスト「夜桜」: 今夜の月 v2 (見本)。本物の月の形・距離・方角・高さを計算し、光の粒でできた立体の月のホログラムで見せる。
+   粒が集まって月になる → 太陽の向きから本物の欠け方で光る → 照準がロック → 泉佐野と天津の空 (方角・高さ) → 声。ネットは使わない (three.js はこのサーバーのもの) */
+:root{color-scheme:dark;--gold:#e8cf98;--sak:#ffd6e2;--mute:#9a97c0;--hud:ui-monospace,"SF Mono",Menlo,monospace;--serif:"Noto Serif JP","Hiragino Mincho ProN",serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#f6eef2;font-family:var(--serif)}
 #stage{position:fixed;left:50%;top:50%;width:1180px;height:820px;transform-origin:50% 50%;overflow:hidden;border-radius:18px}
 #bg{position:absolute;inset:0;width:100%;height:100%;border:0}
-#dim{position:absolute;inset:0;z-index:3100;pointer-events:none;background:radial-gradient(70% 65% at 50% 42%,rgba(5,7,26,.72),rgba(3,4,16,.93));opacity:0;transition:opacity .9s}#dim.on{opacity:1}
+#dim{position:absolute;inset:0;z-index:3100;pointer-events:none;background:radial-gradient(70% 70% at 50% 45%,rgba(4,6,24,.86),rgba(2,3,12,.97));opacity:0;transition:opacity 1.1s}#dim.on{opacity:1}
+#gl{position:absolute;left:0;top:0;width:1180px;height:820px;z-index:3150;pointer-events:none;opacity:0;transition:opacity 1s}#gl.on{opacity:1;animation:flk 5s infinite}
+@keyframes flk{0%,100%{opacity:1}47%{opacity:1}48%{opacity:.86}49%{opacity:1}}
+#scl{position:absolute;inset:0;z-index:3160;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,214,226,.045) 0 1px,transparent 1px 3px);opacity:0;transition:opacity 1s}#gl.on+#scl{opacity:1}
 #chip{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:4000;padding:7px 16px;border-radius:99px;background:rgba(10,14,42,.88);border:1px solid rgba(232,207,152,.45);font:500 13px/1.4 -apple-system,"Hiragino Sans",sans-serif;color:#ffe6ee;white-space:nowrap;transition:opacity .4s}
 #chip small{color:var(--gold);margin-right:8px}
 #menu{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:4100;display:flex;gap:6px}
 #menu button{padding:8px 13px;border-radius:99px;border:1px solid rgba(232,207,152,.4);background:rgba(10,14,42,.9);color:#f6eef2;font:12.5px -apple-system,"Hiragino Sans",sans-serif;cursor:pointer}
 body.rec #menu{display:none}
-/* 枠 */
-.hp{position:absolute;z-index:3200;background:linear-gradient(165deg,rgba(16,20,58,.94),rgba(7,9,32,.96));border:1px solid rgba(255,214,226,.16);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 60px rgba(255,170,200,.05);opacity:0;transform:translateY(10px);transition:opacity .9s,transform .9s cubic-bezier(.2,.9,.2,1)}
-.hp.on{opacity:1;transform:none}
-.frame{position:absolute;inset:0;pointer-events:none}
-.frame i{position:absolute;width:22px;height:22px;border:1.5px solid var(--sak)}
-.frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}.frame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.frame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
-.frame b{position:absolute;left:30px;right:30px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,214,226,.5),transparent)}
-.frame b::after{content:"";position:absolute;top:-1px;width:120px;height:3px;background:linear-gradient(90deg,transparent,#fff,transparent);filter:blur(1px);animation:run 3.2s linear infinite}
-@keyframes run{from{left:-120px}to{left:100%}}
+/* HUD */
+#hud{position:absolute;inset:0;z-index:3200;pointer-events:none;opacity:0;transition:opacity .8s}#hud.on{opacity:1}
 .hd{display:flex;align-items:center;gap:12px;font:600 10px var(--hud);letter-spacing:.38em;color:var(--sak)}
 .hd::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sak);box-shadow:0 0 10px var(--sak);animation:blink 1.6s infinite}
-.hd em{font-style:normal;color:var(--gold);margin-left:auto;letter-spacing:.2em}
 @keyframes blink{50%{opacity:.25}}
-.tl{font:500 10px var(--hud);letter-spacing:.24em;color:var(--mute)}
-.tv{font:600 18px var(--hud);letter-spacing:.06em;color:#fff}.tv.gold{color:var(--gold);text-shadow:0 0 12px rgba(232,207,152,.55)}
-/* 今夜の月 */
-#mn{left:90px;top:70px;width:1000px;height:480px;padding:26px 30px}
-#moon{position:absolute;left:40px;top:62px;width:330px;height:330px}
-#mi{position:absolute;left:40px;top:396px;width:330px;text-align:center}
-#mi .tv{font-size:15px;letter-spacing:.2em}
-.sky{position:absolute;left:400px;width:560px;height:150px}
-.sky svg{width:560px;height:118px;display:block;overflow:visible}
-.sky .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}
-.sky .nm{font:500 22px var(--serif);letter-spacing:.2em;color:#fff}.sky .nm small{font:500 10px var(--hud);letter-spacing:.3em;color:var(--gold);margin-left:10px}
-#s1{top:70px}#s2{top:270px}
+#top{position:absolute;left:40px;right:40px;top:44px;display:flex;justify-content:space-between;align-items:center}
+#top .r{font:600 10px var(--hud);letter-spacing:.3em;color:var(--gold)}
+#top::after{content:"";position:absolute;left:0;right:0;top:22px;height:1px;background:linear-gradient(90deg,rgba(255,214,226,.5),rgba(255,214,226,.08) 40%,rgba(255,214,226,.08) 60%,rgba(255,214,226,.5))}
+.col{position:absolute;top:118px;width:250px;display:flex;flex-direction:column;gap:14px}
+#L{left:44px}#R{right:44px}
+.it{opacity:0;transform:translateX(-8px);transition:opacity .5s,transform .5s}#R .it{transform:translateX(8px)}.it.on{opacity:1;transform:none}
+.it .k{font:500 9.5px var(--hud);letter-spacing:.3em;color:var(--mute)}
+.it .v{font:600 19px var(--hud);letter-spacing:.05em;color:#fff;margin-top:3px}.it .v.g{color:var(--gold);text-shadow:0 0 12px rgba(232,207,152,.5)}
+.it .v small{font-size:11px;color:var(--mute);margin-left:6px;letter-spacing:.1em}
+.it .bar{height:2px;margin-top:7px;background:rgba(255,214,226,.12);position:relative;overflow:hidden}.it .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#e8cf98,#ffd6e2);box-shadow:0 0 8px #ffd6e2;transition:width 1.6s cubic-bezier(.2,.9,.2,1)}
+.sky{border-top:1px solid rgba(255,214,226,.14);padding-top:10px}
+.sky .nm{display:flex;flex-direction:column;gap:3px}.sky .nm b{font:500 18px var(--serif);letter-spacing:.2em;color:#fff}.sky .nm span{font:500 9px var(--hud);letter-spacing:.3em;color:var(--gold)}
+.sky svg{display:block;width:250px;height:92px;margin-top:4px;overflow:visible}
+.sky .d{font:600 12px var(--hud);letter-spacing:.1em;color:#fff;margin-top:6px}.sky .d.dn{color:var(--mute)}
+/* 照準 */
+#ret{position:absolute;left:590px;top:400px;width:470px;height:470px;margin:-235px 0 0 -235px;opacity:0;transform:scale(1.35) rotate(-20deg);transition:opacity .8s,transform 1.6s cubic-bezier(.2,.9,.2,1)}
+#ret.on{opacity:.9;transform:none}
+#ret svg{width:100%;height:100%;overflow:visible}
+#ret .s1{transform-origin:235px 235px;animation:rs 30s linear infinite}#ret .s2{transform-origin:235px 235px;animation:rs 18s linear infinite reverse}
+@keyframes rs{to{transform:rotate(360deg)}}
+#lk{position:absolute;left:590px;top:626px;transform:translateX(-50%);font:600 11px var(--hud);letter-spacing:.42em;color:var(--gold);opacity:0;transition:opacity .5s;white-space:nowrap;text-shadow:0 0 10px rgba(232,207,152,.6)}#lk.on{opacity:1}
+#ph{position:absolute;left:590px;top:136px;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .8s}#ph.on{opacity:1}
+#ph b{display:block;font:500 13px var(--hud);letter-spacing:.5em;color:#fff}#ph span{display:block;margin-top:5px;font:500 15px var(--serif);letter-spacing:.4em;color:var(--sak)}
 /* 声のバー */
-#vb{position:absolute;left:50%;bottom:44px;z-index:3400;width:900px;margin-left:-450px;padding:16px 20px 18px;text-align:center;opacity:0;transition:opacity .7s;background:radial-gradient(60% 100% at 50% 60%,rgba(5,7,26,.85),rgba(5,7,26,0) 100%)}
+#vb{position:absolute;left:50%;bottom:34px;z-index:3400;width:900px;margin-left:-450px;padding:16px 20px 18px;text-align:center;opacity:0;transition:opacity .7s;background:radial-gradient(60% 100% at 50% 60%,rgba(3,4,16,.9),rgba(3,4,16,0) 100%)}
 #vb.on{opacity:1}
 #vb .ln{height:1px;margin:0 auto 14px;width:0;background:linear-gradient(90deg,transparent,rgba(255,214,226,.8),transparent);transition:width 1s cubic-bezier(.2,.9,.2,1)}#vb.on .ln{width:100%}
 #vb .who{display:flex;align-items:center;justify-content:center;gap:10px;font:600 10px var(--hud);letter-spacing:.5em;color:var(--gold);margin-bottom:10px}
 #vb .wv{display:flex;gap:2px;align-items:center;height:14px}#vb .wv i{width:2px;height:3px;background:var(--sak);border-radius:1px}
 #vb.talk .wv i{animation:wv .9s ease-in-out infinite}@keyframes wv{0%,100%{height:3px}50%{height:14px}}
-#vb .a{font:500 25px/1.55 var(--serif);letter-spacing:.1em;color:#fff;text-shadow:0 0 18px rgba(255,180,205,.45),0 2px 10px rgba(0,0,0,.8)}
+#vb .a{font:500 24px/1.55 var(--serif);letter-spacing:.1em;color:#fff;text-shadow:0 0 18px rgba(255,180,205,.45),0 2px 10px rgba(0,0,0,.8)}
 #vb .b{margin-top:6px;font:13px var(--serif);letter-spacing:.1em;color:#c9c6e4}
 #vb .a span,#vb .b span{opacity:0;filter:blur(6px);transition:opacity .5s,filter .5s}#vb .a span.v,#vb .b span.v{opacity:1;filter:none}
-</style></head><body>
-<div id="stage"><iframe id="bg" src="/special/yozakura-cabin.html?bg=1"></iframe><div id="dim"></div><div id="chip" style="opacity:0"></div>
- <div class="hp" id="mn"><div class="frame"><i></i><i></i><i></i><i></i><b></b></div>
-  <div class="hd">ASTRAEA · TONIGHT'S MOON<em id="mT">--:-- JST</em></div>
-  <canvas id="moon" width="660" height="660"></canvas>
-  <div id="mi"><div class="tv gold" id="mP">WAXING CRESCENT</div><div class="tl" id="mL" style="margin-top:6px">ILLUMINATION --%</div></div>
-  <div class="sky" id="s1"><svg viewBox="0 0 560 118" id="k1"></svg><div class="row"><span class="nm">泉佐野<small>IZUMISANO</small></span><span class="tv" id="d1">--</span></div><div class="tl" id="r1" style="text-align:right;margin-top:6px"></div></div>
-  <div class="sky" id="s2"><svg viewBox="0 0 560 118" id="k2"></svg><div class="row"><span class="nm">天津<small>TIANJIN</small></span><span class="tv" id="d2">--</span></div></div>
+</style>
+<script src="/depart/three/three.min.js"></script><script src="/depart/three/CopyShader.js"></script><script src="/depart/three/LuminosityHighPassShader.js"></script><script src="/depart/three/EffectComposer.js"></script><script src="/depart/three/RenderPass.js"></script><script src="/depart/three/ShaderPass.js"></script><script src="/depart/three/UnrealBloomPass.js"></script>
+</head><body>
+<div id="stage"><iframe id="bg" src="/special/yozakura-cabin.html?bg=1"></iframe><div id="dim"></div><canvas id="gl" width="1180" height="820"></canvas><div id="scl"></div><div id="chip" style="opacity:0"></div>
+ <div id="hud">
+  <div id="top"><div class="hd">ASTRAEA · LUNAR OBSERVATORY</div><div class="r" id="tT">--:-- JST</div></div>
+  <div id="ret"><svg viewBox="0 0 470 470">
+   <g class="s1" fill="none" stroke="rgba(255,214,226,.55)"><circle cx="235" cy="235" r="228" stroke-dasharray="2 6"/><circle cx="235" cy="235" r="214" stroke-dasharray="60 10 4 10" stroke-width="1.4"/></g>
+   <g class="s2" fill="none" stroke="rgba(232,207,152,.6)"><circle cx="235" cy="235" r="196" stroke-dasharray="1 9"/><path d="M235 25 v18 M235 427 v18 M25 235 h18 M427 235 h18" stroke-width="1.5"/></g>
+   <g fill="none" stroke="#fff" stroke-width="1.5" opacity=".85"><path d="M120 80 H80 V120"/><path d="M350 80 H390 V120"/><path d="M120 390 H80 V350"/><path d="M350 390 H390 V350"/></g></svg></div>
+  <div id="ph"><b id="phE">WAXING CRESCENT</b><span id="phJ">若い月</span></div>
+  <div id="lk">LUNAR LOCK · ✓</div>
+  <div class="col" id="L">
+   <div class="it"><div class="k">ILLUMINATION</div><div class="v g" id="vI">--%</div><div class="bar"><i id="bI"></i></div></div>
+   <div class="it"><div class="k">MOON AGE · 月齢</div><div class="v" id="vA">--</div><div class="bar"><i id="bA"></i></div></div>
+   <div class="it"><div class="k">DISTANCE · 地球から</div><div class="v" id="vD">-- km</div></div>
+   <div class="it"><div class="k">NEXT FULL MOON · 次の満月</div><div class="v" id="vF">--</div></div>
+  </div>
+  <div class="col" id="R">
+   <div class="it sky"><div class="nm"><b>泉佐野</b><span>IZUMISANO · LINE OF SIGHT</span></div><svg id="k1" viewBox="0 0 250 92"></svg><div class="d" id="d1">--</div></div>
+   <div class="it sky"><div class="nm"><b>天津</b><span>TIANJIN · LINE OF SIGHT</span></div><svg id="k2" viewBox="0 0 250 92"></svg><div class="d" id="d2">--</div></div>
+  </div>
  </div>
  <div id="vb"><div class="ln"></div><div class="who"><span class="wv"></span>ASTRAEA<span class="wv"></span></div><div class="a" id="vbA"></div><div class="b" id="vbB"></div></div>
- <div id="menu"><button data-k="now">▶ いま</button><button data-k="2155">▶ 今夜 21:55（車の中・月が見える）</button><button data-k="2235">▶ 今夜 22:35（月が沈んだあと）</button></div>
+ <div id="menu"><button data-k="now">▶ いま</button><button data-k="2155">▶ 今夜 21:55（月が見える）</button><button data-k="2235">▶ 今夜 22:35（月が沈んだあと）</button></div>
 </div>
 <script>
 (function(){
@@ -68,7 +87,7 @@ const $=id=>document.getElementById(id),ST=$("stage");
 function fit(){const s=Math.min(innerWidth/1180,innerHeight/820);ST.style.transform=`translate(-50%,-50%) scale(${s})`}addEventListener("resize",fit);fit();
 if(/[?&]rec=1/.test(location.search))document.body.classList.add("rec");
 document.querySelectorAll("#vb .wv").forEach(w=>{w.innerHTML="<i></i>".repeat(9);[...w.children].forEach((i,n)=>i.style.animationDelay=(n*.08)+"s")});
-/* ---- 月の計算 (suncalc と同じ式) ---- */
+/* ---------- 月の計算 (suncalc と同じ式) ---------- */
 const rad=Math.PI/180,dayMs=864e5,J1970=2440588,J2000=2451545,e=rad*23.4397;
 const toDays=t=>t/dayMs-.5+J1970-J2000;
 const RA=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l)),DEC=(l,b)=>Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l));
@@ -77,55 +96,99 @@ const SID=(d,lw)=>rad*(280.16+360.9856235*d)-lw;
 function sunC(d){const M=rad*(357.5291+.98560028*d),C=rad*(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M)),L=M+C+rad*102.9372+Math.PI;return{dec:DEC(L,0),ra:RA(L,0)}}
 function moonC(d){const L=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),F=rad*(93.272+13.22935*d),l=L+rad*6.289*Math.sin(M),b=rad*5.128*Math.sin(F);return{ra:RA(l,b),dec:DEC(l,b),dist:385001-20905*Math.cos(M)}}
 function moonPos(t,lat,lng){const lw=rad*-lng,p=rad*lat,d=toDays(t),c=moonC(d),H=SID(d,lw)-c.ra;let h=ALT(H,p,c.dec);h+=rad*.017/Math.tan(h+rad*10.26/(h+rad*5.1));return{az:((AZ(H,p,c.dec)/rad)+180)%360,alt:h/rad}}
-function illum(t){const d=toDays(t),s=sunC(d),m=moonC(d),sd=149598000,phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra)),inc=Math.atan2(sd*Math.sin(phi),m.dist-sd*Math.cos(phi)),ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));return{frac:(1+Math.cos(inc))/2,phase:.5+.5*inc*(ang<0?-1:1)/Math.PI}}
+function illum(t){const d=toDays(t),s=sunC(d),m=moonC(d),sd=149598000,phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra)),inc=Math.atan2(sd*Math.sin(phi),m.dist-sd*Math.cos(phi)),ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));return{frac:(1+Math.cos(inc))/2,phase:.5+.5*inc*(ang<0?-1:1)/Math.PI,inc,dist:m.dist}}
 function moonSet(t,lat,lng){let prev=moonPos(t,lat,lng).alt;for(let m=5;m<=12*60;m+=5){const a=moonPos(t+m*6e4,lat,lng).alt;if(prev>0&&a<=0)return t+m*6e4;prev=a}return null}
+function nextFull(t){let best=null,prev=illum(t).phase;for(let h=6;h<=24*32;h+=6){const p=illum(t+h*36e5).phase;if(prev<.5&&p>=.5){best=t+h*36e5;break}prev=p}return best}
 const PH=p=>p<.03||p>.97?["NEW MOON","新月"]:p<.22?["WAXING CRESCENT","若い月"]:p<.28?["FIRST QUARTER","上弦の月"]:p<.47?["WAXING GIBBOUS","十三夜"]:p<.53?["FULL MOON","満月"]:p<.72?["WANING GIBBOUS","寝待月"]:p<.78?["LAST QUARTER","下弦の月"]:["WANING CRESCENT","有明月"];
 const DIRN=a=>["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"][Math.round(a/22.5)%16];
 const IZ=[34.383,135.323],TJ=[39.13,117.2];
-/* ---- 月を描く (本物の欠け方。光っている側が右 = 満ちていく月) ---- */
-const mc=$("moon"),mx=mc.getContext("2d");const CR=[];for(let i=0;i<46;i++)CR.push([Math.random()*2-1,Math.random()*2-1,Math.random()*.16+.03,Math.random()]);
-function drawMoon(ph,fr,now){const W=660,c=W/2,R=190;mx.clearRect(0,0,W,W);
- // 輪と目盛り
- mx.save();mx.translate(c,c);for(let i=0;i<120;i++){const a=i/120*Math.PI*2,r1=i%10?296:286;mx.strokeStyle=`rgba(255,214,226,${i%10?.2:.55})`;mx.beginPath();mx.moveTo(Math.sin(a)*r1,-Math.cos(a)*r1);mx.lineTo(Math.sin(a)*302,-Math.cos(a)*302);mx.stroke()}
- mx.strokeStyle="rgba(232,207,152,.35)";mx.setLineDash([3,9]);mx.lineDashOffset=-now/80;mx.beginPath();mx.arc(0,0,262,0,7);mx.stroke();mx.setLineDash([]);
- // 外の光
- const g=mx.createRadialGradient(0,0,R*.9,0,0,R*1.9);g.addColorStop(0,`rgba(255,236,220,${.18+.3*fr})`);g.addColorStop(1,"rgba(255,220,230,0)");mx.fillStyle=g;mx.beginPath();mx.arc(0,0,R*1.9,0,7);mx.fill();
- // 暗い部分 (地球照)
- mx.fillStyle="rgba(40,44,90,.85)";mx.beginPath();mx.arc(0,0,R,0,7);mx.fill();
- // 光っている部分: 右の半円 + 楕円 (欠け際)
- const waxing=ph<.5,k=Math.cos(ph*2*Math.PI);mx.save();if(!waxing)mx.scale(-1,1);
- const lg=mx.createLinearGradient(-R,-R,R,R);lg.addColorStop(0,"#fff4ea");lg.addColorStop(1,"#f3e2d6");mx.fillStyle=lg;
- mx.beginPath();mx.arc(0,0,R,-Math.PI/2,Math.PI/2,false);mx.ellipse(0,0,Math.abs(k)*R,R,0,Math.PI/2,-Math.PI/2,k>0);mx.closePath();mx.fill();
- // 模様 (光っている側だけ)
- mx.globalCompositeOperation="source-atop";for(const [x,y,r,a] of CR){mx.fillStyle=`rgba(170,160,175,${.12+a*.18})`;mx.beginPath();mx.arc(x*R*.8,y*R*.8,r*R,0,7);mx.fill()}
- mx.restore();mx.restore()}
-/* ---- 空の半円 (地平線と方角・月の位置) ---- */
-function sky(el,pos,col){const w=560,h=118,cx=w/2;let s=`<path d="M10 ${h-8} H${w-10}" stroke="rgba(255,214,226,.45)"/>`;
- [["東",90],["南",180],["西",270]].forEach(([n,a])=>{const x=cx+(a-180)/180*(w/2-20);s+=`<line x1="${x}" y1="${h-14}" x2="${x}" y2="${h-2}" stroke="rgba(255,214,226,.5)"/><text x="${x}" y="${h+14}" text-anchor="middle" font-family="Noto Serif JP,serif" font-size="13" fill="#9a97c0">${n}</text>`});
- for(let a=0;a<=60;a+=15){const y=h-8-a/60*(h-20);s+=`<line x1="10" x2="${w-10}" y1="${y}" y2="${y}" stroke="rgba(255,214,226,.07)"/>`}
- const x=cx+(pos.az-180)/180*(w/2-20),y=h-8-Math.max(-8,Math.min(60,pos.alt))/60*(h-20);const up=pos.alt>0;
- s+=`<circle cx="${x}" cy="${y}" r="${up?9:6}" fill="${up?col:"none"}" stroke="${col}" stroke-width="1.5" opacity="${up?1:.6}" style="filter:drop-shadow(0 0 ${up?10:0}px ${col})"/>`;
- if(up)s+=`<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="${col}" opacity=".5"><animate attributeName="r" values="12;26" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="1.8s" repeatCount="indefinite"/></circle>`;
- s+=`<path d="M${x} ${y} V${h-8}" stroke="${col}" stroke-dasharray="2 4" opacity=".6"/>`;el.innerHTML=s}
-/* ---- 流れ ---- */
+/* ---------- 光の粒の月 (three.js) ---------- */
+const cv=$("gl"),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(1180,820,false);R.setClearColor(0,0);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1180/820,.1,100);cam.position.set(0,0,9.2);
+const comp=new THREE.EffectComposer(R);comp.addPass(new THREE.RenderPass(scene,cam));const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(1180,820),.85,.55,.2);comp.addPass(bloom);
+const moon=new THREE.Group();moon.position.y=-.12;scene.add(moon);
+// 粒 (フィボナッチ球) + クレーターの濃淡
+const N=16000,pos=new Float32Array(N*3),from=new Float32Array(N*3),seed=new Float32Array(N),tone=new Float32Array(N);
+const CR=[];for(let i=0;i<70;i++){const u=Math.random()*2-1,a=Math.random()*Math.PI*2,s=Math.sqrt(1-u*u);CR.push([s*Math.cos(a),u,s*Math.sin(a),.05+Math.random()*.22])}
+const MARIA=[[.35,.45,.82,.5],[-.25,.3,.92,.42],[.1,-.35,.93,.38],[.55,-.1,.83,.3]];
+for(let i=0;i<N;i++){const y=1-(i+.5)/N*2,r=Math.sqrt(1-y*y),th=i*2.399963;const x=Math.cos(th)*r,z=Math.sin(th)*r;pos.set([x,y,z],i*3);
+ const d=6+Math.random()*7,a1=Math.random()*Math.PI*2,a2=Math.acos(Math.random()*2-1);from.set([d*Math.sin(a2)*Math.cos(a1),d*Math.cos(a2),d*Math.sin(a2)*Math.sin(a1)],i*3);seed[i]=Math.random();
+ let t=1;for(const [cx,cy,cz,cr] of CR){const dd=Math.hypot(x-cx,y-cy,z-cz);if(dd<cr)t-=.28*(1-dd/cr)}for(const [cx,cy,cz,cr] of MARIA){const dd=Math.hypot(x-cx,y-cy,z-cz);if(dd<cr)t-=.32*(1-dd/cr)}tone[i]=Math.max(.3,t)}
+const G=new THREE.BufferGeometry();G.setAttribute("position",new THREE.BufferAttribute(pos,3));G.setAttribute("aFrom",new THREE.BufferAttribute(from,3));G.setAttribute("aSeed",new THREE.BufferAttribute(seed,1));G.setAttribute("aTone",new THREE.BufferAttribute(tone,1));
+const U={uT:{value:0},uA:{value:0},uSun:{value:new THREE.Vector3(1,0,0)},uLit:{value:0}};
+const MAT=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`attribute vec3 aFrom;attribute float aSeed;attribute float aTone;uniform float uT,uA,uLit;uniform vec3 uSun;varying float vL;varying float vA;
+  void main(){float k=clamp((uA-aSeed*.35)/.65,0.,1.);k=k*k*(3.-2.*k);vec3 p=mix(aFrom,position*1.4,k);
+   vec3 n=normalize(position);vec3 wn=normalize((modelMatrix*vec4(n,0.)).xyz);float lam=dot(wn,normalize(uSun));float lit=smoothstep(-.06,.12,lam)*uLit;
+   float face=dot(wn,vec3(0.,0.,1.));float front=smoothstep(-.05,.18,face);/* 裏側の粒はほとんど見せない (重なって白飛びしない・本物の欠け方に) */
+   float rim=pow(1.-abs(face),3.)*front;vL=lit*aTone*front+rim*.35;vA=k*(.1+.9*front);
+   vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=(1.3+lit*front*2.2+aSeed*.5)*(9.2/-mv.z)*1.5;}`,
+ fragmentShader:`varying float vL;varying float vA;void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float a=smoothstep(.5,.0,d);
+  vec3 dark=vec3(.34,.36,.78);vec3 litc=mix(vec3(1.,.74,.84),vec3(1.,.93,.9),vL);vec3 col=mix(dark,litc,clamp(vL*1.2,0.,1.));
+  gl_FragColor=vec4(col,a*(.12+.88*clamp(vL,0.,1.))*vA);}`});
+moon.add(new THREE.Points(G,MAT));
+// 経緯線 (ホログラムの網)
+const WG=new THREE.Group();moon.add(WG);const wm=new THREE.LineBasicMaterial({color:0xffd6e2,transparent:true,opacity:0,blending:THREE.AdditiveBlending});
+for(let i=-2;i<=2;i++){const la=i*30*rad,r=Math.cos(la)*1.43,y=Math.sin(la)*1.43,pts=[];for(let a=0;a<=64;a++)pts.push(new THREE.Vector3(Math.cos(a/64*Math.PI*2)*r,y,Math.sin(a/64*Math.PI*2)*r));WG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wm))}
+for(let i=0;i<6;i++){const pts=[];for(let a=0;a<=64;a++){const t=a/64*Math.PI*2;pts.push(new THREE.Vector3(Math.sin(t)*1.43,Math.cos(t)*1.43,0))}const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wm);l.rotation.y=i*Math.PI/6;WG.add(l)}
+// 軌道の輪
+const ringM=new THREE.PointsMaterial({color:0xe8cf98,size:.028,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+function ring(r,tilt,n){const g=new THREE.BufferGeometry(),a=new Float32Array(n*3);for(let i=0;i<n;i++){const t=i/n*Math.PI*2;a.set([Math.cos(t)*r,0,Math.sin(t)*r],i*3)}g.setAttribute("position",new THREE.BufferAttribute(a,3));const p=new THREE.Points(g,ringM);p.rotation.x=tilt;return p}
+const r1=ring(2.25,1.25,260),r2=ring(2.6,1.42,180);scene.add(r1,r2);
+// 走査の光の帯
+const scanM=new THREE.MeshBasicMaterial({color:0xffd6e2,transparent:true,opacity:0,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false});
+const scan=new THREE.Mesh(new THREE.RingGeometry(1.45,1.5,96),scanM);scan.rotation.x=Math.PI/2;moon.add(scan);
+let T0=performance.now(),state={assemble:0,lit:0,wire:0,ring:0,scan:-1};
+function loop(now){requestAnimationFrame(loop);const t=(now-T0)/1000;U.uT.value=t;U.uA.value=state.assemble;U.uLit.value=state.lit;wm.opacity=.12*state.wire;ringM.opacity=.85*state.ring;
+ moon.rotation.y=t*.06;r1.rotation.z=t*.05;r2.rotation.z=-t*.035;
+ if(state.scan>=0){state.scan+=.012;const y=-1.43+state.scan*2.86;scan.position.y=y;const rr=Math.sqrt(Math.max(.0001,1.43*1.43-y*y))/1.43;scan.scale.set(rr,rr,1);scanM.opacity=state.scan<1?.75:0;if(state.scan>1.05)state.scan=-1}
+ comp.render()}
+requestAnimationFrame(loop);
+/* 太陽の向き (月から見て): 満ちていく月は右から光る。inc = 位相角 (0 = 満月, π = 新月) */
+function setSun(il){const s=il.phase<.5?1:-1;const v=new THREE.Vector3(Math.sin(il.inc)*s,.08,Math.cos(il.inc));U.uSun.value.copy(v)}
+/* ---------- 空 (地平線・方角・月) ---------- */
+function sky(el,p,col){const w=250,h=92,cx=w/2;let s=`<path d="M4 ${h-10} H${w-4}" stroke="rgba(255,214,226,.45)"/>`;
+ for(let a=0;a<=60;a+=20){const y=h-10-a/60*(h-22);s+=`<line x1="4" x2="${w-4}" y1="${y}" y2="${y}" stroke="rgba(255,214,226,.07)"/>`}
+ [["東",90],["南",180],["西",270]].forEach(([n,a])=>{const x=cx+(a-180)/180*(w/2-12);s+=`<line x1="${x}" y1="${h-14}" x2="${x}" y2="${h-6}" stroke="rgba(255,214,226,.5)"/><text x="${x}" y="${h+8}" text-anchor="middle" font-family="Noto Serif JP,serif" font-size="10" fill="#9a97c0">${n}</text>`});
+ const x=cx+(p.az-180)/180*(w/2-12),y=h-10-Math.max(-6,Math.min(60,p.alt))/60*(h-22),up=p.alt>0;
+ s+=`<path d="M${cx} ${h-10} L${x} ${y}" stroke="${col}" stroke-dasharray="2 4" opacity=".55"/>`;
+ s+=`<circle cx="${x}" cy="${y}" r="${up?5:4}" fill="${up?col:"none"}" stroke="${col}" style="filter:drop-shadow(0 0 ${up?8:0}px ${col})"/>`;
+ if(up)s+=`<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="${col}"><animate attributeName="r" values="6;16" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="1.6s" repeatCount="indefinite"/></circle>`;
+ el.innerHTML=s}
+/* ---------- 声・字幕 ---------- */
 const AU={up:new Audio("/special/samples/v/m_up.mp3"),set:new Audio("/special/samples/v/m_set.mp3")};
 const say=k=>{try{AU[k].currentTime=0;AU[k].play().catch(()=>{})}catch(e){}window.__SAY&&window.__SAY(k)};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let tok=0;
 function chars(el,t,step){el.innerHTML=[...t].map(c=>`<span>${c}</span>`).join("");[...el.children].forEach((s,i)=>setTimeout(()=>s.classList.add("v"),i*step))}
 const LINES={up:{a:"请看西边。今晚的弯月，正落向大阪湾。此刻，同一轮月亮也照在天津的天空。",b:"西を見てください。今夜の月が、大阪湾に沈んでいきます。いま、同じ月が天津の空も照らしています。",ms:8800},
  set:{a:"今晚的弯月，刚刚沉入大海。但在天津，它依然闪耀。同一轮月亮，守护着你的家人。",b:"今夜の月は、いま海に沈みました。でも天津の空では、まだ輝いています。同じ月が、あなたの家族を見守っています。",ms:9400}};
-let raf=0;
-async function show(t){const my=++tok;cancelAnimationFrame(raf);$("vb").classList.remove("on","talk");Object.values(AU).forEach(a=>{try{a.pause()}catch(e){}});
- const il=illum(t),p1=moonPos(t,...IZ),p2=moonPos(t,...TJ),ms1=moonSet(t,...IZ),hm=x=>new Date(x+9*3600e3).toISOString().slice(11,16);
- const [en,ja]=PH(il.phase);$("mP").textContent=`${en} · ${ja}`;$("mL").textContent=`月齢 ${(il.phase*29.53).toFixed(1)} · ILLUMINATION ${Math.round(il.frac*100)}%`;$("mT").textContent=`${hm(t)} JST`;
- const dir=(p)=>p.alt>0?`${DIRN(p.az)} ${Math.round(p.az)}° · 高さ ${Math.round(p.alt)}°`:`沈みました`;
- $("d1").textContent=dir(p1);$("r1").textContent=p1.alt>0&&ms1?`MOONSET · 月の入り ${hm(ms1)} JST`:"";$("d2").textContent=dir(p2);
- sky($("k1"),p1,"#ffd6e2");sky($("k2"),p2,"#e8cf98");
- $("chip").innerHTML=`<small>${t===null?"":"見本"}</small>今夜の月（${hm(t)} の本物の位置と形）`;$("chip").style.opacity=1;
- const k=p1.alt>0?"up":"set";
- $("dim").classList.add("on");$("mn").classList.add("on");(function f(now){raf=requestAnimationFrame(f);drawMoon(il.phase,il.frac,now)})(performance.now());
- await wait(2200);if(my!==tok)return;const L=LINES[k];chars($("vbA"),L.a,38);chars($("vbB"),L.b,22);$("vb").classList.add("on","talk");say(k);
- await wait(L.ms);if(my!==tok)return;$("vb").classList.remove("talk");await wait(1500);if(my!==tok)return;$("vb").classList.remove("on");await wait(600);$("mn").classList.remove("on");$("dim").classList.remove("on");window.__DONE=(window.__DONE||0)+1}
+function anim(fn,ms){return new Promise(r=>{const t0=performance.now();(function f(n){const k=Math.min(1,(n-t0)/ms);fn(k);if(k<1)requestAnimationFrame(f);else r()})(t0)})}
+const ease=k=>1-Math.pow(1-k,3);
+function count(el,to,fmt,ms){return anim(k=>{el.textContent=fmt(to*ease(k))},ms)}
+async function show(t){const my=++tok;Object.values(AU).forEach(a=>{try{a.pause()}catch(e){}});["vb","hud","ret","lk","ph"].forEach(i=>$(i).classList.remove("on","talk"));document.querySelectorAll(".it").forEach(x=>x.classList.remove("on"));
+ const il=illum(t),p1=moonPos(t,...IZ),p2=moonPos(t,...TJ),ms1=moonSet(t,...IZ),nf=nextFull(t),hm=x=>new Date(x+9*3600e3).toISOString().slice(11,16),md=x=>{const d=new Date(x+9*3600e3);return `${d.getUTCMonth()+1}/${d.getUTCDate()}`};
+ const [en,ja]=PH(il.phase);$("phE").textContent=en;$("phJ").textContent=ja;$("tT").textContent=`${hm(t)} JST · ${IZ[0].toFixed(2)}N ${IZ[1].toFixed(2)}E`;
+ $("chip").innerHTML=`<small>見本</small>今夜の月（${hm(t)} の本物の形・位置）`;$("chip").style.opacity=1;
+ setSun(il);state={assemble:0,lit:0,wire:0,ring:0,scan:-1};T0=performance.now();
+ $("dim").classList.add("on");$("gl").classList.add("on");
+ // ① 粒が集まって月に
+ await anim(k=>{state.assemble=ease(k);state.ring=k},2600);if(my!==tok)return;
+ // ② 網・走査 → 太陽の向きから本物の欠け方で光る
+ anim(k=>state.wire=k,900);state.scan=0;await wait(600);await anim(k=>state.lit=ease(k),1800);if(my!==tok)return;
+ // ③ 照準ロック・形の名前・数字
+ $("hud").classList.add("on");$("ret").classList.add("on");await wait(900);$("lk").classList.add("on");$("ph").classList.add("on");
+ const items=[...document.querySelectorAll("#L .it")];for(const x of items){x.classList.add("on");await wait(180)}
+ count($("vI"),il.frac*100,v=>Math.round(v)+"%",1400);$("bI").style.width=Math.round(il.frac*100)+"%";
+ count($("vA"),il.phase*29.53,v=>v.toFixed(1)+" 日",1400);$("bA").style.width=Math.round(il.phase*100)+"%";
+ count($("vD"),il.dist,v=>Math.round(v).toLocaleString()+" km",1400);$("vF").innerHTML=nf?`${md(nf)}<small>${Math.ceil((nf-t)/864e5)} 日後</small>`:"--";
+ await wait(500);
+ const dir=p=>p.alt>0?`${DIRN(p.az)} ${Math.round(p.az)}° · 高さ ${Math.round(p.alt)}°`:"いまは地平線の下";
+ sky($("k1"),p1,"#ffd6e2");sky($("k2"),p2,"#e8cf98");$("d1").textContent=dir(p1)+(p1.alt>0&&ms1?` · 月の入り ${hm(ms1)}`:"");$("d1").className="d"+(p1.alt>0?"":" dn");$("d2").textContent=dir(p2);$("d2").className="d"+(p2.alt>0?"":" dn");
+ for(const x of document.querySelectorAll("#R .it")){x.classList.add("on");await wait(300)}
+ await wait(800);if(my!==tok)return;
+ const k=p1.alt>0?"up":"set",L=LINES[k];chars($("vbA"),L.a,38);chars($("vbB"),L.b,22);$("vb").classList.add("on","talk");say(k);
+ await wait(L.ms);if(my!==tok)return;$("vb").classList.remove("talk");await wait(1600);if(my!==tok)return;$("vb").classList.remove("on");
+ ["hud","ret","lk","ph"].forEach(i=>$(i).classList.remove("on"));await anim(k=>{state.lit=1-k*.6;state.assemble=1-ease(k)*.0},700);$("gl").classList.remove("on");$("dim").classList.remove("on");await wait(1100);window.__DONE=(window.__DONE||0)+1}
 const at=(h,m)=>{const d=new Date(Date.now()+9*3600e3);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),h,m)-9*3600e3};
 document.querySelectorAll("#menu button").forEach(b=>b.onclick=()=>{Object.values(AU).forEach(a=>{a.muted=true;a.play().then(()=>{a.pause();a.currentTime=0;a.muted=false}).catch(()=>{a.muted=false})});const k=b.dataset.k;setTimeout(()=>show(k==="now"?Date.now():k==="2155"?at(21,55):at(22,35)),150)});
 window.__show=show;window.__at=at;
