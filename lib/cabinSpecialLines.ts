@@ -1,7 +1,7 @@
 /**
  * ✿ スペシャルゲスト「夜桜」の名前入りの演出と ASTRAEA のセリフ (components/cabin/cabinSpecial.ts が使う)。
  *   声: public/cabin/audio/sp/<set>-<番号>.mp3 (英語の ASTRAEA)。字幕はゲストの言語 + 日本語。
- *   名前で呼ぶ声は「声の組」ごとに作る (英語の読み上げは中国語の名前を正しく読めないので、読み方を書き直して作る)。
+ *   名前を呼ぶのは ① 乗ってすぐ と ⑤ 到着 だけ (何度も呼ぶとくどいので)。名前で呼ぶ声は「声の組」ごとに作る (英語の読み上げは中国語の名前を正しく読めないので、読み方を書き直して作る)。
  *   予約の名前が組の match に当たればその組、当たらなければ名前を呼ばない組 (any) を使う。
  *     1 = 乗ってすぐ (名前が花びらから咲く) / 2 = 遠くから来てくれてありがとう / 3 = スカイゲートブリッジの手前
  *     4 = お部屋の準備ができた / 5 = 到着 (家紋) / 6 = 記念カード
@@ -30,11 +30,11 @@ export const SP_SETS: SpSet[] = [
     id: "xinyi", match: /心一|xin\s*-?\s*yi|xinyi/i, draw: "袁心一", call: "心一 · XIN YI", card: "袁心一", route: "天津 → 上海 → 大阪", home: "Welcome home, Xin Yi",
     lines: {
       1: { zh: "欢迎你，心一。今晚的这条路，只为你而准备。", ja: "ようこそ、心一さん。今夜の道は、あなたのためだけに用意しました。", en: "Welcome, Xin Yi. Tonight's road has been prepared, just for you." },
-      2: { zh: "心一，从天津远道而来，将近九个小时的旅程。谢谢你，走了这么远来看我们。", ja: "心一さん、天津から9時間近くの長い旅。遠くから来てくれて、ありがとう。", en: "All the way from Tianjin, Xin Yi. Nearly nine hours of travel. Thank you for coming so far." },
-      3: { zh: "心一，前方是天空之门大桥。今晚，它是只属于你的樱花之路。", ja: "心一さん、この先はスカイゲートブリッジ。今夜は、あなただけの桜の道です。", en: "Xin Yi, ahead of us is the Sky Gate Bridge. Tonight, it becomes a road of cherry blossoms, only for you." },
-      4: { zh: "心一，你的房间已经准备好了。柔和的花灯，正在等你。", ja: "心一さん、お部屋の準備ができました。やわらかな花あかりが、お待ちしています。", en: "Xin Yi, your room is ready. A soft blossom glow is waiting for you." },
+      2: { zh: "从天津远道而来，将近九个小时的旅程。谢谢你，走了这么远来看我们。", ja: "天津から9時間近くの長い旅。遠くから来てくれて、ありがとう。", en: "All the way from Tianjin. Nearly nine hours of travel. Thank you for coming so far." },
+      3: { zh: "前方是天空之门大桥。今晚，它是只属于你的樱花之路。", ja: "この先はスカイゲートブリッジ。今夜は、あなただけの桜の道です。", en: "Ahead of us is the Sky Gate Bridge. Tonight, it becomes a road of cherry blossoms, only for you." },
+      4: { zh: "你的房间已经准备好了。柔和的花灯，正在等你。", ja: "お部屋の準備ができました。やわらかな花あかりが、お待ちしています。", en: "Your room is ready. A soft blossom glow is waiting for you." },
       5: { zh: "我们到了，心一。欢迎回家。", ja: "着きました、心一さん。おかえりなさい。", en: "We've arrived, Xin Yi. Welcome home." },
-      6: { zh: "心一，这是今晚的小小纪念。扫一扫，把这个夜晚带走吧。", ja: "心一さん、今夜の小さな記念です。読み取って、この夜を持ち帰ってください。", en: "A little keepsake of tonight, Xin Yi. Scan the code, and take this night with you." },
+      6: { zh: "这是今晚的小小纪念。扫一扫，把这个夜晚带走吧。", ja: "今夜の小さな記念です。読み取って、この夜を持ち帰ってください。", en: "A little keepsake of tonight. Scan the code, and take this night with you." },
     },
   },
   {
