@@ -164,8 +164,10 @@ export async function POST(req: NextRequest) {
       const cand = ((all ?? []) as any[]).filter((r) => r.is_active !== false && r.switchbot_galaxy_device_id && /2/.test(String(r.building || "")));
       // ほかの予約が入っているお部屋は出さない (いま〜明日の朝に重なる予約。この送迎の予約は別)
       const now = Date.now(), ids = cand.map((r) => r.id);
-      const { data: busy } = ids.length ? await supabaseAdmin.from("reservations").select("id, room_id").in("room_id", ids).eq("status", "active").lt("check_in", new Date(now + 12 * 3600e3).toISOString()).gt("check_out", new Date(now).toISOString()) : { data: [] as any[] };
-      const taken = new Set(((busy ?? []) as any[]).filter((x) => x.id !== (t as any).reservation_id).map((x) => x.room_id));
+      //   お部屋は「割り当て直したお部屋 (assigned_room_id)」を先に見る (管理画面の今のようすと同じ)。もうチェックアウトした予約は数えない
+      const { data: busy, error: eBusy } = ids.length ? await supabaseAdmin.from("reservations").select("*").eq("status", "active").lt("check_in", new Date(now + 12 * 3600e3).toISOString()).gt("check_out", new Date(now).toISOString()) : { data: [] as any[], error: null };
+      if (eBusy) return J({ ok: false, error: "BUSY_CHECK" }); // ほかの予約を確かめられない → 選ばせない (ほかのゲストのお部屋をつけてしまわないように)
+      const taken = new Set(((busy ?? []) as any[]).filter((x) => x.id !== (t as any).reservation_id && !(x.guest_checkout_at && Date.parse(x.guest_checkout_at) <= now)).map((x) => x.assigned_room_id || x.room_id));
       const free = cand.filter((r) => !taken.has(r.id));
       if (b.op === "sprooms") return J({ ok: true, rooms: free.map((r) => { const c = toCabinRoom(r); return { id: r.id, kanji: c.kanji, en: c.en }; }) });
       const room = free.find((r) => r.id === b.room);
@@ -173,7 +175,9 @@ export async function POST(req: NextRequest) {
       const r = await executeDeviceAction(room, "galaxy_on", "Cabin iPad").catch(() => ({ ok: false }));
       await logDevice({ room_id: room.id, action: "galaxy_on", source: "admin", success: r.ok }).catch(() => {});
       // 記念カード (ゲストのスマホ) にも選んだお部屋を出す
-      { const cur: any = (t as any).done && typeof (t as any).done === "object" ? (t as any).done : {}; await supabaseAdmin.from("cabin_trips").update({ done: { ...cur, sproom: room.id } }).eq("id", b.trip).then(() => null, () => null); }
+      { const { data: t2 } = await supabaseAdmin.from("cabin_trips").select("done").eq("id", b.trip).maybeSingle().then((x) => x, () => ({ data: null } as any)); // いまの印を読み直してから足す (iPad が同じころに付けた印を消さない)
+        const cur: any = (t2 as any)?.done && typeof (t2 as any).done === "object" ? (t2 as any).done : (t as any).done && typeof (t as any).done === "object" ? (t as any).done : {};
+        await supabaseAdmin.from("cabin_trips").update({ done: { ...cur, sproom: room.id } }).eq("id", b.trip).then(() => null, () => null); }
       const c = toCabinRoom(room);
       return J({ ok: r.ok, room: { id: room.id, kanji: c.kanji, en: c.en, building: c.building } });
     } catch { return J({ ok: false, error: "ERR" }); }
