@@ -19,6 +19,7 @@ const keyOf = (u) => isPage(u) ? u.origin + u.pathname : u.origin + u.pathname +
 const isStatic = (u) =>
   isPage(u) || THREE_CDN(u) ||
   (u.origin === self.location.origin && /^\/cabin\/.+\.(mp3|webp|jpg|png|js|css|json|bin)$/.test(u.pathname)) || // ホログラムの JS (/cabin/holo/holo.js?v=…) もここ
+  (u.origin === self.location.origin && /^\/depart\/three\/[\w.-]+\.js$/.test(u.pathname)) || // ✿ スペシャルの演出 (到着の建物・今夜の月) の 3D の部品: 着いたとき電波が弱くても出るように
   /\/storage\/v1\/object\/public\/driver-music\/rooms\//.test(u.pathname);
 
 /* 「この iPad に保存」ボタン: 渡された URL を全部保存 */
