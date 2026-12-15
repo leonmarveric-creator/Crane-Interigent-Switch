@@ -58,6 +58,7 @@ body.rec #menu{display:none}
  <div class="scene" id="s5"></div>
  <!-- 2: 天津からの道のり (本物の WELCOME の地球に、出発した街を入れた版) -->
  <div class="scene" id="s2"></div>
+ <div class="cap hide" id="c2" style="top:40px;z-index:31"><small>ASTRAEA</small><div class="zh" style="font-size:24px" id="c2a"></div><div class="ja" id="c2b"></div></div>
 
  <!-- 3: 夜桜のトンネル -->
  <div class="scene" id="s3"><canvas class="full" id="tun"></canvas></div>
@@ -105,20 +106,21 @@ function show(n){clr();cur=n;document.querySelectorAll(".scene").forEach(e=>e.cl
  const s=$("s"+n);s.classList.add("on");
  if(n===1){const nm=String(D?.nm||"WELCOME").slice(0,24);let fs=230;{const c=document.createElement("canvas").getContext("2d");for(;fs>60;fs-=10){c.font=`600 ${fs}px 'Noto Serif JP','Noto Serif CJK JP',serif`;if(c.measureText(nm).width<=1040)break}}
   formTo(textPoints(nm,`600 ${fs}px 'Noto Serif JP','Noto Serif CJK JP',serif`,590,330,fs>150?9:7),1400);formAt=performance.now();at(4200,()=>{$("c1").classList.remove("hide");say(1)});at(8200,scatter);at(11500,()=>post({end:1}));}
- $("s2").innerHTML="";
+ if(n===2){const o=D?.org||{},q=new URLSearchParams({l:D?.lang||"zh",nm:D?.gnm||"",cc:o.cc||"CN",np:"1",theme:"bloom",oc:o.en||"",olat:String(o.lat??""),olng:String(o.lng??""),oz:o.local||"",oe:o.en||""});
+  window.__cabAirDone=()=>at(800,()=>post({end:1}));s.innerHTML=`<iframe src="/cabin/air/sp-globe.html?${q}" allow="autoplay"></iframe>`;at(9000,()=>{$("c2").classList.remove("hide");say(2)});at(16500,()=>$("c2").classList.add("hide"));at(30000,()=>post({end:1}))}else $("s2").innerHTML="";
 
 
 
  if(n===6){cardMap();at(1800,()=>{$("c6").classList.remove("hide");say(6)});at(24000,()=>post({end:1}));}
 }
 addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.sp!==1||!e.data.start||D)return;D=e.data;
- $("c1a").textContent=D.cap?.a||"";$("c1b").textContent=D.cap?.b||"";$("c6a").textContent=D.cap?.a||"";$("c6b").textContent=D.cap?.b||"";
+ $("c1a").textContent=D.cap?.a||"";$("c2a").textContent=D.cap?.a||"";$("c2b").textContent=D.cap?.b||"";$("c1b").textContent=D.cap?.b||"";$("c6a").textContent=D.cap?.a||"";$("c6b").textContent=D.cap?.b||"";
  if(D.s===6){const k=D.card||{};$("kN").textContent=k.nm?k.nm+" 様":"";$("kB").textContent=(k.bld||"CRANE NEST")+" · IZUMISANO";
   $("kR").innerHTML=(k.rows||[]).filter(r=>r&&r[1]).map(r=>`<div>${esc(r[0])}<b>${esc(r[1])}</b></div>`).join("");
   if(typeof D.qr==="string"&&/^<svg[\s>]/.test(D.qr)&&!/<script|on\w+=/i.test(D.qr)){$("qr").innerHTML=D.qr;const v=$("qr").querySelector("svg");if(v){v.setAttribute("width","100%");v.setAttribute("height","100%")}}else $("qr").parentElement.style.display="none"}
- show(D.s===6?6:1)});
+ show(D.s===6?6:D.s===2?2:1)});
 $("stage").addEventListener("click",()=>post({tap:1}));
-window.__cabFree=function(){clr()};
+window.__cabFree=function(){clr();try{const f=document.querySelector("#s2 iframe");f&&f.contentWindow.__cabFree&&f.contentWindow.__cabFree();if(f)f.src="about:blank"}catch(e){}};
 // ---- 3: 夜桜のトンネル (橋の上を走る。両側に光る桜並木) ----
 const tc=$("tun"),tx=tc.getContext("2d");tc.width=1180;tc.height=820;let TREES=[],tunT0=0;
 function tunStart(){TREES=[];for(let i=0;i<13;i++){TREES.push({z:i/13,side:-1,seed:Math.random()});TREES.push({z:(i+.5)/13,side:1,seed:Math.random()})}tunT0=performance.now()}
