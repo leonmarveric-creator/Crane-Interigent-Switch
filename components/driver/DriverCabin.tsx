@@ -20,7 +20,8 @@ import { BUILTIN_PHOTOS } from "@/lib/cabinPhotos";
 import { BOOST_INIT, CRANE_NEST, PLACES, PLACE_KEYS, acModeFor, boostPrepDue, boostStep, dist, placeFromText, type LL, type PlaceKey } from "@/lib/cabinGeo";
 import type { DRes } from "@/lib/driverLogic";
 import type { RoomPrep } from "@/lib/cabinRoomPrep";
-import { cabinStart, cabinBoard, cabinRoomPrepStop, cabinPos, cabinEnd, cabinSetQuiet, cabinSetHumor, cabinSetBoostSfx, cabinSetVoiceMode, cabinAiCmd, cabinCheckinQrUploadUrl, cabinSetCheckinQr, cabinSetWifi, cabinRenameDevice, cabinDeleteDevice, cabinPhotoUploadUrl, cabinSetRoomPhoto, cabinRoomIcons, cabinIconUploadUrl, cabinSetRoomIcon, cabinArriveImages, cabinArriveUploadUrl, cabinSetArriveImages , driverAllOff, cabinAutoAlert , cabinSetPlacePoint, cabinPlacePoints } from "@/app/driver/actions";
+import { SP_SETS } from "@/lib/cabinSpecialLines";
+import { cabinStart, cabinBoard, cabinRoomPrepStop, cabinPos, cabinEnd, cabinSetQuiet, cabinSetSpecial, cabinSetHumor, cabinSetBoostSfx, cabinSetVoiceMode, cabinAiCmd, cabinCheckinQrUploadUrl, cabinSetCheckinQr, cabinSetWifi, cabinRenameDevice, cabinDeleteDevice, cabinPhotoUploadUrl, cabinSetRoomPhoto, cabinRoomIcons, cabinIconUploadUrl, cabinSetRoomIcon, cabinArriveImages, cabinArriveUploadUrl, cabinSetArriveImages , driverAllOff, cabinAutoAlert , cabinSetPlacePoint, cabinPlacePoints } from "@/app/driver/actions";
 import { compressRoomPhoto, compressRoomIcon } from "@/lib/driverCover";
 import { sfx, vib } from "@/lib/driverSfx";
 import { BOOST_SFX, boostSfxFile } from "@/lib/boostSfx";
@@ -538,6 +539,15 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0, music }: { tr: CabinTrip;
     if (!r.ok) { setQuiet(!q); toastQ(r.error === "SETUP_AI" ? t("静かモードには Supabase の SQL（migration_cabin_ai.sql）が必要です") : t("切り替えられませんでした")); }
   };
   const [qMsg, toastQ] = useState("");
+  // ✿ スペシャルモード (夜桜): このボタンで、この送迎だけ ON (予約に ✿ が無くても)。選ぶのは声の組 (名前入り / お名前なし)
+  const [spSet, setSpSet] = useState<string | null>(typeof tr.done?.sp === "string" ? tr.done.sp : null);
+  const [spPick, setSpPick] = useState(false);
+  const chooseSp = async (id: string | null) => {
+    const prev = spSet; setSpPick(false); setSpSet(id); sfx.tick();
+    const r = await cabinSetSpecial(tr.id, id).catch(() => ({ ok: false as const, error: "NET" })); rtKick(CABIN_CH);
+    if (!r.ok) { setSpSet(prev); toastQ(r.error === "SETUP_DONE" ? t("スペシャルモードには Supabase の SQL（migration_cabin_done.sql）が必要です") : t("切り替えられませんでした")); }
+    else toastQ(id ? t("✿ スペシャルモード ON：車内の画面が夜桜になり、演出が順に始まります") : t("スペシャルモード OFF"));
+  };
   /** 📍 今止まっている場所を、この行き先の到着地点にする (次からここで到着の画面・ホログラムが出る) */
   /* 📍 りんくうは 2 か所 (5 番出口 = 往来北 / ガラスのエレベーター = 駅): どちらの到着地点にするかを先に選ぶ */
   const [ppPick, setPpPick] = useState(false);
@@ -566,6 +576,7 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0, music }: { tr: CabinTrip;
       <button className={`airbtn ${air ? "on" : ""}`} onClick={() => { sfx.tick(); setAir((v) => !v); }}>✈<small>{t("空港")}</small></button>
       {music && <button className={`qbtn ${mus ? "on" : ""}`} onClick={() => { sfx.tick(); setMus((v) => !v); setAir(false); }}>🎵<small>{t("曲")}</small></button>}
       <button className={`qbtn ${humor ? "on" : ""}`} title={t("ユーモアモード")} onClick={() => void toggleHumor()}>{humor ? "😂" : "🙂"}<small>{humor ? t("ユーモア") : t("ふつう")}</small></button>
+      {tr.dir === "in" && <button className={`qbtn ${spSet ? "on" : ""}`} title={t("スペシャルモード")} onClick={() => { sfx.tick(); setSpPick((v) => !v); }}>✿<small>{t("スペシャル")}</small></button>}
       <button className={`qbtn ${quiet ? "on" : ""}`} title={t("静かモード")} onClick={() => void toggleQuiet()}>{quiet ? "🤫" : "✦"}<small>{quiet ? t("静か") : "AI"}</small></button>
       {cab.phoneEng && <button className={`qbtn ${!cab.phoneHide ? "on" : ""}`} onClick={() => { sfx.tick(); cab.setPhoneHide(!cab.phoneHide); }}>📱<small>{cab.phoneHide ? t("画面") : t("小さく")}</small></button>}
       <button className="endb" onClick={() => { if (confirm(t("送迎を終わりにしますか？（iPad は待機画面に戻ります）"))) void cab.end(); }}>■ {t("終了")}</button>
@@ -582,6 +593,17 @@ function CabinBarIn({ tr, dev, pn, cab, t, ui, humor0, music }: { tr: CabinTrip;
             <button className={tr.placeKey === "rinku" ? "on" : ""} onClick={() => void setHere("rinku")}>🛗 {t("ガラスのエレベーター")}</button>
           </div>
           <p className="airnote">{t("車を止めた場所で押してください。次から、ここに止まったら到着の演出が出ます。")}</p>
+        </div>
+      )}
+      {spPick && (
+        <div className="aircard ppcard">
+          <div className="airhd"><b>✿ {t("スペシャルモード")}</b><button onClick={() => setSpPick(false)}>✕</button></div>
+          <div className="airdrop">
+            {SP_SETS.filter((x) => x.match).map((x) => <button key={x.id} className={spSet === x.id ? "on" : ""} onClick={() => void chooseSp(x.id)}>✿ {x.label ?? x.id}</button>)}
+            <button className={spSet === "any" ? "on" : ""} onClick={() => void chooseSp("any")}>✿ {t("お名前なし")}</button>
+            {spSet && <button onClick={() => void chooseSp(null)}>{t("OFF（ふつうの送迎に戻す）")}</button>}
+          </div>
+          <p className="airnote">{t("押すと車内の iPad が夜桜になり、ゲストが乗っていれば名前の演出から順に始まります。")}</p>
         </div>
       )}
       {cab.prep && <PrepNote p={cab.prep} cab={cab} t={t} />}
