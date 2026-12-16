@@ -28,6 +28,7 @@ export function fxSafeInit() {
 export function fxRun(k: string | null) {
   try { if (k) localStorage.setItem(RUN, JSON.stringify({ k, t: Date.now() })); else localStorage.removeItem(RUN); } catch { /* */ }
   if (k) { curFx = k; fxN++; fxEndAt = 0; } else curFx = null;
+  try { const w = window as any; w.__CAB_FXN = fxN; if (!k) w.__CAB_FXEND = Date.now(); } catch { /* */ } // この画面で出した 3D の数・最後に閉じた時刻 (CabinApp: 作り直しの判断)
   stamp();
 }
 /** 演出を閉じ始めた (片づけ → 地図の描き直し の間に落ちたのか、演出の最中に落ちたのかを分ける) */
