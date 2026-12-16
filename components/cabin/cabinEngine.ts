@@ -920,13 +920,14 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* スマホ: 3D と 3D の間をあける。開き直した直後 (落ちて読み直された・ほかのアプリから戻った) は、画面の準備 (地図・声) と 3D が重なると
      続けて落ちた (12/7・12/10: 読み直しの 10〜90 秒後に部屋紹介でもう一度) → 開いてから 20 秒は 3D を始めない。この送迎で 1 回落ちたあとは 45 秒あける (__CAB_COOL) */
   const pageAt = Date.now();
-  const gapOk = () => { const W = window as any; return !W.__CAB_LITE || (Date.now() - holoEndAt > 12000 && air.since() > 12000 && Date.now() - pageAt > 20000 && Date.now() > (Number(W.__CAB_COOL) || 0)); };
+  // スマホだけ: 3D の演出のあいだは 30 秒あける (iPhone がメモリを片づける時間)。乗車してから 45 秒は、乗車の演出のほかに 3D を出さない (乗車の直後に落ちていた)
+  const gapOk = () => { const W = window as any; return !W.__CAB_LITE || (Date.now() - holoEndAt > 30000 && air.since() > 30000 && Date.now() - pageAt > 20000 && Date.now() - startedAt > 45000 && Date.now() > (Number(W.__CAB_COOL) || 0)); };
   const holo = createHolo({ host: () => ((window as any).__CAB_LITE ? stage : $("map")), /* スマホ: 部屋紹介は全画面 */ say: (k) => void say(k), sfx: (k) => sfx(k), beforeStart: () => { if ((window as any).__CAB_LITE) drive.suspend(); }, onEnd: () => {
     if (disposed) return;
     $("map").classList.remove("holo-on");
     holoEndAt = Date.now();
     // スマホ: 部屋紹介の 3D をメモリから片づけてから次の 3D (衛星リンク) へ。すぐ続けると iPhone 12 が落ちることがある (iPad は今まで通り 2.5 秒)
-    if (trip && trip.dir === "in" && !arrived && holoQr) { holoQr = false; setTimeout(() => { if (trip && !arrived) void slThenQr(); }, (window as any).__CAB_LITE ? 12000 : 2500); } // 部屋紹介のあとに Starlink → QR
+    if (trip && trip.dir === "in" && !arrived && holoQr) { holoQr = false; setTimeout(() => { if (trip && !arrived) void slThenQr(); }, (window as any).__CAB_LITE ? 30000 : 2500); } // 部屋紹介のあとに Starlink → QR
     if (arrWait) { const id = trip?.id; arrWait = false; setTimeout(() => { if (trip?.id === id) arrive(); }, 600); return; } // 着いて待っていた → 到着の画面へ
     flushPoi();
   } });
