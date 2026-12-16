@@ -314,6 +314,8 @@ export function createDeadhead(c: DhCtx): Deadhead {
   let lastPan = 0, welcomeShown = false, nearDone = "";
   function feed(ll: LL, v: number | null) {
     if (!onNow || !trip) return; carLL = ll; kmh = Math.max(0, v ?? kmh);
+    if (kmh < 3) { if (!stopAt) stopAt = Date.now(); } else if (kmh > 6) stopAt = 0;
+    host.classList.toggle("idle", idleNow()); // 止まって待っている間は、画面の飾りの動き (CSS) も止める。WELCOME の札はそのまま
     const p = project(ll); if (p.off < 200) prog = Math.max(prog, Math.min(1, p.d / TOT));
     car.setLatLng(ll); const ci = document.getElementById("dhCi"); if (ci && p.off < 200) ci.style.transform = `rotate(${p.hd}deg)`;
     $("dhGps").textContent = `${ll[0].toFixed(4)} N · ${ll[1].toFixed(4)} E`; $("dhHd").textContent = `HDG ${String(Math.round((p.hd + 360) % 360)).padStart(3, "0")}°`;
@@ -387,7 +389,9 @@ export function createDeadhead(c: DhCtx): Deadhead {
     $("dhNpT").textContent = `${fm(t)} / ${fm(np.dur || 0)}`;
   }
 
-  let raf = 0, iv: any = null, lastRadarVisible = false, dhAt = 0; // dhAt = 回送の画面を出した時刻
+  let raf = 0, iv: any = null, lastRadarVisible = false, dhAt = 0, stopAt = 0; // dhAt = 回送の画面を出した時刻 / stopAt = 止まった時刻 (迎え場所で待っている間)
+  /** スマホだけ: 30 秒以上止まっている (迎え場所で待っている) → 画面の動きをほぼ止めて iPhone を冷ます (乗車の瞬間に落ちていた) */
+  const idleNow = () => !!(window as any).__CAB_LITE && !!stopAt && Date.now() - stopAt > 30000;
   function syncRadarVisibility() {
     const visible = radarVisible();
     if (visible === lastRadarVisible) return;
@@ -397,7 +401,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
   }
   document.addEventListener?.("visibilitychange", syncRadarVisibility);
   let lf = 0;
-  function loop(n?: number) { raf = requestAnimationFrame(loop); syncRadarVisibility(); const W = window as any; if (W.__CAB_BG || document.hidden) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < (Date.now() - dhAt > 25000 ? 200 : 60)) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ。出てから 25 秒たったら 1 秒 5 コマ (ゲストが乗る前の回送で iPhone を熱くしない。乗車の瞬間に落ちにくくする)
+  function loop(n?: number) { raf = requestAnimationFrame(loop); syncRadarVisibility(); const W = window as any; if (W.__CAB_BG || document.hidden) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < (idleNow() ? 1000 : Date.now() - dhAt > 25000 ? 200 : 60)) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ。出てから 25 秒たったら 1 秒 5 コマ (ゲストが乗る前の回送で iPhone を熱くしない。乗車の瞬間に落ちにくくする)
   function hide() { if (!onNow) return; onNow = false; fxLogEnd("dh"); syncRadarVisibility(); trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); stopVoice(el); jvCar();
     if ((window as any).__CAB_LITE && map) {
       if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }
@@ -413,7 +417,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
       if (first && onNow) { onNow = false; syncRadarVisibility(); }
       trip = t; room = r; info = inf; back = t.dir === "out";
       if (first) {
-        onNow = true; dhAt = Date.now(); fxLogStart("dh", () => null); /* 回送 (迎えに行く・帰り道) のコマ数も記録に残す */ host.classList.add("on"); c.stage.classList.add("dh-on"); ensureMap(); said = {}; spdLv = 0; spdN = 0; quietAt = idleAt = Date.now(); prog = 0; boosting = false; welcomeShown = false; checkShown = false; t0 = Date.now(); keptN = keptT = 0; host.classList.remove("boost", "over"); setJv(jv, false);
+        onNow = true; dhAt = Date.now(); stopAt = 0; host.classList.remove("idle"); fxLogStart("dh", () => null); /* 回送 (迎えに行く・帰り道) のコマ数も記録に残す */ host.classList.add("on"); c.stage.classList.add("dh-on"); ensureMap(); said = {}; spdLv = 0; spdN = 0; quietAt = idleAt = Date.now(); prog = 0; boosting = false; welcomeShown = false; checkShown = false; t0 = Date.now(); keptN = keptT = 0; host.classList.remove("boost", "over"); setJv(jv, false);
         $("dhWbP").classList.remove("on"); $("dhBoard").textContent = "🧳 ゲスト乗車"; $("dhWb").style.display = back ? "none" : "";
         const P = PLACES[t.placeKey as keyof typeof PLACES], pll: LL = (P?.ll as LL) ?? t.placeLL ?? CRANE_NEST;
         const rk = back ? `${t.placeKey}_in` : `${t.placeKey}_out`, raw = c.routes[rk];
