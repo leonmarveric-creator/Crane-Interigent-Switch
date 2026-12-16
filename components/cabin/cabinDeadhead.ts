@@ -32,7 +32,7 @@ export interface DhCtx {
   quiet?: () => boolean;
   near?: (t: CabinTrip, info: DhInfo | null, room: CabinRoom | null) => void; // 迎え先 (関空) のすぐ近くに来た: 到着のホログラム演出
 }
-export interface Deadhead { setPlacePoints(pp: Record<string, [number, number]> | null): void; show(t: CabinTrip, room: CabinRoom | null, info: DhInfo | null, checkin: boolean): void; nowPlaying(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; feed(ll: LL, kmh: number | null): void; hide(): void; dispose(): void; on(): boolean; tripId(): string | null; unlock(): void }
+export interface Deadhead { /** スマホだけ: 迎え先に止まって待っている (車内画面を作り直してよいとき) */ waiting(): boolean; setPlacePoints(pp: Record<string, [number, number]> | null): void; show(t: CabinTrip, room: CabinRoom | null, info: DhInfo | null, checkin: boolean): void; nowPlaying(np: NowPlaying | null, track: CabinTrack | null, skewMs: number): void; feed(ll: LL, kmh: number | null): void; hide(): void; dispose(): void; on(): boolean; tripId(): string | null; unlock(): void }
 
 const esc = (s: string) => String(s ?? "").replace(/[<&>"]/g, "");
 const LANG: Record<GLang, string> = { ja: "日本語", zh: "中文", en: "English", ko: "한국어" };
@@ -311,7 +311,11 @@ export function createDeadhead(c: DhCtx): Deadhead {
 
   /* ---------- 位置 (スマホ or iPad の GPS) ---------- */
   let PP: Record<string, [number, number]> = {};
-  let lastPan = 0, welcomeShown = false, nearDone = "";
+  let lastPan = 0, welcomeShown = false, nearDone = "", lastToEnd = 1e9;
+  /* この送迎で済んだこと (車内画面を作り直しても繰り返さない。sessionStorage = この画面を開いている間だけ): n = 迎え先の演出 / w = WELCOME の札を出した / o = 札が開いている / b = 最初のあいさつ */
+  const stKey = () => (trip ? `dhst:${trip.id}` : "");
+  const stGet = (): Record<string, 1> => { try { return JSON.parse(sessionStorage.getItem(stKey()) || "{}") || {}; } catch { return {}; } };
+  const stSet = (k: string, on: boolean) => { try { const o = stGet(); if (on) o[k] = 1; else delete o[k]; sessionStorage.setItem(stKey(), JSON.stringify(o)); } catch { /* */ } };
   function feed(ll: LL, v: number | null) {
     if (!onNow || !trip) return; carLL = ll; kmh = Math.max(0, v ?? kmh);
     if (kmh < 3) { if (!stopAt) stopAt = Date.now(); } else if (kmh > 6) stopAt = 0;
@@ -321,11 +325,11 @@ export function createDeadhead(c: DhCtx): Deadhead {
     $("dhGps").textContent = `${ll[0].toFixed(4)} N · ${ll[1].toFixed(4)} E`; $("dhHd").textContent = `HDG ${String(Math.round((p.hd + 360) % 360)).padStart(3, "0")}°`;
     const k = Math.max(1, CUM.findIndex((x) => x >= prog * TOT)); done.setLatLngs([...RT.slice(0, k), ll]);
     if (Date.now() - lastPan > 1500) { lastPan = Date.now(); map.panTo(ll, { animate: true, duration: 0.6 }); if (map.getZoom() < 14) map.setZoom(15); }
-    const rem = Math.max(0, (1 - prog) * TOT), ppE = !back ? PP[trip.placeKey] : undefined, toEnd = dist(ll, ppE ?? RT[RT.length - 1]), mins = Math.max(0, Math.round(rem / (38 / 3.6) / 60));
+    const rem = Math.max(0, (1 - prog) * TOT), ppE = !back ? PP[trip.placeKey] : undefined, toEnd = dist(ll, ppE ?? RT[RT.length - 1]), mins = Math.max(0, Math.round(rem / (38 / 3.6) / 60)); lastToEnd = toEnd;
     $("dhEta").innerHTML = `${mins}<em>分</em>`; $("dhKm").textContent = `約 ${(rem / 1000).toFixed(1)} km · ${tfm(new Date(Date.now() + mins * 60000))} 着`; $("dhSpd").textContent = String(Math.round(kmh));
     const cd = document.getElementById("dhCdE"); if (cd) cd.textContent = String(mins); const hm = document.getElementById("dhHomeM"); if (hm) hm.textContent = String(mins);
     // 迎え先の手前: 着くちょうどに終わるよう、残りの時間 (道のり ÷ 速さ) から逆算して到着のホログラムを始める (関空 T1/T2・日根野駅)
-    if (!back && nearDone !== trip.id && (trip.placeKey === "kix" || trip.placeKey === "kix2" || trip.placeKey === "hineno" || trip.placeKey === "rinku" || trip.placeKey === "r833") && (toEnd < 300 || toEnd / (Math.max(15, Math.min(60, kmh || 30)) / 3.6) < 80)) { nearDone = trip.id; c.near?.(trip, info, room); }
+    if (!back && nearDone !== trip.id && (trip.placeKey === "kix" || trip.placeKey === "kix2" || trip.placeKey === "hineno" || trip.placeKey === "rinku" || trip.placeKey === "r833") && (toEnd < 300 || toEnd / (Math.max(15, Math.min(60, kmh || 30)) / 3.6) < 80)) { nearDone = trip.id; stSet("n", true); c.near?.(trip, info, room); }
     const br = onBridge(ll); if (br.on && !boosting) boostIn(); if (!br.on && boosting) boostOut();
     if (boosting) { $("dhBP").style.width = `${Math.round(Math.max(0, Math.min(1, br.t)) * 100)}%`; if (br.t > 0.45 && br.t < 0.55 && !said.bm) { said.bm = 1; void say("boostMid"); } }
     host.classList.toggle("over", kmh > LIMIT + 1);
@@ -348,14 +352,14 @@ export function createDeadhead(c: DhCtx): Deadhead {
   }
 
   /* ---------- お出迎えボード → ゲスト乗車 ---------- */
-  function showBoard() {
-    if (!trip) return; const g = info?.guest || "Guest";
+  function showBoard(silent = false) {
+    if (!trip) return; const g = info?.guest || "Guest"; stSet("w", true); stSet("o", true);
     $("dhWN").textContent = `${g} 様`; $("dhW2").textContent = WEL[trip.lang] ?? WEL.en;
     $("dhW3").textContent = info?.flightNo ? `${info.flightNo} · ${PLACES[trip.placeKey as keyof typeof PLACES]?.name.en ?? "PICK-UP"}` : PLACES[trip.placeKey as keyof typeof PLACES]?.name.en ?? "";
-    $("dhWbP").classList.add("on"); tone(660, 0, 0.2, 0.05); tone(990, 0.15, 0.4, 0.05); void say("board");
+    $("dhWbP").classList.add("on"); if (silent) return; tone(660, 0, 0.2, 0.05); tone(990, 0.15, 0.4, 0.05); void say("board");
   }
   $("dhWb").onclick = (e: Event) => { e.stopPropagation(); showBoard(); };
-  $("dhWbP").onclick = (e: Event) => { if ((e.target as HTMLElement).id !== "dhBoard") $("dhWbP").classList.remove("on"); };
+  $("dhWbP").onclick = (e: Event) => { if ((e.target as HTMLElement).id !== "dhBoard") { $("dhWbP").classList.remove("on"); stSet("o", false); } };
   $("dhBoard").onclick = (e: Event) => { e.stopPropagation(); if (!trip) return; tone(880, 0, 0.1, 0.06); tone(1320, 0.1, 0.3, 0.06); $("dhBoard").textContent = "…"; c.board(trip.id); };
   host.onclick = (e) => e.stopPropagation();
 
@@ -411,6 +415,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
   function dispose() { if (disposed) return; disposed = true; hide(); planePoll.stop(); document.removeEventListener?.("visibilitychange", syncRadarVisibility); releaseVoice(el); }
   return {
     setPlacePoints(pp) { PP = pp ?? {}; },
+    waiting: () => onNow && !!trip && !back && idleNow() && lastToEnd < 600,
     show(t, r, inf, checkin) {
       if (disposed) return;
       const first = !trip || trip.id !== t.id || !onNow;
@@ -427,8 +432,9 @@ export function createDeadhead(c: DhCtx): Deadhead {
         $("dhTag").textContent = back ? "帰り道 · RETURN" : "回送中 · DEADHEAD"; host.classList.toggle("back", back);
         if (back) {
           $("dhDoneS").textContent = `${pn} · ゲストを無事にお送りしました`; $("dhDone").classList.add("on"); setTimeout(() => $("dhDone").classList.remove("on"), 5000);
-          void say("done").then(() => say("forgot"));
-        } else if (!c.quiet?.()) void say("boot");
+          if (!stGet().b) void say("done").then(() => say("forgot"));
+        } else if (!c.quiet?.() && !stGet().b) void say("boot");
+        { const st = stGet(); stSet("b", true); if (st.n) nearDone = t.id; if (st.w) { welcomeShown = true; if (st.o && !back) showBoard(true); } } // 作り直したあと: 済んだことは繰り返さない (札は声なしで出し直す)
         cancelAnimationFrame(raf); syncRadarVisibility(); loop(); clearInterval(iv); iv = setInterval(renderMission, 15000);
       }
       renderMission(); void renderCheck(checkin);

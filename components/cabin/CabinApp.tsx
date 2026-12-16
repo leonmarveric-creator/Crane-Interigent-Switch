@@ -666,6 +666,27 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     if (TEST_BLOOM) { setCabBloom(true, root.current?.querySelector(".stage") as HTMLElement | null, { name: "袁心一" }); e.setGuest({ name: "袁心一", flight: "MU729", pax: 1, from: null, landed: new Date(Date.now() - 40 * 60e3).toISOString() }); } // 確認用: すぐ夜桜に (待機中の問い合わせは間があくので)。名前入りの演出も
   }
 
+  // 🔄 スマホだけ: 車内画面の作り直しを頼む (3D の演出を続けて出すと iPhone のメモリがたまって落ちていた)。HIROSHI DRIVE が「同期中」の幕をかけて読み直す。
+  //   ① 迎え先に止まって待っている間 (ゲストが乗る前・3D を 1 つ以上出したあと) に 1 回
+  //   ② ゲストが乗っている間: この画面で 3D を 2 つ出したあと、何も出ていない・話していない・橋と到着がまだ先のときに (1 回の送迎で 2 回まで)
+  useEffect(() => {
+    const W = window as any; if (!PHONE || !W.__CAB_LITE || window.parent === window) return;
+    const iv = setInterval(() => {
+      try {
+        const t = tripRef.current, e = eng.current, dh = dhRef.current;
+        if (!t || !e || t.id.startsWith("demo") || document.hidden || W.__CAB_FX || W.__CAB_RFX || W.__CAB_TRNV || W.__CAB_BGP) return;
+        const n = Number(W.__CAB_FXN) || 0; if (!n || Date.now() - (Number(W.__CAB_FXEND) || 0) < 15000) return;
+        const key = `cabRcy:${t.id}`; let st: { a?: number; b?: number } = {}; try { st = JSON.parse(sessionStorage.getItem(key) || "{}") || {}; } catch { /* */ }
+        let why = "";
+        if (t.phase === "dead" && t.dir === "in" && !st.a && dh?.waiting()) { st.a = 1; why = "wait"; }
+        else if (t.phase !== "dead" && e.tripId() === t.id && n >= 2 && (st.b ?? 0) < 2 && e.recycleOk()) { st.b = (st.b ?? 0) + 1; why = `fx${n}`; }
+        if (!why) return;
+        try { sessionStorage.setItem(key, JSON.stringify(st)); sessionStorage.setItem("cabRcyAt", String(Date.now())); } catch { return; } // 覚えておけないなら作り直さない (くり返さないように)
+        fxLogNote(`recycle ${why}`); toParent({ recycle: 1 });
+      } catch { /* 送迎は止めない */ }
+    }, 5000);
+    return () => clearInterval(iv);
+  }, []);
   // 🌏 お迎えの送迎中、ゲストが車の中でパスポート登録を済ませたら「WELCOME, ○○ FAMILY」(20 秒ごとに確認。済んだらその送迎ではもう聞かない)
   useEffect(() => {
     const asked = new Set<string>();

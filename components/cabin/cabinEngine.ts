@@ -114,6 +114,8 @@ export interface Engine {
   /** 回送中、迎え先 (関空) に近づいたとき: お父さん向けの到着ホログラム (最後にお出迎えボード) */
   /** 空港案内・到着のホログラムを出しているか */
   airOn(): boolean;
+  /** スマホだけ: いま車内画面を作り直してよいか (演出・声・BOOST の最中でなく、橋と到着がまだ先) */
+  recycleOk(): boolean;
   /** お父さんが登録した到着地点 (りんくうのガラスのエレベーターの前など) */
   setPlacePoints(pp: Record<string, [number, number]> | null): void;
   /** お迎え: ゲストが車の中でパスポート登録を済ませた → 「WELCOME, ○○ FAMILY」の地球儀 (声・演出・BOOST が無いときに 1 回) */
@@ -1268,7 +1270,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     // 引き継ぎ (iPad ⇄ スマホ): もう済んだ案内・あいさつ・演出は繰り返さない
     done0 = t.done ?? {}; (done0.poi ?? []).forEach((k) => hit.add(k as PoiKey));
     // スマホだけ: 送迎の途中で開き直した (落ちた・iPhone が片づけた) → 60 秒は地図と声だけで立て直す (立ち上げと 3D を重ねない。開き直して数秒でまた落ちていた)
-    { const W = window as any; if (W.__CAB_LITE && done0.go) W.__CAB_COOL = Math.max(Number(W.__CAB_COOL) || 0, Date.now() + 60000); }
+    { const W = window as any; let rcy = false; try { rcy = Date.now() - Number(sessionStorage.getItem("cabRcyAt") || 0) < 30000; } catch { /* */ } if (W.__CAB_LITE && done0.go) W.__CAB_COOL = Math.max(Number(W.__CAB_COOL) || 0, Date.now() + (rcy ? 15000 : 60000)); } // 自分で作り直したとき (落ちたのではない) は 15 秒で 3D を戻す
     const depS = t.dir === "out" && arriveNew() ? DEP_SCENE[t.placeKey] : undefined;
     const pickS = t.dir === "in" && air.pickMode() === "unit01" ? PICK_S[t.placeKey] : undefined;
     departPending = depS && !done0.go ? {} : null; // 出発演出が始まる前はスマホの走行用 3D を作らない
@@ -1485,6 +1487,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     setPlacePoints: (pp) => { PP = pp ?? {}; },
     setArriveImgs: (u) => { air.setImgs(u); },
     airOn: () => air.on(),
+    recycleOk: () => { if (!trip || arrived || disposed || holo.on() || air.on() || holoOverlay() || voiceN > 0 || ai.busy() || ai.waiting() || bs.phase !== "off" || warpOn || boostLive || prepSt > 0 || !!arrivalPending || !!departPending || !!pickupPending || !carLL || remNow <= 0) return false; if (Date.now() - boostEndAt < 20000 || Date.now() - pageAt < 60000) return false; if (holoRemainS(Math.max(0, remNow - 200), vAvg) < 150) return false; const bp = pois.find((p) => p.k === "bridge"); if (bp && !hit.has("bridge") && d < bp.d && holoRemainS(Math.max(0, bp.d - 2500 - d), vAvg) < 90) return false; return true; },
     welcome: (g) => { if (!trip || trip.dir !== "in" || arrived || wcDone) return; wcWant = g; },
     pickArrive: (g) => { if (!arriveNew()) return; holo.stop(); airTrip = g.tripId ?? null; if (air.pickMode() === "unit01") { air.pickup({ m: "pick", s: g.place === "rinku" ? "pickr1" : g.place === "r833" ? "pickr2" : g.hineno ? "pickh" : g.t2 ? "pick2" : "pick", name: g.name, flight: g.flight, room: g.room, lang: "zh", hum: aiHumor }); return; } air.arrive({ /* 迎えに行く間はお父さんが 1 人で見る → 中国語 */ s: g.place === "rinku" ? "pickr1" : g.place === "r833" ? "pickr2" : g.hineno ? "pickh" : g.t2 ? "pick2" : "pick", name: g.name, flight: g.flight, room: g.room, lang: "zh" }); },
     dhDepart: (g) => {
