@@ -1040,11 +1040,26 @@ function PhoneCabin({ hidden, cab, t }: { hidden: boolean; cab: Cabin; t: T }) {
     post(); const iv = setInterval(post, 3000); document.addEventListener("visibilitychange", post);
     return () => { clearInterval(iv); document.removeEventListener("visibilitychange", post); };
   }, [hidden]);
+  /* 🔄 車内画面の作り直し (落ちないように): 3D の演出をいくつか出すと iPhone のメモリがたまって落ちるので、
+     車内画面が「いま作り直してよい」と言ってきたら、ハイテクの「同期中」の幕をかけて読み直す (送迎・音楽・声はこの画面が続けるので止まらない)。
+     迎え先で待っている間 (ゲストが乗る前) に 1 回、ゲストが乗っている間は 3D を 2 つ出したあとの静かなときに (1 回の送迎で 2 回まで) */
+  const [rcy, setRcy] = useState(0), [rcyOn, setRcyOn] = useState(false);
+  const rcyT = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    const clr = () => { rcyT.current.forEach(clearTimeout); rcyT.current = []; };
+    const f = (e: MessageEvent) => {
+      if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || e.source !== frR.current?.contentWindow) return;
+      if (e.data.recycle) { clr(); setRcyOn(true); rcyT.current.push(setTimeout(() => setRcy((n) => n + 1), 700), setTimeout(() => setRcyOn(false), 12000)); }
+      else if (e.data.ready) { clr(); rcyT.current.push(setTimeout(() => setRcyOn(false), 1800)); }
+    };
+    window.addEventListener("message", f); return () => { window.removeEventListener("message", f); clr(); };
+  }, []);
   if (!host) return null;
   const tap = (f: () => void) => () => { sfx.tick(); wake(); f(); };
   return createPortal(
     <div className={`pcabF ${hidden ? "hide" : ""}`}>
-      <iframe ref={frR} src={`/cabin?phone=1&hq=${holoQ()}`} title="cabin" allow="autoplay; geolocation; fullscreen" />
+      <iframe ref={frR} src={`/cabin?phone=1&hq=${holoQ()}${rcy ? `&rc=${rcy}` : ""}`} title="cabin" allow="autoplay; geolocation; fullscreen" />
+      <div className={`pcrc ${rcyOn ? "on" : ""}`} aria-hidden="true"><b>ASTRAEA</b><span>SYSTEM SYNC</span><i /></div>
       <div className={`pcm ${dim ? "dim" : ""}`} onPointerDown={wake}>
         <button className="pcx" onClick={tap(() => cab.setPhoneHide(true))}>✕<small>{t("戻る")}</small></button>
         <button className="pct" onClick={tap(() => { if (!dim) setLst((v) => !v); })}><i>🎵</i><span>{m.track ? m.track.title : t("曲がありません")}</span></button>
