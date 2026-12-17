@@ -3,36 +3,54 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>車内ホログラム サンプル</title>
 <style>
-:root{--cy:95,227,255;--am:255,179,71;--gr:140,255,190}
+:root{--cy:95,227,255;--am:255,170,60;--gr:120,255,180}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#02060c;color:#dff6ff;font-family:-apple-system,"Hiragino Sans","PingFang SC",sans-serif;overflow:hidden}
-.app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
-header{display:flex;align-items:baseline;gap:10px;padding:10px 4px 4px}
-header b{font:600 15px ui-monospace,Menlo,monospace;letter-spacing:.18em;color:rgb(var(--cy))}
-header span{font-size:12px;opacity:.6}
-.note{font-size:12.5px;line-height:1.5;opacity:.78;padding:2px 4px 6px;min-height:38px}
-.stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;border:1px solid rgba(var(--cy),.16);border-radius:14px;background:radial-gradient(ellipse at 50% 60%,rgba(20,60,90,.35),transparent 70%)}
-.stage canvas{max-width:100%;max-height:100%;width:auto;height:auto;touch-action:none}
-.cap{position:absolute;left:0;right:0;bottom:10px;text-align:center;pointer-events:none;transition:opacity .5s}
-.cap .zh{font-size:22px;font-weight:600;letter-spacing:.06em;text-shadow:0 0 14px rgba(var(--cy),.8)}
-.cap .en{font-size:13px;opacity:.75;margin-top:2px;letter-spacing:.04em}
-.cap .ja{font-size:12px;opacity:.55;margin-top:2px}
-.opts{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 0 2px;min-height:44px}
-.opts label{font-size:12px;opacity:.7}
-.opts button,.tabs button{font:inherit;color:inherit;background:rgba(var(--cy),.07);border:1px solid rgba(var(--cy),.35);border-radius:10px;padding:8px 12px;font-size:14px}
-.opts button.on{background:rgba(var(--am),.22);border-color:rgb(var(--am));color:#fff}
-.opts .cnt{font:600 16px ui-monospace,Menlo,monospace;min-width:22px;text-align:center}
+html,body{margin:0;height:100%;background:#010409;color:#dff6ff;font-family:-apple-system,"Hiragino Sans","PingFang SC",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+.note{font-size:12px;line-height:1.45;opacity:.6;padding:8px 4px 6px;min-height:30px}
+.stage{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,rgba(18,70,110,.35),rgba(1,4,9,0) 70%),#010409;border:1px solid rgba(var(--cy),.14)}
+.stage:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(var(--cy),.035) 0 1px,transparent 1px 3px);pointer-events:none;z-index:3}
+.stage canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none}
+#bg{z-index:0}#cv{z-index:1}
+.hud{position:absolute;z-index:4;pointer-events:none;font-family:ui-monospace,Menlo,monospace}
+.tl{left:14px;top:12px}
+.tl .t{font-size:16px;font-weight:700;letter-spacing:.2em;color:rgb(var(--cy));text-shadow:0 0 12px rgba(var(--cy),.7)}
+.tl .s{font-size:11px;letter-spacing:.14em;color:rgba(var(--cy),.6);margin-top:3px}
+.chip{display:inline-block;margin-top:7px;padding:3px 9px;border:1px solid rgba(var(--cy),.6);border-radius:20px;font-size:10.5px;letter-spacing:.16em;color:rgb(var(--cy));background:rgba(var(--cy),.08)}
+.chip.am{border-color:rgba(var(--am),.8);color:rgb(var(--am));background:rgba(var(--am),.1)}
+.prog{margin-top:8px;width:150px;height:3px;background:rgba(var(--cy),.15);border-radius:3px;overflow:hidden;opacity:0;transition:opacity .3s}
+.prog div{height:100%;width:0;background:rgb(var(--cy));box-shadow:0 0 8px rgb(var(--cy));transition:width .25s}
+.tr{right:12px;top:12px;min-width:150px}
+.row{display:flex;align-items:center;gap:8px;font-size:11.5px;letter-spacing:.06em;padding:5px 10px;margin-bottom:4px;background:rgba(3,14,26,.72);border:1px solid rgba(var(--cy),.18);border-left:2px solid var(--c);border-radius:6px;animation:rin .35s ease-out both}
+.row i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.row span{flex:1;opacity:.8}.row b{color:var(--c);font-weight:600}
+@keyframes rin{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.cap{position:absolute;z-index:4;left:50%;bottom:14px;transform:translateX(-50%);width:min(92%,620px);text-align:center;pointer-events:none;padding:12px 16px 10px;border-radius:14px;background:linear-gradient(180deg,rgba(6,24,40,.78),rgba(3,12,22,.86));border:1px solid rgba(var(--cy),.35);box-shadow:0 0 30px rgba(var(--cy),.12),inset 0 0 20px rgba(var(--cy),.06);opacity:0;transition:opacity .4s,transform .4s}
+.cap.on{opacity:1}
+.cap:before,.cap:after{content:"";position:absolute;top:-1px;width:16px;height:16px;border-top:2px solid rgb(var(--cy))}
+.cap:before{left:-1px;border-left:2px solid rgb(var(--cy));border-top-left-radius:14px}.cap:after{right:-1px;border-right:2px solid rgb(var(--cy));border-top-right-radius:14px}
+.cap .zh{font-size:22px;font-weight:600;letter-spacing:.08em;color:#fff;text-shadow:0 0 14px rgba(var(--cy),.9);min-height:1.3em}
+.cap .en{font-size:13px;color:rgba(var(--cy),.9);margin-top:3px;letter-spacing:.06em;transition:opacity .5s}
+.cap .ja{font-size:11.5px;opacity:.55;margin-top:2px;transition:opacity .5s}
+.opts{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 0 2px;min-height:46px}
+.opts label{font-size:12px;opacity:.65;margin-left:4px}
+button{font:inherit;color:inherit;background:rgba(var(--cy),.06);border:1px solid rgba(var(--cy),.3);border-radius:10px;padding:8px 12px;font-size:14px}
+.opts button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
+.opts .cnt{font:600 16px ui-monospace,Menlo,monospace;min-width:20px;text-align:center}
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px 0 10px}
-.tabs button{padding:9px 2px;font-size:12px;line-height:1.25}
+.tabs button{padding:8px 2px;font-size:11.5px;line-height:1.25}
 .tabs button i{display:block;font-style:normal;font:600 15px ui-monospace,Menlo,monospace;color:rgb(var(--cy))}
-.tabs button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff}
-@media (min-width:700px){.tabs button{font-size:14px}.cap .zh{font-size:28px}.cap .en{font-size:15px}}
+.tabs button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff;box-shadow:0 0 14px rgba(var(--cy),.25)}
+@media (max-width:600px){.tr{right:8px;min-width:0}.row{font-size:10.5px;padding:4px 8px}.cap .zh{font-size:20px}}
+@media (min-width:700px){.tabs button{font-size:14px}.cap .zh{font-size:28px}.cap .en{font-size:15px}.tl .t{font-size:19px}}
 </style></head><body>
 <div class="app">
- <header><b>CABIN HOLOGRAM</b><span>車内ホログラム サンプル（本番には入っていません）</span></header>
- <div class="note" id="note">下のボタンでシーンを選んでください。車は指でドラッグして回せます。</div>
- <div class="stage"><canvas id="cv"></canvas>
-  <div class="cap" id="cap"><div class="zh" id="cz"></div><div class="en" id="ce"></div><div class="ja" id="cj"></div></div></div>
+ <div class="note" id="note">車内ホログラム サンプル（本番には入っていません）。下のボタンでシーンを選んでください。車は指で回せます。</div>
+ <div class="stage" id="stage"><canvas id="bg"></canvas><canvas id="cv"></canvas>
+  <div class="hud tl"><div class="t" id="ttl">CABIN HOLOGRAM</div><div class="s" id="sub">COROLLA TOURING · RHD</div><div class="chip" id="chip">STANDBY</div><div class="prog" id="prog"><div></div></div></div>
+  <div class="hud tr" id="rows"></div>
+  <div class="cap" id="cap"><div class="zh" id="cz"></div><div class="en" id="ce"></div><div class="ja" id="cj"></div></div>
+ </div>
  <div class="opts" id="opts"></div>
  <div class="tabs" id="tabs">
   <button data-s="1"><i>1</i>シートベルト</button>
@@ -42,112 +60,147 @@ header span{font-size:12px;opacity:.6}
   <button data-s="5"><i>5</i>K-OPS 切替</button>
  </div>
 </div>
-<script src="ci/jv.js?v=1"></script>
+<script src="ci/jv.js?v=2"></script>
 <script>
 (()=>{
-const PORT=innerHeight>innerWidth*1.15,W=PORT?560:720,H=PORT?740:560,FS=PORT?1.3:1,f=(px,w)=>(w||"")+" "+Math.round(px*FS)+"px ";
-const CY="95,227,255",AM="255,179,71",GR="140,255,190",WH="235,248,255";
+const $=id=>document.getElementById(id);
+const PORT=innerHeight>innerWidth*1.1,W=PORT?560:780,H=PORT?720:560,FS=PORT?1.35:1.05;
+const CY="95,227,255",AM="255,170,60",GR="120,255,180",WT="215,240,255",DM="90,130,160";
 // 座席: 0 運転席(右前) 1 助手席(左前) 2 後ろ左 3 後ろ中 4 後ろ右  (+y = 車の左)
-const SEATS=[{x:.12,y:-.37,n:"DRIVER",j:"運転席"},{x:.12,y:.38,n:"FRONT",j:"助手席"},{x:-.78,y:.5,n:"REAR L",j:"後ろ左"},{x:-.82,y:0,n:"REAR C",j:"後ろ中"},{x:-.78,y:-.5,n:"REAR R",j:"後ろ右"}];
+const SEATS=[{y:-.38,n:"DRIVER"},{y:.38,n:"FRONT"},{y:.5,n:"REAR L"},{y:0,n:"REAR C"},{y:-.5,n:"REAR R"}];
 const PICK={1:[2],2:[2,4],3:[2,3,4],4:[2,3,4,1]};
-const CAM={side:{yaw:null,pitch:.05,zoom:1,cy:.56},top:{yaw:3.696,pitch:1.18,zoom:PORT?1.3:1.0,cy:.47},q34:{yaw:3.15,pitch:.62,zoom:PORT?1.3:1.08,cy:.52},rear:{yaw:4.2,pitch:.8,zoom:PORT?1.25:1.15,cy:.52}};
-let S={sc:0,t0:0,cam:CAM.side,xray:0,mech:true,seat:()=>null,over:null},pax=2,big=2,small=1,kmode="EXT";
-const A={};["belt","seats1","seats2","seats3","seats4","lost","lostok","lug","scan","beep"].forEach(k=>{const a=new Audio("ci/"+k+".mp3");a.preload="auto";A[k]=a});
+const CARGO=[-1.95,-1.15,-.5,.5,-.38,.36];
+const CAM={side:{yaw:null,pitch:.05,zoom:1,cy:.56},top:{yaw:3.696,pitch:1.2,zoom:PORT?1.25:.95,cy:.47},q34:{yaw:3.15,pitch:.62,zoom:PORT?1.4:1.1,cy:PORT?.42:.44},rear:{yaw:4.2,pitch:.8,zoom:PORT?1.4:1.2,cy:PORT?.38:.36}};
+let S={sc:0,t0:0,rv:-9,cam:CAM.side,xray:0,dim:.7,mech:true},pax=2,big=2,small=1,kmode="EXT";
+const A={};["belt","seats1","seats2","seats3","seats4","lost","lostok","lug","scan","beep","boot","lock"].forEach(k=>{const a=new Audio("ci/"+k+".mp3");a.preload="auto";A[k]=a});
 const play=k=>{const a=A[k];if(!a)return;try{a.currentTime=0;a.play().catch(()=>{})}catch(e){}};
 const timers=[];const later=(ms,f)=>timers.push(setTimeout(f,ms));const clear=()=>{while(timers.length)clearTimeout(timers.pop())};
-const $=id=>document.getElementById(id);
-function cap(zh,en,ja){const c=$("cap");c.style.opacity=zh?1:0;if(zh){$("cz").textContent=zh;$("ce").textContent=en||"";$("cj").textContent=ja||""}}
 const now=()=>performance.now()/1000,el=()=>now()-S.t0;
-const ease=u=>u<0?0:u>1?1:1-Math.pow(1-u,3);
+const ease=u=>u<=0?0:u>=1?1:1-Math.pow(1-u,3),cl=u=>u<0?0:u>1?1:u,pulse=(t,f)=>.5+.5*Math.sin(t*6.283*(f||1));
 
-// ---------- 描画ヘルパ ----------
-let G,P;
-function line(a,b,col,al,w){const p=P(...a),q=P(...b);G.strokeStyle="rgba("+col+","+al+")";G.lineWidth=w||1.5;G.beginPath();G.moveTo(p[0],p[1]);G.lineTo(q[0],q[1]);G.stroke()}
-function poly(pts,col,al,w,close){G.strokeStyle="rgba("+col+","+al+")";G.lineWidth=w||1.5;G.beginPath();pts.forEach((a,i)=>{const p=P(...a);i?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1])});if(close)G.closePath();G.stroke()}
-function box(x0,x1,y0,y1,z0,z1,col,al,w){const X=[x0,x1],Y=[y0,y1],Z=[z0,z1];for(let i=0;i<2;i++)for(let j=0;j<2;j++){line([x0,Y[i],Z[j]],[x1,Y[i],Z[j]],col,al,w);line([X[i],y0,Z[j]],[X[i],y1,Z[j]],col,al,w);line([X[i],Y[j],z0],[X[i],Y[j],z1],col,al,w)}}
-function ring(x,y,z,r,col,al,w){const pts=[];for(let i=0;i<=32;i++){const a=i/32*6.283;pts.push([x+Math.cos(a)*r,y+Math.sin(a)*r,z])}poly(pts,col,al,w)}
-function tag(pos,text,col,al,sub,dy){const p=P(...pos);dy=dy==null?-34:dy;G.strokeStyle="rgba("+col+","+al*.7+")";G.lineWidth=1;G.beginPath();G.moveTo(p[0],p[1]);G.lineTo(p[0],p[1]+dy+6);G.stroke();G.fillStyle="rgba("+col+","+al+")";G.beginPath();G.arc(p[0],p[1],2.5,0,6.3);G.fill();G.textAlign="center";G.font=f(13,"600")+"ui-monospace,Menlo,monospace";G.fillText(text,p[0],p[1]+dy);if(sub){G.font=f(11)+"-apple-system,sans-serif";G.fillStyle="rgba("+col+","+al*.75+")";G.fillText(sub,p[0],p[1]+dy-15)}}
-function hud(title,sub){G.textAlign="left";G.font=f(15,"600")+"ui-monospace,Menlo,monospace";G.fillStyle="rgba("+CY+",.95)";G.fillText(title,20,32*FS);if(sub){G.font=f(12)+"ui-monospace,Menlo,monospace";G.fillStyle="rgba("+CY+",.6)";G.fillText(sub,20,52*FS)}
- // 四隅のブラケット
- const L=22;G.strokeStyle="rgba("+CY+",.35)";G.lineWidth=1.5;[[8,8,1,1],[W-8,8,-1,1],[8,H-8,1,-1],[W-8,H-8,-1,-1]].forEach(([x,y,a,b])=>{G.beginPath();G.moveTo(x+a*L,y);G.lineTo(x,y);G.lineTo(x,y+b*L);G.stroke()})}
-const pulse=(t,f)=>.5+.5*Math.sin(t*6.283*(f||1));
+// ---------- 字幕 (中国語をタイプ表示) ----------
+let tw=0;function cap(zh,en,ja){clearInterval(tw);const c=$("cap");if(!zh){c.classList.remove("on");return}c.classList.add("on");$("cz").textContent="";$("ce").textContent=en||"";$("cj").textContent=ja||"";$("ce").style.opacity=0;$("cj").style.opacity=0;let i=0;tw=setInterval(()=>{i++;$("cz").textContent=zh.slice(0,i);if(i>=zh.length){clearInterval(tw);$("ce").style.opacity=1;$("cj").style.opacity=.55}},45)}
+
+// ---------- 3D 描画ヘルパ ----------
+let G,P;const pp=(a)=>P(a[0],a[1],a[2]);
+function path(pts,close){G.beginPath();pts.forEach((a,i)=>{const p=pp(a);i?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1])});if(close)G.closePath()}
+function face(pts,col,fa,ea,w){path(pts,true);if(fa>0){G.fillStyle="rgba("+col+","+fa+")";G.fill()}if(ea>0){G.strokeStyle="rgba("+col+","+ea+")";G.lineWidth=w||1.3;G.stroke()}}
+function line(a,b,col,al,w){path([a,b]);G.strokeStyle="rgba("+col+","+al+")";G.lineWidth=w||1.4;G.stroke()}
+const FACES=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+function hexa(V,col,fa,ea,w){FACES.forEach(f=>face(f.map(i=>V[i]),col,fa,ea*.6,w))}
+const gz=(z,h)=>-.42+(z+.42)*h;
+function cubeV(c,h){h=h==null?1:h;const[x0,x1,y0,y1]=c,z0=gz(c[4],h),z1=gz(c[5],h);return[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]}
+function SG(k){const s=SEATS[k],fr=k<2,hw=k===3?.17:fr?.24:.21,y0=s.y-hw,y1=s.y+hw;
+ const g=fr?{c:[.05,.55,y0,y1,-.37,-.22],bx:.03,tx:-.09,bz:-.22,tz:.25,hd:[-.15,-.05,s.y-.12,s.y+.12,.29,.47]}:{c:[-.76,-.3,y0,y1,-.39,-.24],bx:-.77,tx:-.95,bz:-.24,tz:.22,hd:[-1.07,-.97,s.y-.11,s.y+.11,.28,.44]};
+ g.y0=y0;g.y1=y1;g.x0=g.hd[0];g.x1=g.c[1];return g}
+function seatV(k,h){const g=SG(k),th=.1,y0=g.y0,y1=g.y1,bz=gz(g.bz,h),tz=gz(g.tz,h);
+ return[cubeV(g.c,h),[[g.bx-th,y0,bz],[g.bx,y0,bz],[g.bx,y1,bz],[g.bx-th,y1,bz],[g.tx-th,y0,tz],[g.tx,y0,tz],[g.tx,y1,tz],[g.tx-th,y1,tz]],cubeV(g.hd,h)]}
+function seat(k,col,fa,ea,h){seatV(k,h).forEach(V=>hexa(V,col,fa,ea))}
+function bbox(Vs){let a=1e9,b=1e9,c=-1e9,d=-1e9;Vs.forEach(V=>V.forEach(v=>{const p=pp(v);a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}));return[a,b,c,d]}
+// ロックオンの角かっこ (u: 0→1 で外から締まる)
+function lock(Vs,col,al,u){const[a,b,c,d]=bbox(Vs),pd=8+(1-ease(u))*36,L=11*FS;const x0=a-pd,y0=b-pd,x1=c+pd,y1=d+pd;G.strokeStyle="rgba("+col+","+al*Math.min(1,u*2)+")";G.lineWidth=2;
+ [[x0,y0,1,1],[x1,y0,-1,1],[x0,y1,1,-1],[x1,y1,-1,-1]].forEach(([x,y,i,j])=>{G.beginPath();G.moveTo(x+i*L,y);G.lineTo(x,y);G.lineTo(x,y+j*L);G.stroke()})}
+function rr(x,y,w,h,r){G.beginPath();G.moveTo(x+r,y);G.lineTo(x+w-r,y);G.arc(x+w-r,y+r,r,-1.571,1.571);G.lineTo(x+r,y+h);G.arc(x+r,y+r,r,1.571,4.712);G.closePath()}
+function pill(pos,text,col,a,dy){if(a<=0)return;const p=pp(pos),y=p[1]+(dy==null?-30:dy)*FS;G.save();G.globalCompositeOperation="source-over";G.globalAlpha=Math.min(1,a);
+ G.strokeStyle="rgba("+col+",.7)";G.lineWidth=1;G.beginPath();G.moveTo(p[0],p[1]);G.lineTo(p[0],y+10*FS);G.stroke();G.fillStyle="rgb("+col+")";G.beginPath();G.arc(p[0],p[1],2.6,0,6.3);G.fill();
+ G.font="600 "+(12*FS|0)+"px ui-monospace,Menlo,monospace";const w=G.measureText(text).width+16*FS,h=20*FS;rr(p[0]-w/2,y-h/2,w,h,h/2);G.fillStyle="rgba(3,12,22,.85)";G.fill();G.strokeStyle="rgba("+col+",.95)";G.lineWidth=1.2;G.stroke();
+ G.fillStyle="rgb("+col+")";G.textAlign="center";G.textBaseline="middle";G.fillText(text,p[0],y+.5);G.restore()}
+function floorRing(x,y,r,col,al){const pts=[];for(let i=0;i<=40;i++){const a=i/40*6.283;pts.push([x+Math.cos(a)*r,y+Math.sin(a)*r,-.62])}path(pts);G.strokeStyle="rgba("+col+","+al+")";G.lineWidth=1.6;G.stroke()}
+function glow(col,b,f){G.save();G.shadowColor="rgba("+col+",1)";G.shadowBlur=b;f();G.restore()}
+
+// ---------- 床のグリッド (後ろのキャンバス) ----------
+const bg=$("bg"),B=bg.getContext("2d");bg.width=W;bg.height=H;
+function grid(t){B.clearRect(0,0,W,H);B.save();B.lineWidth=1;B.strokeStyle="rgba("+CY+",.2)";B.beginPath();const Z=-.66;
+ for(let v=-4;v<=4.01;v+=.5){let p=P(v,-4,Z),q=P(v,4,Z);B.moveTo(p[0],p[1]);B.lineTo(q[0],q[1]);p=P(-4,v,Z);q=P(4,v,Z);B.moveTo(p[0],p[1]);B.lineTo(q[0],q[1])}B.stroke();
+ const c=P(0,0,Z),rg=B.createRadialGradient(c[0],c[1],0,c[0],c[1],W*.5);rg.addColorStop(0,"rgba(0,0,0,1)");rg.addColorStop(.6,"rgba(0,0,0,.6)");rg.addColorStop(1,"rgba(0,0,0,0)");B.globalCompositeOperation="destination-in";B.fillStyle=rg;B.fillRect(0,0,W,H);B.globalCompositeOperation="source-over";
+ const R=2.7,ring=(r,a0,a1,al,w)=>{B.strokeStyle="rgba("+CY+","+al+")";B.lineWidth=w;B.beginPath();for(let i=0;i<=48;i++){const a=a0+(a1-a0)*i/48,p=P(Math.cos(a)*r,Math.sin(a)*r,Z);i?B.lineTo(p[0],p[1]):B.moveTo(p[0],p[1])}B.stroke()};
+ ring(R,0,6.283,.25,1);ring(R+.12,t*.4,t*.4+1.2,.6,2);ring(R+.12,t*.4+3.14,t*.4+4.34,.6,2);ring(R-.15,-t*.25,-t*.25+.5,.45,1.5);
+ B.strokeStyle="rgba("+CY+",.35)";B.lineWidth=1;B.beginPath();for(let i=0;i<72;i++){const a=i/72*6.283+t*.05,l=i%6?.05:.12,p=P(Math.cos(a)*R,Math.sin(a)*R,Z),q=P(Math.cos(a)*(R+l),Math.sin(a)*(R+l),Z);B.moveTo(p[0],p[1]);B.lineTo(q[0],q[1])}B.stroke();B.restore()}
 
 // ---------- シーン ----------
-const SC={};
+const SC={},HD=(t,s,chip,am)=>{$("ttl").textContent=t;$("sub").textContent=s;$("chip").textContent=chip;$("chip").className="chip"+(am?" am":"")};
+const occ=()=>PICK[pax];
 // 1. シートベルト
-SC[1]={note:"乗車のとき：車が透けて、お客様の座席がオレンジに光り「シートベルトをお締めください」。※ベルトを締めたかどうかは車からは分からないので、案内だけです。",
- opts:"pax",
- start(){S.cam=CAM.q34;S.xray=1;S.mech=false;play("belt");cap("请系好安全带","Please fasten your seatbelt","シートベルトをお締めください");later(7000,()=>cap("谢谢 · 祝您旅途愉快","Thank you · Enjoy the ride","ありがとうございます"))},
- seat(k,t){const on=PICK[pax].includes(k);if(!on)return k===0?[150,200,255,.7]:null;const e=el();if(e>7)return[120,235,255,1.3];const p=pulse(t,.9);return[255,140+40*p|0,40,1.4+1.1*p]},
- over(t){const e=el();hud("SEATBELT CHECK",pax+" PAX");PICK[pax].forEach((k,i)=>{const s=SEATS[k],side=s.y>0?1:-1;if(k===3)return beltC(s,t,e,i);
-  // 肩 (外側上) → 腰 (内側下) の斜めベルト、+ 腰ベルト
-  const sh=[s.x-.12,s.y+side*.2,.3],hp=[s.x+.08,s.y-side*.17,-.2],lp=[s.x+.08,s.y+side*.2,-.2];const u=ease((e-.4-i*.35)/1.1);if(u<=0)return;
-  const col=e>7?CY:AM,al=e>7?.8:.55+.45*pulse(t,.9);G.save();G.shadowColor="rgba("+col+",1)";G.shadowBlur=10;
-  const m=[sh[0]+(hp[0]-sh[0])*u,sh[1]+(hp[1]-sh[1])*u,sh[2]+(hp[2]-sh[2])*u];line(sh,m,col,al,3);if(u>=1)line(lp,hp,col,al,3);
-  if(u>=1){const b=P(...hp);G.fillStyle="rgba("+col+","+al+")";G.fillRect(b[0]-4,b[1]-4,8,8)}G.restore();
-  tag([s.x,s.y,.5],e>7?"✓ OK":"BELT",col,.95,null,-30)})}};
-function beltC(s,t,e,i){const u=ease((e-.4-i*.35)/1.1);if(u<=0)return;const col=e>7?CY:AM,al=e>7?.8:.55+.45*pulse(t,.9);G.save();G.shadowColor="rgba("+col+",1)";G.shadowBlur=10;line([s.x+.08,s.y-.18*u,-.2],[s.x+.08,s.y+.18*u,-.2],col,al,3);G.restore();tag([s.x,s.y,.5],e>7?"✓ OK":"BELT",col,.95,null,-30)}
-
+SC[1]={note:"乗車のとき：お客様の席がオレンジに光り、ベルトの線が走って「シートベルトをお締めください」。※締めたかの検知はせず、案内だけです。",opts:"pax",
+ start(){S.cam=CAM.q34;S.xray=1;S.dim=.86;S.mech=false;HD("SEATBELT","PASSENGER SAFETY","GUIDING",1);later(900,()=>{play("belt");cap("请系好安全带","Please fasten your seatbelt","シートベルトをお締めください")});later(7600,()=>{HD("SEATBELT","PASSENGER SAFETY","READY");cap("谢谢 · 祝您旅途愉快","Thank you · Enjoy the ride","ありがとうございます")})},
+ seat(k){return occ().includes(k)?[255,150,60,.45]:k===0?[160,210,255,.35]:[90,120,150,.12]},
+ rows(){const e=el(),d=e>7.6;return occ().map(k=>[SEATS[k].n,e<.9?"…":d?"THANK YOU":"FASTEN",d?CY:AM])},
+ over(t){const e=el(),d=e>7.6;seat(0,WT,.025,.35,1);[1,2,3,4].forEach(k=>{if(!occ().includes(k))seat(k,DM,0,.14,1)});
+  occ().forEach((k,i)=>{const ap=cl((e-.9-i*.3)/.45);if(ap<=0)return;const col=d?CY:AM,p=pulse(t,.9),Vs=seatV(k,1);seat(k,col,.05+.07*p,.5+.4*p,1);lock(Vs,col,.95,ap);
+   const s=SEATS[k],sd=s.y>0?1:-1,g=SG(k),sh=[g.tx,s.y+sd*.19,g.tz-.02],hp=[g.c[0]+.12,s.y-sd*.17,-.24],lp=[g.c[0]+.12,s.y+sd*.2,-.24],u=ease((e-1.2-i*.3)/1);
+   if(u>0)glow(col,12,()=>{if(k===3){line([hp[0],s.y-.17*u,-.24],[hp[0],s.y+.17*u,-.24],col,.95,3.2)}else{const m=sh.map((v,j)=>v+(hp[j]-v)*u);line(sh,m,col,.95,3.2);if(u>=1)line(lp,hp,col,.95,3.2)}});
+   if(u>=1&&k!==3)for(let j=0;j<3;j++){const f=(t*.7+j/3)%1,q=pp(sh.map((v,jj)=>v+(hp[jj]-v)*f));G.fillStyle="rgba(255,255,255,"+(.9*Math.sin(f*3.14))+")";G.beginPath();G.arc(q[0],q[1],2.6,0,6.3);G.fill()}
+   if(u>=1){const b=pp(hp);G.fillStyle="rgba("+col+","+(.5+.5*pulse(t,2))+")";G.fillRect(b[0]-5,b[1]-5,10,10)}
+   pill([(g.hd[0]+g.hd[1])/2,s.y,g.hd[5]],d?"THANK YOU":"FASTEN BELT",col,ap,-26)})}};
 // 2. 人数の座席
-SC[2]={note:"予約の人数に合わせて、座る席だけが光ります（運転席は水色）。1〜4名を切り替えてみてください。",
- opts:"pax",
- start(){S.cam=CAM.top;S.xray=1;S.mech=false;play("seats"+pax);const zh=["","1 位乘客","2 位乘客","3 位乘客","4 位乘客"][pax];cap(zh+" · 座位已就绪",pax+(pax>1?" passengers":" passenger")+" · Seats ready","ご予約 "+pax+" 名さま · お席の準備ができました")},
- seat(k,t){if(k===0)return[200,240,255,1.4];const i=PICK[pax].indexOf(k);if(i<0)return[90,120,150,.25];const u=ease((el()-.3-i*.45)/.6);if(u<=0)return[90,120,150,.25];return[255,175+30*u|0,90,(1.2+.6*pulse(t,.5))*u+.25]},
- over(t){const e=el();hud("SEAT ASSIGN","RESERVATION · "+pax+" PAX");const d=SEATS[0];tag([d.x,d.y,.45],"DRIVER","200,240,255",.9,"運転",-26);
-  PICK[pax].forEach((k,i)=>{const s=SEATS[k],u=(e-.3-i*.45)/.6;if(u<=0)return;const r=.15+.25*Math.min(1,u),al=Math.max(0,1-u*.6);if(u<1.6)ring(s.x,s.y,-.15,r,AM,al*.8,2);tag([s.x,s.y,.45],"GUEST "+(i+1),AM,Math.min(1,u),null,-26)})}};
-
+SC[2]={note:"予約の人数に合わせて、座る席だけが下から立ち上がって光ります（運転席は白）。1〜4名を切り替えてみてください。",opts:"pax",
+ start(){S.cam=CAM.top;S.xray=1;S.dim=.88;S.mech=false;HD("SEAT ASSIGN","RESERVATION · "+pax+" PAX","LINKED");occ().forEach((k,i)=>later(900+i*500,()=>play("lock")));later(900+pax*500+200,()=>{play("seats"+pax);cap(["","1 位乘客","2 位乘客","3 位乘客","4 位乘客"][pax]+" · 座位已就绪",pax+(pax>1?" passengers":" passenger")+" · Seats ready","ご予約 "+pax+" 名さま · お席の準備ができました")})},
+ seat(k){if(k===0)return[170,220,255,.4];const i=occ().indexOf(k);return i>=0&&el()>.9+i*.5?[255,160,70,.5]:[90,120,150,.12]},
+ rows(){const e=el();return[["DRIVER","STAFF",WT]].concat(occ().map((k,i)=>[SEATS[k].n,e>.9+i*.5?"GUEST "+(i+1):"…",AM]))},
+ prog(){return cl((el()-.9)/(pax*.5+.3))},
+ over(t){const e=el();seat(0,WT,.04,.55,1);pill([-.1,SEATS[0].y,.47],"DRIVER",WT,1,-24);[1,2,3,4].forEach(k=>{if(!occ().includes(k))seat(k,DM,0,.13,1)});
+  occ().forEach((k,i)=>{const u=(e-.9-i*.5)/.6;if(u<=0)return;const h=ease(cl(u)),p=pulse(t,.5),Vs=seatV(k,1),g=SG(k);glow(AM,8,()=>seat(k,AM,.06+.05*p,.85,h));lock(Vs,AM,.9,cl(u));
+   if(u<2){floorRing((g.c[0]+g.c[1])/2,SEATS[k].y,.12+.3*cl(u/2),AM,.8*(1-u/2))}pill([(g.hd[0]+g.hd[1])/2,SEATS[k].y,g.hd[5]],"GUEST "+(i+1),AM,cl((u-.5)*2),-24)})}};
 // 3. 忘れ物チェック
-SC[3]={note:"お見送りで到着したとき：座席を 1 つずつスキャンして「お忘れ物はありませんか」。※実際に物を検知するのではなく、確認をうながす演出です。",
- opts:"pax",
- order(){return PICK[pax].concat(["cargo"])},
- start(){S.cam=CAM.top;S.xray=1;S.mech=false;play("lost");cap("请检查您的随身物品","Please check for your belongings","お忘れ物はありませんか");const o=this.order();o.forEach((k,i)=>later(1500+i*1300,()=>play("beep")));later(1500+o.length*1300+400,()=>{play("lostok");cap("感谢乘坐 · 欢迎再来","All clear · Thank you for riding with us","ありがとうございました")})},
- seat(k,t){const o=this.order(),i=o.indexOf(k);if(i<0)return k===0?[150,200,255,.5]:[90,120,150,.25];const e=el()-1.5-i*1.3;if(e<0)return[150,200,255,.55];if(e<1.1)return[255,200,120,2.4];return[140,255,190,1.4]},
- over(t){const e0=el(),o=this.order();hud("CABIN SWEEP","LOST & FOUND CHECK");o.forEach((k,i)=>{const e=e0-1.5-i*1.3;const z0=-.45,z1=.45;let x0,x1,y0,y1;
-  if(k==="cargo"){x0=-1.95;x1=-1.2;y0=-.55;y1=.55}else{const s=SEATS[k];x0=s.x-.32;x1=s.x+.32;y0=s.y-.24;y1=s.y+.24;if(k===3){y0=-.14;y1=.14}}
-  const lb=k==="cargo"?[(x0+x1)/2,0,.45]:[SEATS[k].x,SEATS[k].y,.45];
-  if(e<0){return}
-  if(e<1.1){const u=e/1.1,x=x1-(x1-x0)*u;G.save();G.shadowColor="rgba("+AM+",1)";G.shadowBlur=12;poly([[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]],AM,.9,2,true);G.restore();box(x0,x1,y0,y1,z0,z1,AM,.35,1);tag(lb,"SCANNING",AM,.95,null,-24)}
-  else tag(lb,"✓ CHECK",GR,.95,null,-24)})}};
-
+const ITEMS=()=>occ().concat(["cargo"]),T3=1.4,D3=1.3;
+SC[3]={note:"お見送りで到着したとき：座席と荷室を 1 つずつスキャンして「お忘れ物はありませんか」。※物の検知ではなく、確認をうながす演出です。",opts:"pax",
+ start(){S.cam=CAM.top;S.xray=1;S.dim=.88;S.mech=false;HD("CABIN SWEEP","LOST & FOUND","SCANNING",1);later(900,()=>{play("lost");cap("请检查您的随身物品","Please check for your belongings","お忘れ物はありませんか")});const o=ITEMS();o.forEach((k,i)=>later((T3+i*D3+1.1)*1000,()=>play("beep")));later((T3+o.length*D3+.6)*1000,()=>{HD("CABIN SWEEP","LOST & FOUND","COMPLETE");play("lostok");cap("感谢乘坐 · 欢迎再来","All clear · Thank you for riding with us","ありがとうございました")})},
+ seat(k){const i=ITEMS().indexOf(k);if(i<0)return k===0?[150,200,255,.3]:[90,120,150,.12];const e=el()-T3-i*D3;return e<0?[130,190,230,.3]:e<1.1?[255,190,110,.7]:[120,255,180,.45]},
+ rows(){const e0=el();return ITEMS().map((k,i)=>{const e=e0-T3-i*D3;return[k==="cargo"?"CARGO":SEATS[k].n,e<0?"WAIT":e<1.1?"SCAN":"✓ CHECK",e<0?DM:e<1.1?AM:GR]})},
+ prog(){return cl((el()-T3)/(ITEMS().length*D3))},
+ over(t){const e0=el();seat(0,WT,.02,.3,1);ITEMS().forEach((k,i)=>{const e=e0-T3-i*D3,cg=k==="cargo",Vs=cg?[cubeV(CARGO)]:seatV(k,1);
+  let x0,x1,y0,y1;if(cg){[x0,x1,y0,y1]=CARGO}else{const g=SG(k);x0=g.x0;x1=g.x1;y0=g.y0;y1=g.y1}
+  const lp=cg?[-1.55,0,.36]:[(SG(k).hd[0]+SG(k).hd[1])/2,SEATS[k].y,SG(k).hd[5]],draw=(col,fa,ea)=>cg?hexa(Vs[0],col,fa,ea):seat(k,col,fa,ea,1);
+  if(e<0){if(cg){G.setLineDash([4,5]);draw(CY,0,.3);G.setLineDash([])}else draw(CY,0,.28);return}
+  if(e<1.1){const u=e/1.1,x=x1-(x1-x0)*u;draw(AM,.05,.7);lock(Vs,AM,.95,cl(e*2));glow(AM,14,()=>face([[x,y0-.04,-.42],[x,y1+.04,-.42],[x,y1+.04,.5],[x,y0-.04,.5]],AM,.16,1,2));pill(lp,"SCANNING",AM,1,-24)}
+  else{draw(GR,.04,.55);pill(lp,"✓ CHECK",GR,1,-24)}})}};
 // 4. 荷物
-const BOX={L:{dx:.28,dy:.46,dz:.55,n:"L"},S:{dx:.22,dy:.36,dz:.4,n:"S"}};
-function layout(){const items=[];for(let i=0;i<big;i++)items.push("L");for(let i=0;i<small;i++)items.push("S");
- // 荷室: x -1.98..-1.18 / y -.52..+.52 / 床 z -.3 。後席の背もたれ側から 1 列目、後ろへ 2 列目
- const out=[];let row=0,y=-.5,xRow=-1.22;items.forEach(k=>{const b=BOX[k];if(y+b.dy>.52){row++;y=-.5;xRow-= .31}if(row>2)return;out.push({k,x1:xRow,x0:xRow-b.dx,y0:y,y1:y+b.dy,z0:-.3,z1:-.3+b.dz});y+=b.dy+.03});return out}
-SC[4]={note:"お見送りのとき：予約の荷物（大・小）の数だけ、荷室にスーツケースが積まれていきます。個数は下で変えられます。",
- opts:"lug",
- start(){S.cam=CAM.rear;S.xray=1;S.mech=false;const L=layout();L.forEach((b,i)=>later(900+i*700,()=>play("beep")));later(900+L.length*700+300,()=>{play("lug");cap("行李已装载 · 大"+big+"件 小"+small+"件","Luggage loaded · "+big+" large · "+small+" small","スーツケース 大"+big+"個・小"+small+"個 積みました")});cap("","","")},
- seat(k){return[90,120,150,.3]},
- over(t){const e0=el(),L=layout();hud("CARGO BAY","LUGGAGE · L "+big+" / S "+small);
-  // 荷室の枠
-  G.setLineDash([4,5]);box(-1.9,-1.18,-.52,.52,-.3,.35,CY,.28,1);G.setLineDash([]);
-  L.forEach((b,i)=>{const u=(e0-.4-i*.7)/.5;if(u<=0)return;const f=Math.min(1,u),dz=(1-ease(f))*1.1;const col=b.k==="L"?AM:"255,210,140";G.save();G.shadowColor="rgba("+col+",1)";G.shadowBlur=u<1.4?14:6;
-   box(b.x0,b.x1,b.y0,b.y1,b.z0+dz,b.z1+dz,col,.9,1.8);const hy=(b.y0+b.y1)/2;poly([[(b.x0+b.x1)/2,hy-.07,b.z1+dz],[(b.x0+b.x1)/2,hy-.07,b.z1+dz+.06],[(b.x0+b.x1)/2,hy+.07,b.z1+dz+.06],[(b.x0+b.x1)/2,hy+.07,b.z1+dz]],col,.9,1.8);G.restore();
-   if(u>1&&u<1.8)ring((b.x0+b.x1)/2,hy,-.3,.1+.25*(u-1),col,1-(u-1)/.8,1.5)});
-  const done=e0>.4+L.length*.7;if(done){const p=P(-1.6,0,.6);G.textAlign="center";G.font=f(16,"600")+"ui-monospace,Menlo,monospace";G.fillStyle="rgba("+GR+",.95)";G.fillText("✓ LOADED  "+L.length,p[0],p[1]-14)}}};
-
+const BOX={L:{dx:.28,dy:.46,dz:.6},S:{dx:.22,dy:.36,dz:.42}};
+function layout(){const it=[];for(let i=0;i<big;i++)it.push("L");for(let i=0;i<small;i++)it.push("S");const out=[];let row=0,y=-.48,xr=-1.2;
+ it.forEach(k=>{const b=BOX[k];if(y+b.dy>.5){row++;y=-.48;xr-=.31}if(row>2)return;out.push({k,c:[xr-b.dx,xr,y,y+b.dy,-.38,-.38+b.dz]});y+=b.dy+.03});return out}
+const T4=1.0,D4=.75;
+SC[4]={note:"お見送りのとき：予約の荷物（大・小）の数だけ、荷室にスーツケースが落ちてきて積まれます。個数は下で変えられます。",opts:"lug",
+ start(){S.cam=CAM.rear;S.xray=1;S.dim=.84;S.mech=false;HD("CARGO BAY","LUGGAGE · L "+big+" / S "+small,"LOADING",1);const L=layout();L.forEach((b,i)=>later((T4+i*D4+.45)*1000,()=>play("beep")));later((T4+L.length*D4+.5)*1000,()=>{HD("CARGO BAY","LUGGAGE · L "+big+" / S "+small,"LOADED");play("lug");cap("行李已装载 · 大"+big+"件 小"+small+"件","Luggage loaded · "+big+" large · "+small+" small","スーツケース 大"+big+"個・小"+small+"個 積みました")})},
+ seat(){return[90,120,150,.15]},
+ rows(){const e=el(),L=layout();let nl=0,ns=0;L.forEach((b,i)=>{if(e>T4+i*D4+.45){b.k==="L"?nl++:ns++}});return[["LARGE",nl+" / "+big,AM],["SMALL",ns+" / "+small,"255,210,140"]]},
+ prog(){const n=layout().length;return n?cl((el()-T4)/(n*D4)):1},
+ over(t){const e0=el(),L=layout();G.setLineDash([4,5]);hexa(cubeV(CARGO),CY,0,.35);G.setLineDash([]);pill([-1.55,.5,.36],"CARGO BAY",CY,1,-22);
+  L.forEach((b,i)=>{const u=(e0-T4-i*D4)/.45;if(u<=0)return;const f=cl(u),dz=(1-ease(f))*1.3,col=b.k==="L"?AM:"255,210,140",c=b.c.slice();c[4]+=dz;c[5]+=dz;const V=cubeV(c),cx=(c[0]+c[1])/2,cy=(c[2]+c[3])/2;
+   if(u<1)for(let j=0;j<3;j++){const yy=c[2]+(c[3]-c[2])*(j+1)/4;line([cx,yy,c[5]],[cx,yy,c[5]+.5],col,.35*(1-f),1)}
+   glow(col,u<1.6?16:6,()=>{hexa(V,col,.08,1);line([c[1],c[2]+.12,c[4]+.05],[c[1],c[2]+.12,c[5]-.05],col,.7);line([c[1],c[3]-.12,c[4]+.05],[c[1],c[3]-.12,c[5]-.05],col,.7);path([[cx,cy-.08,c[5]],[cx,cy-.08,c[5]+.07],[cx,cy+.08,c[5]+.07],[cx,cy+.08,c[5]]]);G.strokeStyle="rgba("+col+",.95)";G.lineWidth=2;G.stroke()});
+   if(u>1&&u<2.2)floorRing(cx,cy,.1+.3*(u-1)/1.2,col,.9*(1-(u-1)/1.2))});
+  if(e0>T4+L.length*D4+.5)pill([-1.55,-.1,.7],"✓ LOADED "+L.length,GR,cl((e0-T4-L.length*D4-.5)*3),-10)}};
 // 5. K-OPS 切替
-SC[5]={note:"K-OPS の車両画面に「EXTERIOR / INTERIOR」の切替ボタン。INTERIOR にすると外装が透けて、座席・荷室をスキャン表示します。",
- opts:"kops",
- start(){S.cam=kmode==="INT"?CAM.q34:CAM.side;S.xray=kmode==="INT"?1:0;S.mech=kmode!=="INT";cap("","","");if(kmode==="INT")play("scan")},
- seat(k,t){if(kmode!=="INT")return null;return k===0?[200,240,255,1.2]:[255,190,110,1.1]},
- over(t){if(kmode!=="INT")return;const e=el();hud("INTERIOR SCAN","K-OPS · VEHICLE 01");const x=1.9-(e%4.5)/2.2*4.2;if(e%4.5<2.2){G.save();G.shadowColor="rgba("+CY+",1)";G.shadowBlur=14;poly([[x,-1,-.62],[x,1,-.62],[x,1,.78],[x,-1,.78]],CY,.75,1.6,true);G.restore()}
-  const a=Math.min(1,(e-.5)/.8);if(a<=0)return;SEATS.forEach(s=>tag([s.x,s.y,.42],s.n,s.n==="DRIVER"?"200,240,255":AM,a,null,-22));tag([-1.6,0,.3],"CARGO",CY,a,null,-40);tag([.85,-.35,.35],"DASH",CY,a*.8,null,-50)}};
+SC[5]={note:"K-OPS の車両画面に「EXTERIOR / INTERIOR」切替。INTERIOR を押すとスキャン面が車を通り抜け、外装が透けて座席・荷室が現れます。",opts:"kops",
+ start(){if(kmode==="INT"){S.cam=CAM.q34;S.xray=1;S.dim=.88;S.mech=false;HD("INTERIOR SCAN","K-OPS · VEHICLE 01","INTERIOR",1);play("boot");later(700,()=>play("scan"))}else{S.cam=CAM.side;S.xray=0;S.dim=.7;S.mech=true;HD("VEHICLE","K-OPS · VEHICLE 01","EXTERIOR")}cap("")},
+ seat(k){if(kmode!=="INT")return null;const ap=this.ap(SG(k).c[1]);return el()<ap?[90,120,150,.1]:k===0?[200,240,255,.5]:occ().includes(k)?[255,170,80,.5]:[110,170,220,.25]},
+ ap(x){return(2.4-x)/4.8*1.4},
+ rows(){if(kmode!=="INT")return[];const e=el();return e<1.5?[["SCAN","…",CY]]:[["DRIVER","ON BOARD",WT]].concat([1,2,3,4].map(k=>[SEATS[k].n,occ().includes(k)?"GUEST":"EMPTY",occ().includes(k)?AM:DM])).concat([["CARGO","L "+big+" / S "+small,CY]])},
+ prog(){return kmode==="INT"?cl(el()/1.5):null},
+ over(t){if(kmode!=="INT")return;const e=el();if(e<1.5){const x=2.5-e/1.4*5;glow(CY,16,()=>face([[x,-1.1,-.66],[x,1.1,-.66],[x,1.1,.8],[x,-1.1,.8]],CY,.1,1,2))}
+  SEATS.forEach((s,k)=>{const g=SG(k),a=cl((e-this.ap(g.c[1]))*2.5);if(a<=0)return;const col=k===0?WT:occ().includes(k)?AM:"110,170,220";seat(k,col,(k===0||occ().includes(k))?.05:.01,(k===0||occ().includes(k))?.75*a:.3*a,ease(a));if(e>1.6)pill([(g.hd[0]+g.hd[1])/2,s.y,g.hd[5]],s.n,col,cl((e-1.6-k*.12)*3),-22)});
+  const ac=cl((e-1.2)*2.5);if(ac>0){G.setLineDash([4,5]);hexa(cubeV(CARGO),CY,0,.4*ac);G.setLineDash([]);if(e>2.2)pill([-1.55,0,.36],"CARGO",CY,cl((e-2.2)*3),-26)}}};
 
 // ---------- 車 ----------
 const cv=$("cv");
-cv.style.aspectRatio=W+"/"+H;
-JVCAR.mount(cv,{w:W,h:H,sc:PORT?122:132,src:"ci/car.bin?v=1",noscan:true,noui:true,
- cam:()=>S.cam,xray:()=>S.xray,mech:()=>S.mech,
+JVCAR.mount(cv,{w:W,h:H,sc:PORT?122:134,src:"ci/car.bin?v=1",noscan:true,noui:true,
+ cam:()=>S.cam,xray:()=>S.xray,mech:()=>S.mech,dim:()=>S.dim,
+ reveal:()=>{const e=now()-S.rv;return e<1?2.5-e*5.2:null},
  seatCol:(k,t)=>S.sc&&SC[S.sc].seat?SC[S.sc].seat(k,t):null,
- over:(g,pj,t)=>{G=g;P=pj;g.save();try{if(!S.sc){hud("CABIN HOLOGRAM","COROLLA TOURING · RHD")}else SC[S.sc].over(t)}catch(e){}g.restore()}});
+ over:(g,pj,t)=>{G=g;P=pj;try{grid(t)}catch(e){}g.save();g.globalCompositeOperation="lighter";try{if(S.sc)SC[S.sc].over(t)}catch(e){console.error(e)}g.restore()}});
+function fit(){const r=$("stage").getBoundingClientRect(),k=Math.min(r.width/W,r.height/H);[cv,bg].forEach(c=>{c.style.width=W*k+"px";c.style.height=H*k+"px"})}
+addEventListener("resize",fit);fit();
+
+// ---------- HUD 更新 ----------
+let lastRows="";setInterval(()=>{const sc=SC[S.sc];const R=sc&&sc.rows?sc.rows():[],js=JSON.stringify(R);if(js!==lastRows){const old=lastRows?JSON.parse(lastRows).length:0;lastRows=js;$("rows").innerHTML=R.map((r,i)=>'<div class="row" style="--c:rgb('+r[2]+');'+(i<old?"animation:none":"animation-delay:"+(i-old)*.06+"s")+'"><i></i><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join("")}
+ const pv=sc&&sc.prog?sc.prog():null,pg=$("prog");pg.style.opacity=pv==null?0:1;pg.firstChild.style.width=((pv||0)*100)+"%"},120);
 
 // ---------- UI ----------
 function opts(kind){const o=$("opts");o.innerHTML="";const add=(h,f,on)=>{const b=document.createElement("button");b.innerHTML=h;if(on)b.className="on";b.onclick=f;o.appendChild(b);return b};
- if(kind==="pax"){const l=document.createElement("label");l.textContent="乗車人数";o.appendChild(l);[1,2,3,4].forEach(n=>add(n+"名",()=>{pax=n;go(S.sc)},n===pax))}
- if(kind==="lug"){const mk=(lab,get,set)=>{const l=document.createElement("label");l.textContent=lab;o.appendChild(l);add("−",()=>{set(Math.max(0,get()-1));go(4)});const c=document.createElement("span");c.className="cnt";c.textContent=get();o.appendChild(c);add("＋",()=>{set(Math.min(4,get()+1));go(4)})};mk("大",()=>big,v=>big=v);mk("小",()=>small,v=>small=v)}
- if(kind==="kops"){add("EXTERIOR",()=>{kmode="EXT";go(5)},kmode==="EXT");add("INTERIOR",()=>{kmode="INT";go(5)},kmode==="INT")}}
-function go(n){clear();S.sc=n;S.t0=now();cap("","","");$("note").textContent=SC[n].note;[...document.querySelectorAll(".tabs button")].forEach(b=>b.classList.toggle("on",+b.dataset.s===n));opts(SC[n].opts);SC[n].start()}
+ if(kind==="pax"){const l=document.createElement("label");l.textContent="乗車人数";o.appendChild(l);[1,2,3,4].forEach(n=>add(n+"名",()=>{pax=n;go(S.sc,1)},n===pax))}
+ if(kind==="lug"){const mk=(lab,get,set)=>{const l=document.createElement("label");l.textContent=lab;o.appendChild(l);add("−",()=>{set(Math.max(0,get()-1));go(4,1)});const c=document.createElement("span");c.className="cnt";c.textContent=get();o.appendChild(c);add("＋",()=>{set(Math.min(4,get()+1));go(4,1)})};mk("大",()=>big,v=>big=v);mk("小",()=>small,v=>small=v)}
+ if(kind==="kops"){add("EXTERIOR",()=>{kmode="EXT";go(5,1)},kmode==="EXT");add("INTERIOR",()=>{kmode="INT";go(5,1)},kmode==="INT")}}
+function go(n,soft){clear();S.sc=n;S.t0=now();if(!soft){S.rv=now();play("boot")}else S.t0=now()-0;lastRows="";$("rows").innerHTML="";cap("");$("note").textContent=SC[n].note;[...document.querySelectorAll(".tabs button")].forEach(b=>b.classList.toggle("on",+b.dataset.s===n));opts(SC[n].opts);SC[n].start()}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>go(+b.dataset.s));
 window.__go=go;
 })();
