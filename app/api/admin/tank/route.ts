@@ -4,13 +4,14 @@
 //   POST /api/admin/tank   … 再評価し、80%超過を検知したら WxPusher 通知。
 //                            body に { date, guests } で手動補正(override)を設定、
 //                            { date, guests: null } で補正を解除。
+//                            { litersPerGuest: 2 } で 1人1泊あたりの水量 L を変更（0.5〜10）。
 //
 //   いずれも管理者Cookie(admin_session)必須。
 // =========================================================
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE } from "@/lib/adminAuth";
-import { getTankState, setOverride } from "@/lib/stays/tankStore";
+import { getTankState, setOverride, setLitersPerGuest } from "@/lib/stays/tankStore";
 import { buildResponse, evaluateAndAlert } from "@/lib/stays/tankEvaluate";
 
 export const runtime = "nodejs";
@@ -37,6 +38,13 @@ export async function POST(req: NextRequest) {
   if (unauthorized()) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   try {
     const body = await req.json().catch(() => ({}));
+    if (body && typeof body === "object" && "litersPerGuest" in body) {
+      const v = Number(body.litersPerGuest);
+      if (!Number.isFinite(v) || v < 0.5 || v > 10) {
+        return NextResponse.json({ error: "1人あたりの水量は 0.5〜10 L で指定してください" }, { status: 400 });
+      }
+      await setLitersPerGuest(v);
+    }
     const hasOverride = body && typeof body === "object" && "guests" in body && "date" in body;
 
     if (hasOverride) {
