@@ -196,7 +196,13 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
       });
       departureSecure = secure;
       if (!(await secure.prepare()) || !departureFrame(source, scene) || tripRef.current?.id !== id || departureSecure !== secure) { secure.stop(); return false; }
-      const ready = await departure.prepare(scene);
+      let ready = await departure.prepare(scene);
+      // 送迎を始めた直後は、スマホがまだ準備中で返事が来ないことがある (12/18 は 4 回とも「返事なし」で、出発の効果音が車のスピーカーから出なかった)。
+      // 返事が無いときだけ、あと 2 回聞き直す (1 回 6 秒まで)。スマホが「鳴らせない」と答えたときは聞き直さない
+      for (let i = 0; scene === "depart" && i < 2 && !ready && !departure.why() && departureFrame(source, scene) && tripRef.current?.id === id && departureSecure === secure; i++) {
+        fxLogNote(`dep audio ${scene}: retry ${i + 1}`);
+        ready = await departure.prepare(scene);
+      }
       // スマホから鳴らせなかった理由を残す (hidden = スマホの画面が裏 / sound = スマホの音が止まっていた / 空 = 返事なし)
       fxLogNote(`dep audio ${scene}: ${ready ? "phone" : departure.why() || "no answer"}`);
       if (!ready || !departureFrame(source, scene) || departureSecure !== secure) {
