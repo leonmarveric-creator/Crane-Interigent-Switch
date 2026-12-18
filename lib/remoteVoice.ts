@@ -218,6 +218,7 @@ export function startRemoteVoice(tripId: string, h: {
       } else departure.receive(event, payload);
     },
   });
+  let depDrop = 0;
   let depN = [0, 0, 0, 0]; // 演出の音をこのスマホで鳴らした数: 声 OK / 声 NG / 効果音 OK / 効果音 NG (記録用)
   const departure = createDepartureReceiver({ trip: () => live ? tripId : null, now: () => secure.now(), ready: () => live && !hidden() && voiceReady(), why: () => { const w = !live ? "off" : hidden() ? "hidden" : !voiceReady() ? "sound" : ""; fxLogNote(`dep rx no:${w} ac:${AC ? AC.state : "none"}`); return w; },
     send: (event, payload) => secure.send(event, payload),
@@ -249,7 +250,7 @@ export function startRemoteVoice(tripId: string, h: {
   rtJoinMsg(CABIN_CH, () => {}, (ev, p) => {
     if (!live || !p) return;
     if (ev === "voice-cancel") { void departureReady().then((ready: boolean) => { if (live && ready) void secure.receive(ev, p); }); return; }
-    if (ev === "dep") { void departureReady().then((ready: boolean) => { if (live && ready) void secure.receive(ev, p); }); return; }
+    if (ev === "dep") { void departureReady().then((ready: boolean) => { if (live && ready) void secure.receive(ev, p); else if (live && depDrop++ < 2) fxLogNote("dep rx drop: key not ready"); }); return; } // 出発の音の合図を受け取れなかった (暗号の鍵の準備がまだ) を記録
     if (p.t !== tripId) return;
     if (ev === "hb") { heardAt = Date.now(); return; }
     if (ev === "v" && p.u && Number(p.n) > 0) { heardAt = Date.now(); take([{ u: p.u, s: p.s, n: Number(p.n) }]); }
