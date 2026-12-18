@@ -48,8 +48,15 @@ html,body{background:#000;color:#e6f6ff;font-family:-apple-system,"Hiragino Sans
 .st .p2{font-size:20px;font-weight:700;margin-top:4px;line-height:1.3}
 .st .to{font-size:12.5px;opacity:.75;margin-top:5px;line-height:1.4}
 .st .km{font:600 13px ui-monospace,Menlo,monospace;margin-top:8px;color:rgb(var(--am))}
+/* 車のホログラム (2D の点だけ。3D/WebGL は使わない) */
+.veh{padding:8px 8px 4px}
+.veh .cvw{position:relative;width:100%;aspect-ratio:2/1}
+.veh canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.veh .tag{position:absolute;left:6px;top:4px;font:600 9.5px ui-monospace,Menlo,monospace;letter-spacing:.16em;color:rgba(var(--cy),.75);pointer-events:none}
+.veh .tag2{position:absolute;right:6px;top:4px;font:600 9.5px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:rgb(var(--am));pointer-events:none;text-align:right}
+.veh .route svg{height:60px}
 /* ルート (地図の代わりの線) */
-.route{padding:8px 10px 6px}
+.route{padding:0 6px}
 .route svg{width:100%;height:84px;display:block;overflow:visible}
 .route .base{fill:none;stroke:rgba(var(--cy),.18);stroke-width:3;stroke-linecap:round}
 .route .done{fill:none;stroke:rgb(var(--cy));stroke-width:3;stroke-linecap:round}
@@ -115,7 +122,7 @@ button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <div class="wrap">
- <p class="intro"><b>超軽量モード v2（サンプル）</b>：地図の画像と 3D をやめたまま、<b>線と光のアニメーション</b>でハイテク感を出した版です。声も出ます。下のボタンで送迎の流れを見てください。</p>
+ <p class="intro"><b>超軽量モード v3（サンプル）</b>：v2 に<b>カローラツーリングのホログラム</b>を入れました（3D ではなく軽い点の絵）。乗車でシートベルト案内、到着で忘れ物チェックをします。声も出ます。車は指で回せます。</p>
 
  <div class="ph" id="ph">
   <div class="stars"><i id="stars"></i></div><div class="grid"></div>
@@ -137,7 +144,9 @@ button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
    </div>
   </div>
 
-  <div class="card route" id="routeC">
+  <div class="card veh" id="vehC">
+   <div class="cvw"><canvas id="hcv"></canvas><div class="tag">UNIT 01 · COROLLA TOURING</div><div class="tag2" id="vtag"></div></div>
+   <div class="route" id="routeC">
    <svg viewBox="0 0 340 84" id="rsv">
     <path id="rp" class="base" d="M14 62 C 60 62, 70 30, 112 30 S 160 58, 200 52 S 262 18, 326 22"/>
     <path id="rd" class="done" d="M14 62 C 60 62, 70 30, 112 30 S 160 58, 200 52 S 262 18, 326 22"/>
@@ -147,6 +156,7 @@ button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
     <text id="la" class="lbl" x="14" y="80"></text><text id="lb" class="lbl" x="326" y="10" text-anchor="end"></text>
     <g class="car" id="car"><circle class="halo" r="9" fill="none" stroke="rgba(95,227,255,.9)" stroke-width="1.5"/><circle r="5" fill="#fff"/></g>
    </svg>
+   </div>
   </div>
 
   <div class="card cap" id="cap">
@@ -174,10 +184,11 @@ button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
  <div class="cmp">
   <h3>軽さはそのまま</h3>
   <div><span class="x">使わないもの</span>：地図の画像・3D（WebGL）・大きなキャンバス・中の画面（iframe）・ぼかし効果</div>
-  <div><span class="k">使うもの</span>：線（SVG）と、動かすだけの光のアニメーション（iPhone が得意で、メモリをほとんど使わない種類）</div>
+  <div><span class="k">使うもの</span>：線（SVG）と光のアニメーション＋車のホログラム（点を 2 万個ほど、1 秒に 20 回描くだけ。いまの 3D 演出の数分の 1 の重さ）</div>
   <div style="opacity:.7;margin-top:6px">地図の代わりの線は「どこまで進んだか」を見せるための形です（本物の道の形ではありません）。</div>
  </div>
 </div>
+<script src="ci/jv.js?v=2"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -224,12 +235,23 @@ function go(n){S=n;clearInterval(etaT);capK=null;cap(null);$("rf").style.display
  if(n===2){setRev(false);route(1,false);say("beep")}
  if(n===3){setRev(true);say("board");cap("board")}
  if(n===4){arc(0,"rgb(95,227,255)");eta(12,11,9.6,60,true);say("drive");cap("drive")}
- if(n===5){setRev(true);route(1,true);say("arrive");cap("arrive");setTimeout(()=>{void $("arr").offsetWidth;$("arr").classList.add("on")},50)}
+ if(n===5){setRev(true);route(1,true);say("arrive");cap("arrive");setTimeout(()=>{if(S!==5)return;void $("arr").offsetWidth;$("arr").classList.add("on")},3400)}
  [...document.querySelectorAll(".steps button")].forEach(b=>b.classList.toggle("on",+b.dataset.s===n&&n>0));paint()}
 document.querySelectorAll(".steps button").forEach(b=>b.onclick=()=>go(+b.dataset.s));
 document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>{L=b.dataset.l;document.querySelectorAll(".lang button").forEach(x=>x.classList.toggle("on",x===b));paint()});
 $("pp").onclick=()=>{const on=$("pp").textContent==="⏸";$("pp").textContent=on?"▶":"⏸";$("eq").classList.toggle("off",on)};
 const clk=()=>{const d=new Date();$("clk").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};clk();setInterval(clk,10000);
+// ---- 車のホログラム ----
+const H={xray:0,seat:()=>null,cam:null,t0:0};const PAX=[2,4];/* 2 名 = 後ろの左右 */
+const now=()=>performance.now()/1000;
+JVCAR.mount($("hcv"),{w:440,h:220,sc:96,src:"ci/car.bin?v=1",lite:()=>true,noui:true,mech:false,noscan:false,
+ xray:()=>H.xray,cam:()=>H.cam,dim:()=>.85,seatCol:(k,t)=>H.seat(k,t)});
+const VT={ja:{0:"SYSTEM READY",1:"DRIVING",2:"STANDBY",3:"SEATBELT CHECK",4:"CRUISE",5:"CABIN SWEEP"},zh:{0:"SYSTEM READY",1:"DRIVING",2:"STANDBY",3:"SEATBELT CHECK",4:"CRUISE",5:"CABIN SWEEP"}};
+function holo(n){H.t0=now();$("vtag").textContent=VT[L][n];
+ if(n===3){H.xray=1;H.cam={yaw:3.15,pitch:.55,zoom:.95,cy:.62};H.seat=(k,t)=>PAX.includes(k)?(now()-H.t0<8?[255,140+40*(.5+.5*Math.sin(t*5.6))|0,40,1.5+.8*Math.sin(t*5.6)]:[120,235,255,1.3]):k===0?[170,220,255,.5]:[90,120,150,.12];return}
+ if(n===5){H.xray=1;H.cam={yaw:2.125,pitch:1.05,zoom:.95,cy:.55};H.seat=(k)=>{if(k===0)return[150,200,255,.35];const i=PAX.indexOf(k);if(i<0)return[90,120,150,.12];const e=now()-H.t0-.6-i*1.1;return e<0?[130,190,230,.35]:e<1?[255,200,120,2.4]:[120,255,180,1.5]};return}
+ H.xray=0;H.cam=null;H.seat=()=>null}
+const go0=go;go=function(n){go0(n);holo(n)};
 go(0);window.__go=go;
 })();
 </script>
