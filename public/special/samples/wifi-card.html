@@ -1,0 +1,83 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wi-Fi 案内 配置サンプル</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;color:#fff;font-family:-apple-system,"Hiragino Sans","PingFang SC","Apple SD Gothic Neo",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%;padding:8px 8px env(safe-area-inset-bottom)}
+.note{font-size:12px;line-height:1.5;opacity:.72;padding:2px 4px 6px}.note b{color:#ffaa3c}
+.view{position:relative;flex:1;min-height:0}
+.stage{position:absolute;left:50%;top:50%;width:1180px;height:820px;transform-origin:center;border-radius:18px;overflow:hidden;background:radial-gradient(90% 70% at 75% 0%,#2a2f6b 0%,#141a48 38%,#0a0e2a 78%);display:grid;grid-template-columns:1.55fr 1fr;gap:14px;padding:14px;container-type:size}
+.map{position:relative;border-radius:20px;overflow:hidden;background:#0b1630;border:1px solid rgba(95,176,255,.22)}
+.map:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(120,180,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,180,255,.06) 1px,transparent 1px);background-size:44px 44px}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map .tag{position:absolute;left:16px;top:14px;font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:#5fe3ff}
+.map .eta{position:absolute;left:16px;bottom:16px;padding:12px 16px;border-radius:16px;background:rgba(8,16,34,.85);border:1px solid rgba(95,176,255,.3)}.map .eta b{font:700 34px ui-monospace,Menlo,monospace}.map .eta small{display:block;font-size:12px;opacity:.7}
+.side{display:flex;flex-direction:column;gap:10px;min-height:0}
+.box{position:relative;border-radius:20px;border:1px solid rgba(232,207,152,.32);background:linear-gradient(165deg,rgba(32,38,92,.78),rgba(14,18,52,.84));padding:14px 16px;overflow:hidden}
+.box h3{font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:#f0c26a}
+.room{height:300px}.room .rm{font-size:40px;font-weight:800;margin-top:10px}.room .st{margin-top:14px;display:flex;flex-direction:column;gap:8px;font-size:15px;opacity:.85}
+.rec{flex:1;min-height:0}
+.rec .car{position:absolute;inset:44px 16px 16px;border-radius:14px;background:radial-gradient(ellipse at 50% 60%,rgba(95,227,255,.18),transparent 70%);display:flex;align-items:center;justify-content:center;font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:rgba(95,227,255,.6)}
+/* ---- 新しい Wi-Fi カード (右下のパネルの中) ---- */
+#wq{position:absolute;inset:0;z-index:5;display:none;padding:14px 16px 12px;border-radius:inherit;background:radial-gradient(120% 90% at 100% 0%,rgba(80,200,255,.18),transparent 60%),#0a1222;animation:in .5s ease-out}
+#wq.on{display:block}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#wq .k{display:flex;align-items:center;gap:8px;font:700 11px/1 system-ui;letter-spacing:.18em;color:#5fe3ff}
+#wq .t{font:800 18px/1.3 -apple-system,"Hiragino Sans","PingFang SC","Apple SD Gothic Neo",sans-serif;margin:9px 0 10px}
+#wq .m{display:flex;gap:14px;align-items:center}
+#wq .q{flex:none;width:168px;aspect-ratio:1;border-radius:14px;background:#fff;padding:7px;box-shadow:0 0 0 2px rgba(95,227,255,.6),0 0 22px rgba(95,227,255,.35);position:relative;overflow:hidden}
+#wq .q svg{width:100%;height:100%;display:block}
+#wq .q i{position:absolute;left:7px;right:7px;height:3px;top:8px;background:linear-gradient(90deg,transparent,#00c8ff,transparent);box-shadow:0 0 10px #00c8ff;animation:sc 2.4s ease-in-out infinite}@keyframes sc{50%{top:calc(100% - 11px)}}
+#wq ol{list-style:none;display:flex;flex-direction:column;gap:9px;counter-reset:n;font-size:14px;line-height:1.35;color:#dfe9f5}
+#wq li{display:flex;gap:9px;align-items:flex-start;counter-increment:n}#wq li:before{content:counter(n);flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 12px system-ui;color:#04101f;background:linear-gradient(135deg,#8ff0ff,#3aa0ff)}
+#wq li.au{color:#c9ffe4;font-weight:700}#wq li.au:before{content:"\2713";background:linear-gradient(135deg,#9dffcf,#3ad08a)}
+#wq .a{margin-top:11px;padding:8px 12px;border-radius:12px;background:linear-gradient(100deg,rgba(60,210,140,.2),rgba(80,200,255,.08));border:1px solid rgba(120,255,180,.35);font:700 12.5px/1.35 -apple-system,"Hiragino Sans","PingFang SC",sans-serif;color:#d9fff0;display:flex;gap:8px;align-items:center}
+#wq .a .fl{flex:none;display:flex;gap:4px;align-items:center;font-size:15px}
+#wq .c{margin-top:8px;font:500 11.5px/1.3 ui-monospace,Menlo,monospace;color:#8fa8c6}
+#wq .x{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#cfe0f5;font-size:12px}
+.pills{position:absolute;right:14px;bottom:14px;z-index:4;display:none;gap:8px}.pills.on{display:flex}
+.pill{display:flex;align-items:center;gap:7px;padding:9px 14px 9px 12px;border-radius:99px;background:rgba(10,18,34,.92);font:700 13px/1 -apple-system,"Hiragino Sans",sans-serif}
+.pill.w{border:1px solid #5fe3ff;color:#bff4ff;box-shadow:0 0 16px rgba(95,227,255,.35)}.pill.c{border:1px solid #f0c26a;color:#ffe2a8;box-shadow:0 0 16px rgba(240,194,106,.35)}
+/* ---- いまの全画面パネル (比較用) ---- */
+.full{position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(2,6,16,.75)}.full.on{display:flex}
+.full .c2{width:860px;display:flex;gap:30px;align-items:center;padding:30px 36px;border-radius:26px;border:1px solid rgba(143,240,255,.4);background:linear-gradient(160deg,rgba(14,30,58,.97),rgba(6,14,30,.97))}
+.full .q2{width:340px;height:340px;padding:12px;border-radius:20px;background:#fff;flex:none}.full .q2 svg{width:100%;height:100%}
+.full h3{font-size:26px;margin-bottom:14px}.full li{font-size:17px;margin:0 0 10px 20px}
+.ctl{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px 0 6px}
+button{font:inherit;color:#fff;background:rgba(95,227,255,.07);border:1px solid rgba(95,227,255,.3);border-radius:10px;padding:8px 11px;font-size:13px}
+button.on{background:rgba(255,170,60,.22);border-color:#ffaa3c}
+</style></head><body><div class="app">
+<p class="note">iPad の車内画面の<b>配置サンプル</b>です（地図や部屋の欄は見た目だけの仮。本番の車内画面と同じ大きさ・同じ並び）。Wi-Fi の QR を、画面いっぱいではなく<b>右下のパネル（いつもチェックインの QR が出る場所）</b>に出す案です。地図・到着時間・部屋の状態は隠れません。</p>
+<div class="view" id="view"><div class="stage" id="stage">
+ <div class="map"><div class="tag">ROUTE · KIX T1 → CRANE NEST</div>
+  <svg viewBox="0 0 700 790"><path d="M80 700 C 200 640, 180 520, 300 470 S 470 360, 520 250 S 600 120, 640 90" fill="none" stroke="#5fe3ff" stroke-width="5" stroke-linecap="round" opacity=".85"/><circle cx="300" cy="470" r="11" fill="#fff"/><circle cx="640" cy="90" r="12" fill="none" stroke="#f0c26a" stroke-width="4"/></svg>
+  <div class="eta"><small>CRANE NEST まで</small><b>12 分</b></div></div>
+ <div class="side">
+  <div class="box room"><h3>YOUR ROOM</h3><div class="rm">春 · HARU</div><div class="st"><div>❄ エアコン　準備中</div><div>💡 照明　到着時に ON</div><div>📶 Wi-Fi　Crane Nest_Guest</div></div></div>
+  <div class="box rec"><h3>FOR YOU</h3><div class="car">VEHICLE HOLO · HYBRID</div>
+   <div id="wq"><button class="x">✕</button><div class="k">📶 GUEST Wi-Fi</div><div class="t" id="wt"></div>
+    <div class="m"><div class="q"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31 31" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h31v31H0z"/><path stroke="#000000" d="M1 1.5h7m1 0h1m1 0h3m2 0h3m1 0h2m1 0h7M1 2.5h1m5 0h1m2 0h1m2 0h3m1 0h3m3 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h3m1 0h1m3 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m3 0h2m2 0h1m3 0h1m1 0h1m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m2 0h2m2 0h3m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h3m4 0h1m1 0h2m1 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M11 8.5h2m2 0h3m1 0h3M1 9.5h1m1 0h1m3 0h2m3 0h4m1 0h5m2 0h1m2 0h1m1 0h1M1 10.5h1m2 0h1m1 0h1m4 0h5m4 0h1m1 0h2m2 0h1m1 0h2M1 11.5h2m2 0h1m1 0h1m3 0h3m2 0h2m5 0h1m1 0h2M2 12.5h2m7 0h4m3 0h1m1 0h1m3 0h1m1 0h1m1 0h2M3 13.5h1m2 0h2m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h5m3 0h1M1 14.5h1m1 0h1m1 0h1m4 0h1m1 0h1m3 0h1m5 0h1m2 0h3m1 0h1M1 15.5h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h2m4 0h1m2 0h1m2 0h1m2 0h1M3 16.5h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m4 0h1m4 0h3M2 17.5h3m2 0h2m1 0h1m2 0h4m1 0h1m1 0h1m5 0h1m2 0h1M6 18.5h1m3 0h1m2 0h4m2 0h2m1 0h1m3 0h1m2 0h1M1 19.5h7m1 0h1m2 0h2m5 0h1m3 0h1m1 0h5M5 20.5h1m2 0h1m5 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2M1 21.5h5m1 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h7m1 0h1M9 22.5h1m1 0h2m6 0h3m3 0h4M1 23.5h7m1 0h1m1 0h1m1 0h3m4 0h2m1 0h1m1 0h1m3 0h1M1 24.5h1m5 0h1m2 0h1m4 0h4m1 0h2m3 0h2m1 0h1M1 25.5h1m1 0h3m1 0h1m5 0h5m2 0h8m1 0h1M1 26.5h1m1 0h3m1 0h1m2 0h6m1 0h1m1 0h1m4 0h2M1 27.5h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h4m2 0h3M1 28.5h1m5 0h1m2 0h2m1 0h1m2 0h3m3 0h1m1 0h2m1 0h1m1 0h1M1 29.5h7m1 0h1m1 0h2m3 0h2m4 0h4m1 0h3"/></svg>
+<i></i></div><ol id="ws"></ol></div>
+    <div class="a"><span class="fl">📱<span style="opacity:.6">→</span>🏠</span><span id="wa"></span></div>
+    <div class="c">Crane Nest_Guest · ••••••••</div></div>
+   <div class="pills" id="pills"><div class="pill w">📶 Wi-Fi</div><div class="pill c">🛎 Check-in</div></div>
+  </div>
+ </div>
+ <div class="full" id="full"><div class="c2"><div class="q2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31 31" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h31v31H0z"/><path stroke="#000000" d="M1 1.5h7m1 0h1m1 0h3m2 0h3m1 0h2m1 0h7M1 2.5h1m5 0h1m2 0h1m2 0h3m1 0h3m3 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h3m1 0h1m3 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m3 0h2m2 0h1m3 0h1m1 0h1m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m2 0h2m2 0h3m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h3m4 0h1m1 0h2m1 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M11 8.5h2m2 0h3m1 0h3M1 9.5h1m1 0h1m3 0h2m3 0h4m1 0h5m2 0h1m2 0h1m1 0h1M1 10.5h1m2 0h1m1 0h1m4 0h5m4 0h1m1 0h2m2 0h1m1 0h2M1 11.5h2m2 0h1m1 0h1m3 0h3m2 0h2m5 0h1m1 0h2M2 12.5h2m7 0h4m3 0h1m1 0h1m3 0h1m1 0h1m1 0h2M3 13.5h1m2 0h2m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h5m3 0h1M1 14.5h1m1 0h1m1 0h1m4 0h1m1 0h1m3 0h1m5 0h1m2 0h3m1 0h1M1 15.5h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h2m4 0h1m2 0h1m2 0h1m2 0h1M3 16.5h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m4 0h1m4 0h3M2 17.5h3m2 0h2m1 0h1m2 0h4m1 0h1m1 0h1m5 0h1m2 0h1M6 18.5h1m3 0h1m2 0h4m2 0h2m1 0h1m3 0h1m2 0h1M1 19.5h7m1 0h1m2 0h2m5 0h1m3 0h1m1 0h5M5 20.5h1m2 0h1m5 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2M1 21.5h5m1 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h7m1 0h1M9 22.5h1m1 0h2m6 0h3m3 0h4M1 23.5h7m1 0h1m1 0h1m1 0h3m4 0h2m1 0h1m1 0h1m3 0h1M1 24.5h1m5 0h1m2 0h1m4 0h4m1 0h2m3 0h2m1 0h1M1 25.5h1m1 0h3m1 0h1m5 0h5m2 0h8m1 0h1M1 26.5h1m1 0h3m1 0h1m2 0h6m1 0h1m1 0h1m4 0h2M1 27.5h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h4m2 0h3M1 28.5h1m5 0h1m2 0h2m1 0h1m2 0h3m3 0h1m1 0h2m1 0h1m1 0h1M1 29.5h7m1 0h1m1 0h2m3 0h2m4 0h4m1 0h3"/></svg>
+</div><div><h3>用手机扫码 · 连接 Wi-Fi</h3><ol><li>用手机相机扫描二维码</li><li>点击「加入网络」</li><li>连上后再办理入住</li></ol></div></div></div>
+</div></div>
+<div class="ctl"><button data-m="new" class="on">新しい案（右下のパネル）</button><button data-m="mini">閉じたあと（小さいボタン）</button><button data-m="old">いま（画面いっぱい）</button></div>
+<div class="ctl"><button data-l="zh" class="on">中文</button><button data-l="en">English</button><button data-l="ko">한국어</button><button data-l="ja">日本語</button></div>
+</div>
+<script>
+const T={
+ zh:{t:"扫码连接 Wi-Fi",s:["用手机相机扫描","点击「加入网络」","到达后自动连接，无需密码"],a:"扫一次就好 · 到达 Crane Nest 时自动连上"},
+ en:{t:"Scan to join our Wi-Fi",s:["Scan with your phone camera","Tap “Join” / “Connect”","Connects automatically when you arrive"],a:"Scan once · your phone joins automatically at Crane Nest"},
+ ko:{t:"스캔해서 Wi-Fi 연결",s:["휴대폰 카메라로 스캔","「연결」을 탭","도착하면 자동으로 연결"],a:"한 번만 스캔 · Crane Nest에 도착하면 자동 연결"},
+ ja:{t:"読み取って Wi-Fi に接続",s:["スマホのカメラで読む","「接続」をタップ","着いたら自動でつながる"],a:"1 回読むだけ · Crane Nest に着いたら自動でつながります"}};
+let L="zh",M="new";const $=id=>document.getElementById(id);
+function draw(){const x=T[L];$("wt").textContent=x.t;$("ws").innerHTML=x.s.map((v,i)=>`<li class="${i===2?"au":""}">${v}</li>`).join("");$("wa").textContent=x.a;
+ $("wq").classList.toggle("on",M==="new");$("pills").classList.toggle("on",M==="mini");$("full").classList.toggle("on",M==="old");
+ document.querySelectorAll("[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===M));document.querySelectorAll("[data-l]").forEach(b=>b.classList.toggle("on",b.dataset.l===L))}
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{M=b.dataset.m;draw()});document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{L=b.dataset.l;draw()});
+function fit(){const r=$("view").getBoundingClientRect(),k=Math.min(r.width/1180,r.height/820);$("stage").style.transform=`translate(-50%,-50%) scale(${k})`}addEventListener("resize",fit);fit();draw();
+</script></body></html>
