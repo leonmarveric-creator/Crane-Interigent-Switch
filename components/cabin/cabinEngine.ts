@@ -552,7 +552,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     ($("etaM").firstChild as Text).textContent = "0"; setText("km", T.arrived);
     // お見送りで りんくう / 関空 に着いたら: 到着のホログラム演出 (お別れの言葉・最後のひとこと・詳しいナビと QR はその中で)
     const scene = outScene();
-    if (trip.dir === "in") { $("ltI").className = ""; setText("ltE", T.ltOn); $("room").classList.add("lit"); roomTexts(); arriveS(); if (!sp?.arrive()) void say("en-arrive"); } // ✿ スペシャル: 家紋と記念カード (声はその中で)
+    if (trip.dir === "in") { $("ltI").className = ""; setText("ltE", T.ltOn); $("room").classList.add("lit"); roomTexts(); arriveS(); if (!sp?.arrive()) void say("en-arrive");
+      // 📶 着いたら Wi-Fi の QR をもう一度 (家の前なら電波が届くので、その場でつながる)。✿ スペシャルの記念カードや案内を見ている間は出さない
+      T_(7000, () => { if (!trip || trip.id !== id || !arrived || sp?.on() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on")) return; showWifi(); if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 90000); }); } // ✿ スペシャル: 家紋と記念カード (声はその中で)
     else if (scene && !trip.id.startsWith("demo") && arriveNew()) { if (!airEarly) queueArrivalScene(scene); } // 走りながら先に始めていれば、そのまま続ける
     else { byeS(); void say(byeKey); }
     $("sweep").classList.remove("on");
@@ -1094,11 +1096,69 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
   function cqShow() {
     if (!trip || trip.dir !== "in" || arrived) return;
+    wqHide();
     cqOn = true; cqMiniOn = true; void cqRender();
     if (cqT) clearTimeout(cqT); cqT = setTimeout(cqHide, 600000);
   }
+  /* 📶 Wi-Fi の QR (右下のパネルの中。チェックインの QR と同じ場所)。画面いっぱいにしないので、地図・到着時間・お部屋の欄は隠れない。
+     閉じたあとは左下に小さい「📶 Wi-Fi」ボタンが残る (押すとまた出る) */
+  const WQ_T: Record<GLang, { t: string; s: string[]; a: string }> = {
+    zh: { t: "扫码连接 Wi-Fi", s: ["用手机相机扫描", "点击「加入网络」", "到达后自动连接，无需密码"], a: "扫一次就好 · 到达 Crane Nest 时自动连上" },
+    en: { t: "Scan to join our Wi-Fi", s: ["Scan with your phone camera", "Tap “Join” / “Connect”", "Connects automatically when you arrive"], a: "Scan once · your phone joins automatically at Crane Nest" },
+    ko: { t: "스캔해서 Wi-Fi 연결", s: ["휴대폰 카메라로 스캔", "「연결」을 탭", "도착하면 자동으로 연결"], a: "한 번만 스캔 · Crane Nest에 도착하면 자동 연결" },
+    ja: { t: "読み取って Wi-Fi に接続", s: ["スマホのカメラで読む", "「接続」をタップ", "着いたら自動でつながる"], a: "1 回読むだけ · Crane Nest に着いたら自動でつながります" },
+  };
+  /** 着いたとき (もう一度)。車の中で読んだときに保存されなかった人も、ここでつながる */
+  const WQA_T: Record<GLang, { t: string; s: string[]; a: string }> = {
+    zh: { t: "已到达 · 连接 Wi-Fi", s: ["用手机相机扫描", "点击「加入网络」", "马上就能连上，无需密码"], a: "还没连上的话，现在扫一下就好" },
+    en: { t: "You're here · join our Wi-Fi", s: ["Scan with your phone camera", "Tap “Join” / “Connect”", "You're online right away — no password"], a: "Not connected yet? Scan now and you're online" },
+    ko: { t: "도착했습니다 · Wi-Fi 연결", s: ["휴대폰 카메라로 스캔", "「연결」을 탭", "바로 연결됩니다 (비밀번호 불필요)"], a: "아직 연결되지 않았다면 지금 스캔하세요" },
+    ja: { t: "到着しました · Wi-Fi に接続", s: ["スマホのカメラで読む", "「接続」をタップ", "すぐにつながります（パスワード不要）"], a: "まだつながっていない方は、いま読んでください" },
+  };
+  let wqOn = false, wqMiniOn = false, wqT: ReturnType<typeof setTimeout> | null = null;
+  function wqEls() {
+    if (!document.getElementById("wqCss")) {
+      const st = document.createElement("style"); st.id = "wqCss";
+      st.textContent = `.cab #wq{position:absolute;inset:0;z-index:6;display:none;padding:14px 16px 12px;border-radius:inherit;background:radial-gradient(120% 90% at 100% 0%,rgba(80,200,255,.18),transparent 60%),#0a1222;animation:cab-cqin .5s ease-out}
+.cab #wq.on{display:block}.cab #wq .wk{font:700 11px/1 system-ui;letter-spacing:.18em;color:#5fe3ff;padding-right:34px}
+.cab #wq .wt{font:800 18px/1.3 -apple-system,"Hiragino Sans","PingFang SC","Apple SD Gothic Neo",sans-serif;color:#fff;margin:9px 0 10px}
+.cab #wq .wm{display:flex;gap:14px;align-items:center}
+.cab #wq .wqq{flex:none;width:min(170px,40cqw);aspect-ratio:1;border-radius:14px;background:#fff;padding:7px;box-shadow:0 0 0 2px rgba(95,227,255,.6),0 0 22px rgba(95,227,255,.35)}
+.cab #wq .wqq img{width:100%;height:100%;display:block}
+.cab #wq ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;counter-reset:n;font:500 14px/1.35 -apple-system,"Hiragino Sans","PingFang SC","Apple SD Gothic Neo",sans-serif;color:#dfe9f5}
+.cab #wq li{display:flex;gap:9px;align-items:flex-start;counter-increment:n}.cab #wq li::before{content:counter(n);flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 12px system-ui;color:#04101f;background:linear-gradient(135deg,#8ff0ff,#3aa0ff)}
+.cab #wq li.au{color:#c9ffe4;font-weight:700}.cab #wq li.au::before{content:"✓";background:linear-gradient(135deg,#9dffcf,#3ad08a)}
+.cab #wq .wa{margin-top:11px;padding:8px 12px;border-radius:12px;background:linear-gradient(100deg,rgba(60,210,140,.2),rgba(80,200,255,.08));border:1px solid rgba(120,255,180,.35);font:700 12.5px/1.35 -apple-system,"Hiragino Sans","PingFang SC",sans-serif;color:#d9fff0}
+.cab #wq .wc{margin-top:8px;font:500 11.5px/1.3 ui-monospace,Menlo,monospace;color:#8fa8c6}
+.cab #wq .wqx{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#cfe0f5;font-size:12px}
+.cab #wqMini{position:absolute;left:14px;bottom:14px;z-index:4;display:none;align-items:center;gap:7px;padding:9px 14px 9px 12px;border-radius:99px;background:rgba(10,18,34,.92);border:1px solid #5fe3ff;box-shadow:0 0 16px rgba(95,227,255,.35);color:#bff4ff;font:700 13px/1 -apple-system,"Hiragino Sans",sans-serif}
+.cab #wqMini.on{display:flex}
+.cab .ckc.arr{border-color:rgba(120,255,180,.55);box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(60,220,150,.25)}.cab .ckc.arr .cks small{color:#78ffb4}
+.cab .ckc .ckau{margin-top:4px;padding:9px 12px;border-radius:12px;background:linear-gradient(100deg,rgba(60,210,140,.2),rgba(80,200,255,.08));border:1px solid rgba(120,255,180,.35);font:700 14px/1.4 -apple-system,"Hiragino Sans","PingFang SC",sans-serif;color:#d9fff0}`;
+      document.head.appendChild(st);
+    }
+    const box = cqBox(); let el = box.querySelector<HTMLElement>("#wq"), mini = box.querySelector<HTMLElement>("#wqMini");
+    if (!el) { el = document.createElement("div"); el.id = "wq"; box.appendChild(el); el.onclick = (e) => { if ((e.target as HTMLElement).closest(".wqx")) { e.stopPropagation(); wqHide(); } }; }
+    if (!mini) { mini = document.createElement("button"); mini.id = "wqMini"; box.appendChild(mini); mini.onclick = (e) => { e.stopPropagation(); wqShow(180000); }; }
+    return { el, mini };
+  }
+  function wqRender() {
+    if (!trip) return; const { el, mini } = wqEls(); const k = WQ_T[lang] ?? WQ_T.en, e2 = (x: string) => x.replace(/[<&>]/g, "");
+    el.innerHTML = `<button class="wqx" aria-label="close">✕</button><div class="wk">📶 GUEST Wi-Fi</div><div class="wt">${e2(k.t)}</div><div class="wm"><div class="wqq">${wifiImg ? `<img src="${wifiImg}" alt="QR">` : ""}</div><ol>${k.s.map((x, i) => `<li class="${i === 2 ? "au" : ""}">${e2(x)}</li>`).join("")}</ol></div><div class="wa">📱 → 🏠 ${e2(k.a)}</div><div class="wc">${e2(wifi.ssid)}</div>`;
+    mini.textContent = "📶 Wi-Fi";
+    el.classList.toggle("on", wqOn); mini.classList.toggle("on", !wqOn && wqMiniOn);
+  }
+  /** 右下のパネルに Wi-Fi の QR (ms のあいだ)。チェックインの QR が出ていれば、いったん小さいボタンに */
+  function wqShow(ms: number) {
+    if (!trip || arrived) return;
+    if (cqOn) { cqOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } void cqRender(); }
+    wqOn = true; wqMiniOn = true; wqRender();
+    if (wqT) clearTimeout(wqT); wqT = setTimeout(wqHide, ms);
+  }
+  function wqHide() { if (!wqOn) return; wqOn = false; if (wqT) { clearTimeout(wqT); wqT = null; } wqRender(); }
+  function wqOff() { wqOn = false; wqMiniOn = false; if (wqT) { clearTimeout(wqT); wqT = null; } const b = cqBox(); b.querySelector("#wq")?.classList.remove("on"); b.querySelector("#wqMini")?.classList.remove("on"); }
   function cqHide() { cqOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } void cqRender(); }
-  function cqOff() { cqOn = false; cqMiniOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } const b = cqBox(); b.classList.remove("cqon"); b.querySelector("#cq")?.classList.remove("on"); b.querySelector("#cqMini")?.classList.remove("on"); b.querySelector("#depQr")?.classList.remove("on"); }
+  function cqOff() { wqOff(); cqOn = false; cqMiniOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } const b = cqBox(); b.classList.remove("cqon"); b.querySelector("#cq")?.classList.remove("on"); b.querySelector("#cqMini")?.classList.remove("on"); b.querySelector("#depQr")?.classList.remove("on"); }
 
   function roomLit() { if (!trip || trip.dir !== "in") return; $("room").classList.add("lit"); $("ltI").className = ""; setText("ltE", T.ltOn); roomTexts(); }
 
@@ -1144,10 +1204,12 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     ($("ckTabC") as HTMLElement).style.display = checkinUrl ? "" : "none";
     if (mode === "wifi") {
       if (wifiImg) ($("ckImg") as HTMLImageElement).src = wifiImg;
-      setText("ckK", "GUEST Wi-Fi · SCAN WITH YOUR PHONE"); setText("ckT", W.title);
-      $("ckS").innerHTML = W.steps.map((x) => `<li>${esc2(x)}</li>`).join("");
+      const A = arrived ? (WQA_T[lang] ?? WQA_T.en) : (WQ_T[lang] ?? WQ_T.en); $("ckp").querySelector(".ckc")?.classList.toggle("arr", arrived);
+      setText("ckK", arrived ? "WELCOME · GUEST Wi-Fi" : "GUEST Wi-Fi · SCAN WITH YOUR PHONE"); setText("ckT", A.t);
+      $("ckS").innerHTML = A.s.map((x) => `<li>${esc2(x)}</li>`).join("") + `<div class="ckau">📱 → 🏠 ${esc2(A.a)}</div>`;
       $("ckW").innerHTML = `<div><small>${esc2(W.ssid)}</small><b>${esc2(wifi.ssid)}</b></div><div><small>${esc2(W.pass)}</small><b>${esc2(wifi.pass)}</b></div>${checkinUrl ? `<button data-ck="ck">🛂 ${esc2(W.ck)} ›</button>` : ""}`;
     } else {
+      $("ckp").querySelector(".ckc")?.classList.remove("arr");
       const [title, steps] = CHECKIN_T[lang] ?? CHECKIN_T.en;
       ($("ckImg") as HTMLImageElement).src = checkinUrl!; setText("ckK", "CHECK-IN · SCAN WITH YOUR PHONE"); setText("ckT", title);
       $("ckS").innerHTML = steps.map((x) => `<li>${esc2(x)}</li>`).join("");
@@ -1181,8 +1243,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
    *  前は演出が閉じると QR も一緒に消えて、読み取る前になくなっていた。そのあとでチェックインの QR (thenCq) */
   function wifiAfterSat(thenCq: boolean) {
     if (!trip || arrived) return;
-    showWifi(); if (ckT) clearTimeout(ckT);
-    ckT = setTimeout(() => { hideCheckin(); if (thenCq && trip && !arrived) cqShow(); }, 90000);
+    wqShow(180000); // 右下のパネルに 3 分 (画面いっぱいにはしない) → そのあと左下の小さい「📶 Wi-Fi」ボタン
+    if (thenCq) T_(181000, () => { if (trip && !arrived && !wqOn) cqShow(); });
   }
   function hideCheckin() { $("ckp").classList.remove("on"); if (ckT) clearTimeout(ckT); ckT = null; }
   $("ckx").onclick = (e) => { e.stopPropagation(); hideCheckin(); };
