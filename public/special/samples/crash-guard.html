@@ -1,0 +1,95 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>落ちない対策サンプル</title>
+<style>
+:root{--bg:#03070e;--fg:#dff6ff;--dim:#8fb3c4;--ac:#5fe3ff;--ng:#ff6b6b;--ok:#4be3a0}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Hiragino Sans",sans-serif}
+main{max-width:860px;margin:0 auto;padding:14px 16px 40px}
+h1{font-size:17px;margin:4px 0 2px}p.s{margin:0 0 12px;color:var(--dim);font-size:13px}
+.stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:1px solid #1d3346;background:#02060d}
+.cab{position:absolute;inset:0;padding:14px 18px;background:radial-gradient(70% 60% at 30% 40%,#0a1a2c,#02060d 80%);transition:opacity .4s}
+.cab .t{font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.3em;color:var(--ac)}
+.cab .big{font-size:28px;font-weight:700;margin-top:6px}.cab .sub{color:var(--dim);font-size:12px}
+.cab svg{position:absolute;right:16px;bottom:14px;width:46%;height:60%}
+.cab .rf{position:absolute;left:18px;bottom:14px;font:500 11px ui-monospace,Menlo,monospace;color:var(--ok);letter-spacing:.12em}
+iframe.fx{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:3}
+.pcrc{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(60% 50% at 50% 45%,#0b1c33,#02060d 75%);opacity:0;pointer-events:none;transition:opacity .6s}
+.pcrc.on{opacity:1}
+.pcrc b{font:600 13px ui-monospace,Menlo,monospace;letter-spacing:.6em;color:#8ff0ff;text-shadow:0 0 12px rgba(95,227,255,.7)}
+.pcrc span{font:500 10px ui-monospace,Menlo,monospace;letter-spacing:.45em;color:rgba(191,246,255,.7)}
+.pcrc i{width:160px;height:1px;background:linear-gradient(90deg,transparent,#5fe3ff,transparent);animation:run 1.1s ease-in-out infinite}
+@keyframes run{0%{transform:scaleX(.15);opacity:.3}50%{transform:scaleX(1);opacity:1}100%{transform:scaleX(.15);opacity:.3}}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{font:600 14px -apple-system,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid #2a4a60;background:#0d1c2a;color:var(--fg)}
+button.p{background:#0f5f7a;border-color:#2bb3d8}button:disabled{opacity:.4}
+.seg{display:flex;border:1px solid #2a4a60;border-radius:10px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button.on{background:#1b4a62}
+.card{border:1px solid #1d3346;border-radius:12px;padding:12px 14px;margin-top:12px;background:#06101b}
+.card h2{font-size:14px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:88px 1fr 46px;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.bar{position:relative;height:16px;border-radius:8px;background:#0c1a26;overflow:hidden}
+.bar b{position:absolute;left:0;top:0;bottom:0;width:20%;border-radius:8px;transition:width .8s,background .4s}
+.bar .lim{position:absolute;left:86%;top:-2px;bottom:-2px;width:2px;background:var(--ng)}
+.row .v{font:600 12px ui-monospace,Menlo,monospace;text-align:right}
+.note{font-size:12px;color:var(--dim);margin:6px 0 0}
+ol{margin:4px 0 0;padding-left:20px;font-size:13px}li{margin:3px 0}
+#log{font:12px ui-monospace,Menlo,monospace;color:var(--dim);white-space:pre-line;max-height:120px;overflow:auto}
+</style></head><body><main>
+<h1>落ちない対策のサンプル（お父さん・妹さんの iPhone 用）</h1>
+<p class="s">演出は今のまま。3D の演出が終わるたびに 2 秒ほど「SYSTEM SYNC」で車内画面を作り直し、たまったメモリを空にします。</p>
+
+<div class="stage" id="stage">
+ <div class="cab" id="cab">
+  <div class="t">ASTRAEA · TRANSFER</div>
+  <div class="big">りんくうタウン駅へ</div>
+  <div class="sub">あと 12 分 · 音楽再生中</div>
+  <svg viewBox="0 0 200 120"><path d="M10 100 C60 90 70 40 120 50 S170 20 190 14" fill="none" stroke="#5fe3ff" stroke-width="2" stroke-dasharray="4 4" opacity=".8"/><circle cx="10" cy="100" r="5" fill="#4be3a0"/><circle cx="190" cy="14" r="5" fill="#ff9d5c"/></svg>
+  <div class="rf" id="rf">MEMORY CLEAN</div>
+ </div>
+ <div class="pcrc" id="crc"><b>ASTRAEA</b><span>SYSTEM SYNC</span><i></i></div>
+</div>
+
+<div class="ctl">
+ <button class="p" id="go">▶ BOOST の演出を流す</button>
+ <button id="end" disabled>■ 演出を終える</button>
+ <div class="seg" id="q"><button data-q="xs" class="on">今のスマホ画質</button><button data-q="ul">1段上の画質</button></div>
+</div>
+
+<div class="card">
+ <h2>メモリのたまり方（イメージ）</h2>
+ <div class="row"><span>対策なし</span><div class="bar"><b id="b0" style="background:#e0a64b"></b><i class="lim"></i></div><span class="v" id="v0">20%</span></div>
+ <div class="row"><span>対策あり</span><div class="bar"><b id="b1" style="background:var(--ok)"></b><i class="lim"></i></div><span class="v" id="v1">20%</span></div>
+ <p class="note">赤い線をこえると iPhone が画面を真っ白にして落ちます。対策ありは演出のたびに元に戻ります。</p>
+ <div id="log"></div>
+</div>
+
+<div class="card">
+ <h2>本番での動き</h2>
+ <ol>
+  <li>3D の演出が終わる（声や別の演出が流れていない時だけ）</li>
+  <li>「ASTRAEA SYSTEM SYNC」が 2 秒ほど出て、車内画面を作り直す</li>
+  <li>音楽・声・送迎の進み具合はそのまま。次の演出も普通に出る</li>
+ </ol>
+ <p class="note">対象はお父さんと妹さんの iPhone（4GB クラス）だけ。カクさんの iPhone と iPad は今のままです。</p>
+</div>
+</main>
+<script>
+(()=>{const $=id=>document.getElementById(id);let fr=null,n=0,m0=20,m1=20,Q="xs",endT=0,busy=false;
+const log=s=>{$("log").textContent=s+"\n"+$("log").textContent};
+const draw=()=>{const f=(b,v,x)=>{$(b).style.width=Math.min(100,x)+"%";$(v).textContent=(x>=86?"落ちる":Math.round(x)+"%");if(x>=86)$(b).style.background="var(--ng)"};f("b0","v0",m0);f("b1","v1",m1)};draw();
+document.querySelectorAll("#q button").forEach(b=>b.onclick=()=>{Q=b.dataset.q;document.querySelectorAll("#q button").forEach(x=>x.classList.toggle("on",x===b))});
+function ac(){try{if(!window.__cabAC){const C=window.AudioContext||window.webkitAudioContext;window.__cabAC=new C()}window.__cabAC.resume()}catch(e){}}
+$("go").onclick=()=>{if(busy)return;busy=true;ac();n++;$("go").disabled=true;$("end").disabled=false;$("rf").textContent="";
+ const q=new URLSearchParams({dir:"out",lim:"80",l:"ja",hum:"1",q:"ul"});if(Q==="xs")q.set("xs","1");
+ fr=document.createElement("iframe");fr.className="fx";fr.allow="autoplay";fr.src="/cabin/air/boost.html?"+q;$("stage").appendChild(fr);
+ m0+=22;m1+=22;draw();log(`演出 ${n} 回目: BOOST 再生中`);
+ clearTimeout(endT);endT=setTimeout(finish,75000)};
+window.__cabAirDone=()=>{clearTimeout(endT);endT=setTimeout(finish,1200)};
+$("end").onclick=()=>finish();
+function finish(){if(!fr)return;clearTimeout(endT);$("end").disabled=true;
+ const f=fr;fr=null;try{f.contentWindow.__cabFree&&f.contentWindow.__cabFree()}catch(e){}f.remove();
+ m0=m0-6;draw();
+ if(m0>=86)log("対策なし → ここで落ちる可能性大");
+ $("crc").classList.add("on");log("演出終了 → SYSTEM SYNC (車内画面を作り直し中)");
+ setTimeout(()=>{$("cab").style.opacity=0},300);
+ setTimeout(()=>{m1=20;draw();$("cab").style.opacity=1;$("crc").classList.remove("on");$("rf").textContent="MEMORY CLEAN";log("作り直し完了 → メモリ元通り");busy=false;$("go").disabled=false},2300)}
+})();
+</script></body></html>
