@@ -966,7 +966,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (!trip || trip.id !== id || arrived) return;
     for (let i = 0; i < 60 && !gapOk(); i++) await new Promise((r) => setTimeout(r, 250));
     if (!trip || trip.id !== id || arrived) return;
-    if (slOk()) { slDone = true; markDone({ sl: true }); slNext = () => { if (trip && !arrived) cqShow(); }; air.starlink(); return; }
+    if (slOk()) { slDone = true; markDone({ sl: true }); slNext = () => wifiAfterSat(true); air.starlink(); return; }
     cqShow(); if (trip.dir === "in" && !slDone) slPending = true; // 今は橋が近い → QR を先に。Starlink は BOOST のあとで
   }
   /** BOOST が優先。部屋紹介・Starlink の途中なら閉じて、BOOST が終わってから最初から流し直す (演出は省かない) */
@@ -983,7 +983,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (voiceN > 0 || ai.busy() || ai.waiting() || holo.on() || air.on() || holoOverlay() || !gapOk()) return; // スマホ: 前の 3D から 12 秒あける
     if (!holoDone && cabinHoloOf(room)) return; // 部屋紹介がまだ (BOOST のあとに流し直す) → そのあとで
     if (!slOk()) return;
-    slPending = false; slDone = true; markDone({ sl: true }); slNext = () => {}; air.starlink();
+    slPending = false; slDone = true; markDone({ sl: true }); slNext = () => wifiAfterSat(false); air.starlink();
   }
   /** 空港案内・出発/到着の演出・Starlink の枠を閉じたとき */
   function airClosed() {
@@ -1176,6 +1176,13 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (!checkinUrl) return; showCk("ck");
     const p = $("ckp"); p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
     if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 120000);
+  }
+  /** 衛星リンクの演出が終わったら、Wi-Fi の QR (SSID・パスワードつき) を 90 秒そのまま出しておく。
+   *  前は演出が閉じると QR も一緒に消えて、読み取る前になくなっていた。そのあとでチェックインの QR (thenCq) */
+  function wifiAfterSat(thenCq: boolean) {
+    if (!trip || arrived) return;
+    showWifi(); if (ckT) clearTimeout(ckT);
+    ckT = setTimeout(() => { hideCheckin(); if (thenCq && trip && !arrived) cqShow(); }, 90000);
   }
   function hideCheckin() { $("ckp").classList.remove("on"); if (ckT) clearTimeout(ckT); ckT = null; }
   $("ckx").onclick = (e) => { e.stopPropagation(); hideCheckin(); };
