@@ -9,6 +9,7 @@ import type { GLang } from "@/lib/cabinGeo";
 import { holoQs } from "@/lib/cabinHolo";
 import { fxSafeInit, fxRun, fxMark, fxSafe, freeFrame, fxClosing } from "@/lib/cabinSafe";
 import { fxLogStart, fxLogEnd, fxLogNote } from "@/lib/cabinFxLog";
+import { playbackSession } from "@/lib/iosAudio";
 
 const GUIDE_L: Record<GLang, string> = { zh: "zh-hans", ja: "ja", en: "en", ko: "ko" };
 
@@ -72,11 +73,15 @@ export function createAirport(c: AirportCtx) {
   function sndHide() { clearInterval(sndIv); sndIv = 0; sndEl?.classList.remove("on"); }
   function sndWatch(k: string) {
     clearTimeout(sndT); sndHide();
+    // iPad が「消音モード」でも演出の効果音が鳴るように、演出のたびに「音楽アプリと同じ扱い」にしなおす (前は画面をタップしたときだけ。
+    // 開き直したあとタップしないまま演出が始まると、消音モードの iPad では効果音だけ鳴らなかった)
+    playbackSession();
     if ((window as any).__CAB_LITE) return; // スマホだけのときは HIROSHI DRIVE の「タップで音を出す」が受け持つ
     sndT = window.setTimeout(() => {
       if (!el?.classList.contains("on") || cur !== k) return;
       const a = cabAC(), st = a ? String(a.state) : "none";
-      fxLogNote(`au ${k} ${st}`);
+      let ses = ""; try { ses = String((navigator as any).audioSession?.type ?? "-"); } catch { /* */ }
+      fxLogNote(`au ${k} ${st} ${ses}`);
       if (st === "running") return;
       if (!sndEl) {
         sndEl = document.createElement("button"); sndEl.className = "airsnd"; el.appendChild(sndEl);
