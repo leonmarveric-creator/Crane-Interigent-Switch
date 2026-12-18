@@ -1577,7 +1577,7 @@ let playRequest=0;
 function readyWithin(p,ms,onTimeout){return new Promise(resolve=>{let done=false;const timer=setTimeout(()=>{if(done)return;done=true;try{if(onTimeout)onTimeout()}catch(e){}resolve()},ms);Promise.resolve(p).then(finish,finish);function finish(){if(done)return;done=true;clearTimeout(timer);resolve()}})}
 const readyVoice=Promise.all([
  readyWithin((async()=>{try{audio()}catch(e){AC=DRY=WET=NZ=null;return}if(AC){try{Promise.resolve(AC.resume()).catch(()=>{})}catch(e){}await loadVO()}})(),8000),
- readyWithin(window.__departRemote.prepare(),8000,()=>window.__departRemote.stop())
+ readyWithin(window.__departRemote.prepare(),20000,()=>window.__departRemote.stop())
 ]);
 function startWhenReady(){const request=++playRequest;void readyVoice.then(()=>{if(!audioStopped&&request===playRequest)play()})}
 document.querySelectorAll(".k").forEach(b=>b.onclick=()=>{audio();if(AC&&AC.state!=="running")AC.resume();const k=b.dataset.k;
