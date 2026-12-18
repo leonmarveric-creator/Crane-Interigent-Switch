@@ -51,6 +51,7 @@ export function fxLogStart(k: string, get: () => Window | null, o: { safe?: bool
     r.n++; r.sum += f; r.min = Math.min(r.min, f); if (f < r.cap * 0.6) r.slow++;
   }, 1000);
   runs.set(k, r);
+  try { (window.top as any)?.__BB?.(`▶ ${k}${o.safe ? " safe" : ""}`); } catch { /* ブラックボックスへ */ }
 }
 /** 演出が終わった (how = ふつう / 固まった / 3D が消えた) */
 export function fxLogEnd(k: string, how: "ok" | "stall" | "lost" = "ok") {
@@ -64,6 +65,7 @@ export function fxLogEnd(k: string, how: "ok" | "stall" | "lost" = "ok") {
 export function fxLogNote(k: string, x?: string) { add({ k: k.slice(0, 40), t: Date.now(), s: 0, fps: 0, min: 0, slow: 0, cap: 0, ...(x ? { x: x.slice(0, 300) } : {}) }); }
 export function fxLogCrash(k: string, at: number, x?: string) { add({ k: k.slice(0, 40), t: at, s: 0, fps: 0, min: 0, slow: 0, cap: 60, end: "crash", ...(x ? { x: x.slice(0, 60) } : {}) }); }
 function add(x: FxRec) {
+  try { (window.top as any)?.__BB?.(`${x.end === "crash" ? "💥" : x.s ? "■" : "•"} ${x.k}${x.s ? ` ${x.s}s ${x.fps}fps` : ""}${x.x ? " " + x.x : ""}`); } catch { /* ブラックボックスへ */ }
   const a = rd(); a.push({ ...x, dev: dev(), trip: trip || undefined, v: APP_VER } as FxRec); wr(a);
   // 送ったあとに、それより前の時刻の記録が足されることがある (演出の記録は「始まった時刻」で残すため)。送り漏れないように印を戻す (サーバーは同じものを 2 回入れない)
   try { const sent = Number(localStorage.getItem(SENT) || 0); if (sent && x.t <= sent) localStorage.setItem(SENT, String(x.t - 1)); } catch { /* */ }

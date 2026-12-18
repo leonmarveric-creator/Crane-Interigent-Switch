@@ -5,6 +5,7 @@
  *   ゲストの名前などは入れない (エラーの文と、起きた場所の先頭だけ)。
  */
 import { fxLogNote, fxLogSend } from "@/lib/cabinFxLog";
+import { bbStart } from "@/lib/blackbox";
 const left: Record<string, number> = { err: 5, js: 3, rej: 2 }; // 1 回開くごとの上限 (同じエラーで記録を埋めない)
 export function reportErr(who: string, e: unknown, kind: "err" | "js" | "rej" = "err") {
   try {
@@ -19,6 +20,7 @@ export function reportErr(who: string, e: unknown, kind: "err" | "js" | "rej" = 
 /** 画面は白くならないが動きを止めるエラー (タイマー・ボタンの中の例外) も、少しだけ残す */
 export function installErrLog(who: string) {
   if (typeof window === "undefined") return; const w = window as unknown as { __errLog?: number }; if (w.__errLog) return; w.__errLog = 1;
+  try { bbStart(who); } catch { /* ブラックボックス (落ちた原因の記録)。いちばん外側の画面だけで動く */ }
   window.addEventListener("error", (ev) => { if (ev.error || ev.message) reportErr(who, ev.error ?? ev.message, "js"); });
   window.addEventListener("unhandledrejection", (ev) => { const m = String((ev.reason as { message?: unknown } | null)?.message ?? ev.reason ?? ""); if (/Load failed|Failed to fetch|NetworkError|aborted|AbortError|NotAllowedError/i.test(m)) return; reportErr(who, ev.reason, "rej"); }); // 電波切れ・音の自動再生の断りはふつうに起きるので残さない
 }
