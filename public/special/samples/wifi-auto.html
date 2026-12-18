@@ -1,0 +1,55 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wi-Fi 案内 サンプル</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#020610;color:#fff;font-family:-apple-system,"Hiragino Sans","PingFang SC","Apple SD Gothic Neo",sans-serif}
+.w{min-height:100%;display:flex;flex-direction:column;align-items:center;padding:14px 12px 24px;background:radial-gradient(ellipse at 30% 20%,#10264a,#020610 70%)}
+.note{max-width:900px;font-size:12.5px;line-height:1.55;opacity:.7;margin-bottom:10px}
+.lang{display:flex;gap:6px;margin-bottom:12px}.lang button{font:inherit;color:#fff;background:rgba(95,227,255,.07);border:1px solid rgba(95,227,255,.3);border-radius:10px;padding:7px 12px;font-size:13px}.lang button.on{background:rgba(255,170,60,.22);border-color:#ffaa3c}
+.ckc{position:relative;width:min(900px,100%);display:flex;gap:30px;align-items:center;padding:28px 32px;border-radius:26px;border:1px solid rgba(143,240,255,.4);background:linear-gradient(160deg,rgba(14,30,58,.97),rgba(6,14,30,.97));box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(0,160,255,.2)}
+@media (max-width:760px){.ckc{flex-direction:column;padding:20px}}
+.ckq{position:relative;flex:none;width:300px;max-width:78vw;aspect-ratio:1;padding:12px;border-radius:20px;background:#fff}
+.ckq svg{width:100%;height:100%;display:block}
+.ckq i{position:absolute;left:12px;right:12px;height:3px;top:14px;background:linear-gradient(90deg,transparent,#00c8ff,transparent);box-shadow:0 0 12px #00c8ff;animation:cks 2.4s ease-in-out infinite}
+@keyframes cks{50%{top:calc(100% - 17px)}}
+.cks{flex:1;min-width:0}.cks small{font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.3em;color:#5fe3ff}
+.cks h3{margin:8px 0 14px;font-size:25px;line-height:1.3}
+.cks ol{list-style:none;counter-reset:q}.cks li{counter-increment:q;display:flex;gap:12px;align-items:center;margin-bottom:11px;font-size:16.5px;color:#dfe9f5;line-height:1.4}
+.cks li::before{content:counter(q);flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#04101f;background:linear-gradient(135deg,#8ff0ff,#3aa0ff)}
+.cks li.auto::before{content:"\2713";background:linear-gradient(135deg,#9dffcf,#3ad08a)}
+.cks li.auto{color:#c9ffe4;font-weight:600}
+/* 自動でつながる図 */
+.auto{margin-top:14px;padding:14px 16px;border-radius:16px;border:1px solid rgba(120,255,180,.35);background:linear-gradient(90deg,rgba(40,120,90,.18),rgba(20,60,90,.12))}
+.auto .k{font:700 10.5px ui-monospace,Menlo,monospace;letter-spacing:.24em;color:#78ffb4}
+.flow{position:relative;display:flex;align-items:center;gap:10px;margin-top:10px}
+.flow .ic{flex:none;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)}
+.flow .ln{position:relative;flex:1;height:2px;background:rgba(120,255,180,.25);overflow:hidden;border-radius:2px}
+.flow .ln b{position:absolute;top:0;left:-30%;width:30%;height:100%;background:linear-gradient(90deg,transparent,#78ffb4,transparent);animation:mv 2s linear infinite}
+@keyframes mv{to{left:100%}}
+.flow .home{position:relative}
+.flow .home s{position:absolute;right:-6px;top:-8px;width:20px;height:20px;border-radius:50%;border:2px solid #78ffb4;border-left-color:transparent;border-bottom-color:transparent;transform:rotate(-45deg);opacity:0;animation:wf 2s ease-out infinite}
+.flow .home s:nth-child(2){animation-delay:.4s;width:28px;height:28px;right:-10px;top:-12px}
+@keyframes wf{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+.auto p{margin-top:9px;font-size:13.5px;line-height:1.5;color:#dff}
+.ckw{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.ckw div{padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.ckw small{display:block;font-size:11px;opacity:.6;letter-spacing:.05em}.ckw b{font:600 15px ui-monospace,Menlo,monospace}
+</style></head><body><div class="w">
+<p class="note">iPad の車内画面に出る Wi-Fi の案内のサンプルです（衛星リンクの演出のあと 90 秒・メニューの Wi-Fi ボタン）。<b>3 番目に「着いたら自動でつながる」説明</b>と、その図を足しました。言語はお客様の言語で出ます（下で切り替え）。QR とパスワードはサンプル用です。</p>
+<div class="lang"><button data-l="zh" class="on">中文</button><button data-l="en">English</button><button data-l="ko">한국어</button><button data-l="ja">日本語</button></div>
+<div class="ckc"><div class="ckq"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31 31" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h31v31H0z"/><path stroke="#000000" d="M1 1.5h7m1 0h1m1 0h3m2 0h3m1 0h2m1 0h7M1 2.5h1m5 0h1m2 0h1m2 0h3m1 0h3m3 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h3m1 0h1m3 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m3 0h2m2 0h1m3 0h1m1 0h1m1 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m2 0h2m2 0h3m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h3m4 0h1m1 0h2m1 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M11 8.5h2m2 0h3m1 0h3M1 9.5h1m1 0h1m3 0h2m3 0h4m1 0h5m2 0h1m2 0h1m1 0h1M1 10.5h1m2 0h1m1 0h1m4 0h5m4 0h1m1 0h2m2 0h1m1 0h2M1 11.5h2m2 0h1m1 0h1m3 0h3m2 0h2m5 0h1m1 0h2M2 12.5h2m7 0h4m3 0h1m1 0h1m3 0h1m1 0h1m1 0h2M3 13.5h1m2 0h2m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h5m3 0h1M1 14.5h1m1 0h1m1 0h1m4 0h1m1 0h1m3 0h1m5 0h1m2 0h3m1 0h1M1 15.5h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h2m4 0h1m2 0h1m2 0h1m2 0h1M3 16.5h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m4 0h1m4 0h3M2 17.5h3m2 0h2m1 0h1m2 0h4m1 0h1m1 0h1m5 0h1m2 0h1M6 18.5h1m3 0h1m2 0h4m2 0h2m1 0h1m3 0h1m2 0h1M1 19.5h7m1 0h1m2 0h2m5 0h1m3 0h1m1 0h5M5 20.5h1m2 0h1m5 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2M1 21.5h5m1 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h7m1 0h1M9 22.5h1m1 0h2m6 0h3m3 0h4M1 23.5h7m1 0h1m1 0h1m1 0h3m4 0h2m1 0h1m1 0h1m3 0h1M1 24.5h1m5 0h1m2 0h1m4 0h4m1 0h2m3 0h2m1 0h1M1 25.5h1m1 0h3m1 0h1m5 0h5m2 0h8m1 0h1M1 26.5h1m1 0h3m1 0h1m2 0h6m1 0h1m1 0h1m4 0h2M1 27.5h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h4m2 0h3M1 28.5h1m5 0h1m2 0h2m1 0h1m2 0h3m3 0h1m1 0h2m1 0h1m1 0h1M1 29.5h7m1 0h1m1 0h2m3 0h2m4 0h4m1 0h3"/></svg>
+<i></i></div>
+<div class="cks"><small>GUEST Wi-Fi · SCAN WITH YOUR PHONE</small><h3 id="t"></h3><ol id="s"></ol>
+<div class="auto"><div class="k">AUTO CONNECT ON ARRIVAL</div>
+<div class="flow"><div class="ic">📱</div><div class="ln"><b></b></div><div class="ic">🚗</div><div class="ln"><b></b></div><div class="ic home">🏠<s></s><s></s></div></div>
+<p id="a"></p></div>
+<div class="ckw"><div><small id="sn"></small><b>Crane Nest_Guest</b></div><div><small id="pn"></small><b>••••••••</b></div></div>
+</div></div></div>
+<script>
+const T={
+ zh:{t:"用手机扫码 · 连接 Wi-Fi",s:["用手机相机扫描二维码","点击「加入网络」","到达 Crane Nest 后会自动连接 Wi-Fi，无需再输入密码"],a:"现在扫码一次就好。到达住处时，手机会自动连上 Crane Nest 的 Wi-Fi，一进门就能上网。",sn:"网络名称",pn:"密码"},
+ en:{t:"Scan with your phone · Wi-Fi",s:["Scan the code with your phone camera","Tap “Join” / “Connect”","When you arrive at Crane Nest, your phone connects automatically — no password needed"],a:"Scan once now. When you arrive, your phone joins the Crane Nest Wi-Fi by itself, so you are online the moment you walk in.",sn:"Network",pn:"Password"},
+ ko:{t:"휴대폰으로 스캔 · Wi-Fi 연결",s:["휴대폰 카메라로 QR을 스캔","「연결」을 탭","Crane Nest에 도착하면 자동으로 연결됩니다 (비밀번호 입력 불필요)"],a:"지금 한 번만 스캔하세요. 숙소에 도착하면 휴대폰이 자동으로 Crane Nest Wi-Fi에 연결되어, 들어가자마자 인터넷을 쓸 수 있습니다.",sn:"네트워크",pn:"비밀번호"},
+ ja:{t:"スマホで読む · Wi-Fi に接続",s:["スマホのカメラで QR を読む","「接続」をタップ","Crane Nest に着くと自動で Wi-Fi につながります（パスワード入力は不要）"],a:"いま 1 回読むだけで OK。お宿に着いたら、スマホが自動で Crane Nest の Wi-Fi につながるので、入ってすぐネットが使えます。",sn:"ネットワーク名",pn:"パスワード"}};
+function show(l){const x=T[l];document.getElementById("t").textContent=x.t;document.getElementById("s").innerHTML=x.s.map((v,i)=>`<li class="${i===2?"auto":""}">${v}</li>`).join("");document.getElementById("a").textContent=x.a;document.getElementById("sn").textContent=x.sn;document.getElementById("pn").textContent=x.pn;document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===l))}
+document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>show(b.dataset.l));show("zh");
+</script></body></html>
