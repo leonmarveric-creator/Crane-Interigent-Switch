@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>演出の車 比較</title>
+<style>
+:root{--cy:95,227,255;--am:255,170,60}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#010409;color:#e6f6ff;font-family:-apple-system,"Hiragino Sans",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+.note{font-size:12px;line-height:1.5;opacity:.7;padding:8px 4px 6px}
+.note b{color:rgb(var(--am))}
+.st{position:relative;flex:1;min-height:0;border:1px solid rgba(var(--cy),.18);border-radius:14px;overflow:hidden;background:#000}
+.st iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px 0 2px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 0 10px}
+button{font:inherit;color:inherit;background:rgba(var(--cy),.06);border:1px solid rgba(var(--cy),.3);border-radius:10px;padding:9px 12px;font-size:13px}
+button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
+.tabs button{padding:9px 2px;font-size:12px}
+.tabs button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy))}
+</style></head><body>
+<div class="app">
+ <div class="note">本番の演出に出てくる車を、<b>前の車</b>と<b>新しいカローラツーリング</b>で見比べられます（サンプル。本番はまだ前の車）。<b>画面を 1 回タップすると、音が出て演出が始まります。</b>出発シーケンスは途中で車が分解します。</div>
+ <div class="st"><iframe id="f" title="effect" allow="autoplay"></iframe></div>
+ <div class="row"><button data-v="new" class="on">新しいカローラ</button><button data-v="old">前の車</button></div>
+ <div class="tabs">
+  <button data-p="depart" class="on">出発<br>シーケンス</button>
+  <button data-p="arrive-full">関空 T1<br>到着</button>
+  <button data-p="pickup">お迎え・<br>乗車</button>
+  <button data-p="boost">BOOST</button>
+ </div>
+</div>
+<script>
+let v="new",p="depart";const Q={"depart":"?l=ja","arrive-full":"?s=t1&l=ja","pickup":"?l=ja","boost":"?l=ja"};
+function load(){document.getElementById("f").src=(v==="new"?"/special/samples/cv/":"/cabin/air/")+p+".html"+Q[p]+"&t="+Date.now();
+ document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===v));document.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",b.dataset.p===p))}
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{v=b.dataset.v;load()});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{p=b.dataset.p;load()});
+load();
+</script></body></html>
