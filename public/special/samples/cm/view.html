@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#02060c;overflow:hidden}canvas{display:block;width:100%;height:100%;object-fit:contain;touch-action:none}</style></head>
+<body><canvas id="c"></canvas><script>
+const q=new URLSearchParams(location.search);try{localStorage.setItem("jvq",q.get("q")||"0")}catch(e){}
+</script><script src="jv.js?v=3"></script><script>
+JVCAR.mount(document.getElementById("c"),{w:560,h:430,src:q.get("src"),mech:()=>q.get("m")!=="0",lite:()=>q.get("q")==="3"});
+</script></body></html>
