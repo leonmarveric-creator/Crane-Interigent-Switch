@@ -59,6 +59,8 @@ if (PHONE) installFxAudio();
 // スマホ (軽量): ぼかし入りの動きを、ぼかし無しの同じ動きに置き換える (iPhone のメモリと処理を減らす)
 if (PHONE && typeof document !== "undefined") { const st = document.createElement("style"); st.id = "cabLiteKf"; st.textContent = CABIN_LITE_KEYFRAMES; document.head.appendChild(st); }
 const PHONE_SAVE = PHONE && /[?&]save=1/.test(location.search);
+/** メモリ 4GB クラスの iPhone (iPhone 11/12/13・mini・X など。お父さん・妹さん)。画面の実寸で見分ける。6GB 以上の 14 Pro/15/16 系 (1179・1206・1284・1290・1320 幅) は対象外 */
+const LOWMEM = PHONE && (() => { try { if (!/iPhone/.test(navigator.userAgent) && !/[?&]lowmem=1/.test(location.search)) return false; if (/[?&]lowmem=1/.test(location.search)) return true; const w = Math.round(Math.min(screen.width, screen.height) * (devicePixelRatio || 1)); return ![1179, 1206, 1284, 1290, 1320].includes(w); } catch { return false; } })();
 const PHONE_DEV = { id: "phone", name: "📱 PHONE" };
 const THREE_URLS = ["https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", ...["shaders/CopyShader", "shaders/LuminosityHighPassShader", "postprocessing/EffectComposer", "postprocessing/RenderPass", "postprocessing/ShaderPass", "postprocessing/UnrealBloomPass"].map((p) => `https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/${p}.js`)];
 /* スマホ: 軽量モード (重いとクラッシュするので)。お父さんの画面で「戻る」で隠している間は、描くのを止める */
@@ -690,6 +692,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   // 🔄 スマホだけ: 車内画面の作り直しを頼む (3D の演出を続けて出すと iPhone のメモリがたまって落ちていた)。HIROSHI DRIVE が「同期中」の幕をかけて読み直す。
   //   ① 迎え先に止まって待っている間 (ゲストが乗る前・3D を 1 つ以上出したあと) に 1 回
   //   ② ゲストが乗っている間: この画面で 3D を 2 つ出したあと、何も出ていない・話していない・橋と到着がまだ先のときに (1 回の送迎で 2 回まで)
+  //   ※ 4GB の iPhone (LOWMEM) は 3D を 1 つ出すたびに (待機中 3 回・乗車中 8 回まで)
   useEffect(() => {
     const W = window as any; if (!PHONE || !W.__CAB_LITE || window.parent === window) return;
     const iv = setInterval(() => {
@@ -699,11 +702,13 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
         const n = Number(W.__CAB_FXN) || 0; if (!n || Date.now() - (Number(W.__CAB_FXEND) || 0) < 15000) return;
         const key = `cabRcy:${t.id}`; let st: { a?: number; b?: number } = {}; try { st = JSON.parse(sessionStorage.getItem(key) || "{}") || {}; } catch { /* */ }
         let why = "";
-        if (t.phase === "dead" && t.dir === "in" && !st.a && dh?.waiting()) { st.a = 1; why = "wait"; }
-        else if (t.phase !== "dead" && e.tripId() === t.id && n >= 2 && (st.b ?? 0) < 2 && e.recycleOk()) { st.b = (st.b ?? 0) + 1; why = `fx${n}`; }
+        // 4GB の iPhone: 3D を 1 つ出すたびに作り直す (1 回の送迎で待機中 3 回・乗車中 8 回まで)。それ以外は前のまま (待機中 1 回・3D 2 つごと・2 回まで)
+        const capA = LOWMEM ? 3 : 1, needN = LOWMEM ? 1 : 2, capB = LOWMEM ? 8 : 2;
+        if (t.phase === "dead" && t.dir === "in" && (st.a ?? 0) < capA && dh?.waiting()) { st.a = (st.a ?? 0) + 1; why = "wait"; }
+        else if (t.phase !== "dead" && e.tripId() === t.id && n >= needN && (st.b ?? 0) < capB && e.recycleOk()) { st.b = (st.b ?? 0) + 1; why = `fx${n}`; }
         if (!why) return;
         try { sessionStorage.setItem(key, JSON.stringify(st)); sessionStorage.setItem("cabRcyAt", String(Date.now())); } catch { return; } // 覚えておけないなら作り直さない (くり返さないように)
-        fxLogNote(`recycle ${why}`); toParent({ recycle: 1 });
+        fxLogNote(`recycle ${why}${LOWMEM ? " lm" : ""}`); toParent({ recycle: 1 });
       } catch { /* 送迎は止めない */ }
     }, 5000);
     return () => clearInterval(iv);
