@@ -1,0 +1,35 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>カローラ ホログラム 比較</title>
+<style>
+:root{--cy:95,227,255;--am:255,170,60}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:#02060c;color:#e6f6ff;font-family:-apple-system,"Hiragino Sans",sans-serif}
+.w{max-width:720px;margin:0 auto;padding:12px 12px 30px}
+h1{font:700 14px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:rgb(var(--cy))}
+p{font-size:12.5px;line-height:1.6;opacity:.75;margin:6px 0 10px}
+.st{position:relative;border:1px solid rgba(var(--cy),.2);border-radius:16px;overflow:hidden;aspect-ratio:560/430;background:#02060c}
+.st iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.row label{font-size:12px;opacity:.65;width:70px}
+button{font:inherit;color:inherit;background:rgba(var(--cy),.07);border:1px solid rgba(var(--cy),.3);border-radius:10px;padding:8px 11px;font-size:13px}
+button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
+.info{margin-top:12px;font-size:12.5px;line-height:1.6;border:1px solid rgba(var(--cy),.15);border-radius:12px;padding:10px 12px;background:rgba(var(--cy),.03)}
+.info b{color:rgb(var(--cy))}
+</style></head><body><div class="w">
+<h1>COROLLA HOLOGRAM · 比較</h1>
+<p>K-OPS・回送中スキャン・iPad 車内画面の右の車に出るホログラムです。中の「エンジン・モーター・電池・タイヤ」の仕組みは、新しいカローラの車輪の位置に合わせ直しました。指でドラッグすると回せます。右下に 1 秒あたりのコマ数（fps）が出ます。</p>
+<div class="st"><iframe id="f" title="hologram"></iframe></div>
+<div class="row"><label>車</label><span id="g1"></span></div>
+<div class="row"><label>画質</label><span id="g2"></span></div>
+<div class="row"><label>仕組み</label><span id="g3"></span></div>
+<div class="info" id="info"></div>
+</div><script>
+const M=[["old","いまの本番","/kops/jvcar.bin","約 4.4 万点・前の車の形"],["c36","新・軽量","c36.bin","3.6 万点・スマホ用（いまより軽い）"],["c53","新・中間","c53.bin","5.3 万点"],["c88","新・高画質","c88.bin","8.8 万点・iPad / K-OPS 用"]];
+const Q=[["0","自動"],["1","高"],["3","スマホ相当（軽）"]];
+let m="c36",q="0",mech="1";
+function grp(id,arr,get,set){const g=document.getElementById(id);g.innerHTML="";arr.forEach(x=>{const b=document.createElement("button");b.textContent=x[1];if(get()===x[0])b.className="on";b.onclick=()=>{set(x[0]);draw()};g.appendChild(b);g.appendChild(document.createTextNode(" "))})}
+function draw(){grp("g1",M,()=>m,v=>m=v);grp("g2",Q,()=>q,v=>q=v);grp("g3",[["1","ON"],["0","OFF"]],()=>mech,v=>mech=v);
+ const x=M.find(a=>a[0]===m);document.getElementById("f").src="cm/view.html?src="+encodeURIComponent(x[2])+"&q="+q+"&m="+mech+"&t="+Date.now();
+ document.getElementById("info").innerHTML="<b>"+x[1]+"</b>："+x[3]+"<br>おすすめ：スマホは「新・軽量」、iPad と K-OPS は「新・高画質」。端末ごとに自動で切り替えます。"}
+draw();
+</script></body></html>
