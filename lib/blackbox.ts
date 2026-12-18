@@ -93,8 +93,9 @@ async function sendPend() {
 }
 function checkPrev(who: string, nav: string) {
   const p = rdj<Live | null>(LIVE, null), s = rdj<Smp[]>(RING, []), e = rdj<Ev[]>(EVT, []);
-  if (!p || p.c || !s.length || Date.now() - p.t > 30 * 60e3) return;
-  const last = s[s.length - 1], how: "fg" | "bg" = last.v ? "fg" : "bg";
+  if (!p || p.c || Date.now() - p.t > 30 * 60e3) return;
+  // 開いてすぐ (2 秒以内) に落ちたときは、重さの記録がまだ無い → できごとだけで残す
+  const last: Smp = s[s.length - 1] ?? { t: p.t, up: Math.round((p.t - p.b) / 1000), v: 1, fps: 0, gap: 0, px: 0, cv: 0, dn: 0, fr: [] }, how: "fg" | "bg" = last.v ? "fg" : "bg";
   const peak = { px: 0, cv: 0, dn: 0, fr: 0 }; for (const x of s) { peak.px = Math.max(peak.px, x.px); peak.cv = Math.max(peak.cv, x.cv); peak.dn = Math.max(peak.dn, x.dn); peak.fr = Math.max(peak.fr, x.fr.length); }
   const rep: BbReport = { id: p.id, who: p.who, dev: p.dev, v: APP_VER, at: p.t, how, up: Math.round((p.t - p.b) / 1000), nav: `${p.nav}>${nav}`, seenAt: Date.now(), smp: s, ev: e, peak };
   const pend = rdj<BbReport[]>(PEND, []); pend.push(rep); wrj(PEND, pend.slice(-3));
@@ -116,7 +117,8 @@ export function bbStart(who: string) {
     live = { id: Math.random().toString(36).slice(2, 9), t: Date.now(), b: bootAt, who, dev: dev(), nav };
     wrj(LIVE, live); wrj(RING, []); wrj(EVT, []);
     (window as any).__BB = (e: string) => push(e);
-    push(`open ${who} ${pathOf(window)} ${nav} v${APP_VER}`);
+    push(`open ${who} ${pathOf(window)} ${nav} v${APP_VER}`); wrj(EVT, ev);
+    window.setTimeout(sample, 500); // 開いてすぐ落ちる場合に備えて、最初の 1 回は早めに
     requestAnimationFrame(raf);
     window.setInterval(sample, EVERY);
     document.addEventListener("visibilitychange", () => { push(document.hidden ? "hidden" : "visible"); sample(); });
