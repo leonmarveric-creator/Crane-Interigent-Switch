@@ -447,6 +447,7 @@ export default function GuesthouseTankDashboard() {
   const [testingAlert, setTestingAlert] = useState(false);
   const [date, setDate] = useState(todayStr());
   const [guests, setGuests] = useState<string>("");
+  const [perG, setPerG] = useState<string>(""); // 1人1泊あたりの水量 L (入力中)
   const [toast, setToast] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -847,6 +848,41 @@ export default function GuesthouseTankDashboard() {
               sub={data.summary.smellLine ? `${EX.toSmell} ${EX.nights(data.summary.guestNightsToSmell ?? 0)}` : undefined}
             />
           </div>
+
+          {/* 1人1泊あたりの水量 L（あとから調整できる） */}
+          {(() => {
+            const PG = ({
+              ja: { t: "1人1泊あたりの水量", h: "宿泊人数 × この量 で溜まっていく計算です。実際の汲み取りとズレていたら調整してください（過去の夜も計算し直します）。", now: "いま", save: "保存", done: (v: number) => `1人1泊あたり ${v} L に変更しました`, bad: "0.5〜10 L で入力してください", ex: (v: number) => `例：4名が1泊 → ${Math.round(v * 4 * 10) / 10} L` },
+              zh: { t: "每人每晚水量", h: "按 住宿人数 × 该水量 累加。与实际抽取有偏差时请调整（过去的夜晚也会重新计算）。", now: "当前", save: "保存", done: (v: number) => `已改为每人每晚 ${v} L`, bad: "请输入 0.5〜10 L", ex: (v: number) => `例：4人住1晚 → ${Math.round(v * 4 * 10) / 10} L` },
+              en: { t: "Liters per guest-night", h: "Level = guests × this amount. Adjust if it drifts from real pump-outs (past nights are recalculated).", now: "now", save: "Save", done: (v: number) => `Set to ${v} L per guest-night`, bad: "Enter 0.5–10 L", ex: (v: number) => `e.g. 4 guests, 1 night → ${Math.round(v * 4 * 10) / 10} L` },
+            } as Record<string, { t: string; h: string; now: string; save: string; done: (v: number) => string; bad: string; ex: (v: number) => string }>)[locale] ?? null;
+            const T = PG ?? { t: "1人1泊あたりの水量", h: "", now: "いま", save: "保存", done: (v: number) => `${v} L`, bad: "0.5〜10 L", ex: () => "" };
+            const curV = data.litersPerGuestPerDay;
+            const val = perG === "" ? String(curV) : perG;
+            const step = (d: number) => setPerG(String(Math.round(Math.min(10, Math.max(0.5, (Number(val) || curV) + d)) * 10) / 10));
+            const save = () => { const v = Number(val); if (!Number.isFinite(v) || v < 0.5 || v > 10) { flash(T.bad); return; } postTank({ litersPerGuest: v }, T.done(Math.round(v * 10) / 10)); setPerG(""); };
+            return (
+              <div className="tank-floatup rounded-xl border border-cyan-400/15 bg-white/[0.03] p-5">
+                <div className="mb-1 flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-cyan-300/80">
+                  <Droplets className="h-4 w-4" /> {T.t}
+                  <span className="ml-auto rounded border border-cyan-400/30 px-2 py-0.5 text-[11px] normal-case text-cyan-200">{T.now} {curV} L</span>
+                </div>
+                <p className="mb-3 text-xs text-slate-500">{T.h}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button onClick={() => step(-0.5)} disabled={saving} className="h-10 w-10 rounded-lg border border-white/10 bg-white/5 text-lg text-slate-200 disabled:opacity-50">−</button>
+                  <input type="number" min={0.5} max={10} step={0.5} inputMode="decimal" value={val} onChange={(e) => setPerG(e.target.value)}
+                    className="w-24 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-center font-mono text-base text-slate-100 [color-scheme:dark] focus:border-cyan-400/50 focus:outline-none" />
+                  <span className="text-sm text-slate-400">L</span>
+                  <button onClick={() => step(0.5)} disabled={saving} className="h-10 w-10 rounded-lg border border-white/10 bg-white/5 text-lg text-slate-200 disabled:opacity-50">＋</button>
+                  <button onClick={save} disabled={saving || Number(val) === curV}
+                    className="ml-1 flex items-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-cyan-400 px-5 py-2.5 text-sm font-bold text-slate-900 shadow-[0_0_20px_-4px_rgba(34,211,238,.7)] disabled:opacity-40">
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{T.save}
+                  </button>
+                  <span className="text-xs text-slate-500">{T.ex(Number(val) || curV)}</span>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 手動補正 */}
           <div className="tank-floatup rounded-xl border border-cyan-400/15 bg-white/[0.03] p-5">
