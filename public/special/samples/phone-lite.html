@@ -113,7 +113,7 @@ html,body{background:#000;color:#e6f6ff;font-family:-apple-system,"Hiragino Sans
 @keyframes pt{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y))}}
 button{font:inherit;color:inherit;background:rgba(var(--cy),.07);border:1px solid rgba(var(--cy),.3);border-radius:10px;padding:8px 12px;font-size:14px}
 button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .steps button{font-size:12.5px;padding:10px 4px;line-height:1.3}
 .steps button i{display:block;font-style:normal;font:600 13px ui-monospace,Menlo,monospace;color:rgb(var(--cy))}
 .cmp{margin-top:14px;font-size:12.5px;line-height:1.6;border:1px solid rgba(var(--cy),.15);border-radius:14px;padding:12px 14px;background:rgba(var(--cy),.03)}
@@ -122,7 +122,7 @@ button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <div class="wrap">
- <p class="intro"><b>超軽量モード v3（サンプル）</b>：v2 に<b>カローラツーリングのホログラム</b>を入れました（3D ではなく軽い点の絵）。乗車でシートベルト案内、到着で忘れ物チェックをします。声も出ます。車は指で回せます。</p>
+ <p class="intro"><b>超軽量モード v3（サンプル）</b>：v2 に<b>カローラツーリングのホログラム</b>を入れました（3D ではなく軽い点の絵）。乗車でシートベルト案内、<b>BOOST（スカイゲートブリッジ）で光の尾</b>、到着で忘れ物チェックをします。声も出ます。車は指で回せます。</p>
 
  <div class="ph" id="ph">
   <div class="stars"><i id="stars"></i></div><div class="grid"></div>
@@ -178,7 +178,7 @@ button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
 
  <div class="steps" id="steps">
   <button data-s="1"><i>1</i>出発</button><button data-s="2"><i>2</i>迎え先に到着</button><button data-s="3"><i>3</i>ゲスト乗車</button>
-  <button data-s="4"><i>4</i>走行中</button><button data-s="5"><i>5</i>到着</button><button data-s="0"><i>↺</i>最初から</button>
+  <button data-s="4"><i>4</i>走行中</button><button data-s="6"><i>5</i>BOOST</button><button data-s="5"><i>6</i>到着</button><button data-s="0"><i>↺</i>最初から</button>
  </div>
 
  <div class="cmp">
@@ -188,21 +188,21 @@ button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
   <div style="opacity:.7;margin-top:6px">地図の代わりの線は「どこまで進んだか」を見せるための形です（本物の道の形ではありません）。</div>
  </div>
 </div>
-<script src="ci/jv.js?v=2"></script>
+<script src="hx/jv.js?v=1"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
 let L="ja",S=0,etaT=0,capK=null,tw=0,cur=null;
 const TX={
- ja:{stby:["STANDBY","送迎の準備 OK","次の送迎：15:40 りんくうタウン駅"],go:["EN ROUTE · PICKUP","迎えに向かっています","りんくうタウン駅 5番出口"],wait:["ARRIVED · WAITING","迎え先に着きました","お客様をお待ちください"],board:["GUEST ON BOARD","お客様が乗りました","チェックインの QR を見せてください"],drive:["EN ROUTE · HOME","Crane Nest へ","泉佐野市上之郷"],arr:["ARRIVED","Crane Nest に着きました","お疲れさまでした"],
+ ja:{bst:["SKY GATE BOOST","スカイゲートブリッジ","関空連絡橋 · 加速モード"],stby:["STANDBY","送迎の準備 OK","次の送迎：15:40 りんくうタウン駅"],go:["EN ROUTE · PICKUP","迎えに向かっています","りんくうタウン駅 5番出口"],wait:["ARRIVED · WAITING","迎え先に着きました","お客様をお待ちください"],board:["GUEST ON BOARD","お客様が乗りました","チェックインの QR を見せてください"],drive:["EN ROUTE · HOME","Crane Nest へ","泉佐野市上之郷"],arr:["ARRIVED","Crane Nest に着きました","お疲れさまでした"],
   min:"分",km:"km 残り",home:"CRANE NEST",pick:"RINKU 5番出口",guest:"GUEST · LUGGAGE",room:"ROOM · 春",gv:"2 名 · 大2 小1",rv:["待機中","暖房 ON","準備 OK"],none:"まだ声は流れていません",qrH:"SCAN TO CHECK IN",qr:"スマホのカメラで読むと<br>チェックイン（パスポート登録）",qrs:"本物は予約ごとの QR",w3:"お疲れさまでした",wait:"待機中"},
- zh:{stby:["STANDBY","接送准备完毕","下一单：15:40 临空城站"],go:["EN ROUTE · PICKUP","正在前往接客","临空城站 5号出口"],wait:["ARRIVED · WAITING","已到达接客地点","请等待客人"],board:["GUEST ON BOARD","客人已上车","请给客人看入住二维码"],drive:["EN ROUTE · HOME","前往 Crane Nest","泉佐野市上之郷"],arr:["ARRIVED","已到达 Crane Nest","辛苦了"],
+ zh:{bst:["SKY GATE BOOST","天空之门大桥","关西机场联络桥 · 加速模式"],stby:["STANDBY","接送准备完毕","下一单：15:40 临空城站"],go:["EN ROUTE · PICKUP","正在前往接客","临空城站 5号出口"],wait:["ARRIVED · WAITING","已到达接客地点","请等待客人"],board:["GUEST ON BOARD","客人已上车","请给客人看入住二维码"],drive:["EN ROUTE · HOME","前往 Crane Nest","泉佐野市上之郷"],arr:["ARRIVED","已到达 Crane Nest","辛苦了"],
   min:"分钟",km:"km 剩余",home:"CRANE NEST",pick:"临空城 5号出口",guest:"GUEST · LUGGAGE",room:"ROOM · 春",gv:"2 位 · 大2 小1",rv:["待机","暖气 ON","准备完毕"],none:"还没有语音",qrH:"SCAN TO CHECK IN",qr:"用手机相机扫描<br>办理入住（护照登记）",qrs:"实际显示该预约的二维码",w3:"辛苦了",wait:"等待中"}};
-const CAP={go:["正在前往临空城站，预计 8 分钟后到达。","Heading to Rinku Town Station. Estimated arrival, eight minutes."],
+const CAP={bst:["天空之门 · 加速模式启动。请享受这段海上之旅。","Sky Gate Boost engaged. Enjoy the ride across the sea."],go:["正在前往临空城站，预计 8 分钟后到达。","Heading to Rinku Town Station. Estimated arrival, eight minutes."],
  board:["欢迎来到日本。我是阿斯特蕾娅。请系好安全带，并扫描二维码办理入住。","Welcome to Japan. I am Astraea. Please fasten your seatbelt, and scan the QR code to check in."],
  drive:["大约 12 分钟后到达 Crane Nest。请放松，享受旅程。","We will arrive at Crane Nest in about twelve minutes. Please relax and enjoy the ride."],
  arrive:["已到达 Crane Nest。请检查随身物品。欢迎回家。","We have arrived at Crane Nest. Please check for your belongings. Welcome home."]};
-const A={};["go","board","drive","arrive","beep"].forEach(k=>{const a=new Audio("pl/"+k+".mp3");a.preload="auto";A[k]=a});
+const A={boostsfx:new Audio("/cabin/audio/boost-sfx.mp3")};["go","board","drive","arrive","beep"].forEach(k=>{const a=new Audio("pl/"+k+".mp3");a.preload="auto";A[k]=a});
 function say(k){const a=A[k];if(!a)return;try{if(cur)cur.pause();cur=a;a.currentTime=0;a.play().catch(()=>{});if(k!=="beep"){$("wave").classList.add("on");$("orb").classList.add("talk")}a.onended=()=>{$("wave").classList.remove("on");$("orb").classList.remove("talk")}}catch(e){}}
 function cap(k){capK=k;clearInterval(tw);const b=$("capBody");if(!k){b.innerHTML='<div class="none">'+TX[L].none+'</div>';return}const c=CAP[k];b.innerHTML='<div class="zh fade"></div><div class="en"></div>';const z=b.firstChild;let i=0;tw=setInterval(()=>{i++;z.textContent=c[0].slice(0,i);if(i>=c[0].length){clearInterval(tw);b.lastChild.textContent=c[1]}},55)}
 // 星 (影 1 つずつ)
@@ -218,23 +218,24 @@ function setRev(rev){$("rd").style.transition="none";route(0,rev);void $("rd").g
 function ctr(h){$("ctr").innerHTML=h}
 function arc(f,col){$("arc").style.strokeDashoffset=301.6*(1-f);if(col)$("arc").style.stroke=col}
 function eta(from,to,km,secs,rev){clearInterval(etaT);let p=0;setRev(rev);$("rf").style.display="";const tick=()=>{const f=Math.min(1,p/secs);const n=Math.max(to,Math.round(from-(from-to)*f));ctr(`<span class="n">${n}</span><span class="u">${TX[L].min}</span>`);$("km").textContent=(km*(1-f*.12)).toFixed(1)+" "+TX[L].km;arc(.12+f*.1);route(.1+f*.12,rev);p++;if(f>=1)clearInterval(etaT)};tick();etaT=setInterval(tick,1000)}
-function paint(){const T=TX[L],key=["stby","go","wait","board","drive","arr"][S],x=T[key];$("p1").textContent=x[0];$("p2").textContent=x[1];$("to").textContent=x[2];
+function paint(){const T=TX[L],key=["stby","go","wait","board","drive","arr","bst"][S],x=T[key];$("p1").textContent=x[0];$("p2").textContent=x[1];$("to").textContent=x[2];
  $("la").textContent=T.home;$("lb").textContent=T.pick;
  $("qr").classList.toggle("on",S===3);$("qrt").innerHTML="<b>"+T.qrH+"</b>"+T.qr+"<small>"+T.qrs+"</small>";
- $("gk").textContent=T.guest;$("gv").textContent=T.gv;$("rk").textContent=T.room;const ri=S<4?0:S===4?1:2;$("rv").textContent=T.rv[ri];$("rv").className="v"+(ri===2?" ok":"");[...$("bars").children].forEach((b,i)=>b.classList.toggle("on",i<=ri&&S>=4||(ri===0&&i===0)));$("rIco").textContent=ri===2?"✅":ri===1?"🔥":"🏠";
+ $("gk").textContent=T.guest;$("gv").textContent=T.gv;$("rk").textContent=T.room;const ri=S<4?0:(S===4||S===6)?1:2;$("rv").textContent=T.rv[ri];$("rv").className="v"+(ri===2?" ok":"");[...$("bars").children].forEach((b,i)=>b.classList.toggle("on",i<=ri&&ri>0||(ri===0&&i===0)));$("rIco").textContent=ri===2?"✅":ri===1?"🔥":"🏠";
  if(S!==1&&S!==4){$("km").textContent=""}
  if(S===0){ctr('<span class="ic">🛰</span><span class="u">READY</span>');arc(0,"rgb(95,227,255)")}
  if(S===2){ctr(`<span class="ic">📍</span><span class="u">${T.wait}</span>`);arc(1,"rgb(255,170,60)")}
  if(S===3){ctr('<span class="ic">✨</span><span class="u">WELCOME</span>');arc(1,"rgb(120,255,180)")}
  if(S===5){ctr('<span class="ic">🏯</span><span class="u">HOME</span>');arc(1,"rgb(120,255,180)")}
  if(!capK)cap(null);$("w3").textContent=T.w3}
-function go(n){S=n;clearInterval(etaT);capK=null;cap(null);$("rf").style.display="none";$("arr").classList.remove("on");
+let spdT=0;function go(n){S=n;clearInterval(etaT);clearInterval(spdT);capK=null;cap(null);$("rf").style.display="none";$("arr").classList.remove("on");
  const sw=$("sweep");sw.classList.remove("go");void sw.offsetWidth;sw.classList.add("go");$("heroC").classList.remove("fade");void $("heroC").offsetWidth;$("heroC").classList.add("fade");
  if(n===0){setRev(false);if(cur)cur.pause()}
  if(n===1){arc(0,"rgb(95,227,255)");eta(8,7,4.2,60,false);say("go");cap("go")}
  if(n===2){setRev(false);route(1,false);say("beep")}
  if(n===3){setRev(true);say("board");cap("board")}
  if(n===4){arc(0,"rgb(95,227,255)");eta(12,11,9.6,60,true);say("drive");cap("drive")}
+ if(n===6){setRev(true);route(.55,true);say("boostsfx");cap("bst");const t0=performance.now();const tk=()=>{const e=(performance.now()-t0)/1000,v=Math.round(e<6?60+e*12:132);ctr(`<span class="n">${v}</span><span class="u">KM/H</span>`);arc(Math.min(1,v/140),v>100?"rgb(255,170,60)":"rgb(95,227,255)");$("km").textContent="FULL POWER"};tk();spdT=setInterval(tk,250)}
  if(n===5){setRev(true);route(1,true);say("arrive");cap("arrive");setTimeout(()=>{if(S!==5)return;void $("arr").offsetWidth;$("arr").classList.add("on")},3400)}
  [...document.querySelectorAll(".steps button")].forEach(b=>b.classList.toggle("on",+b.dataset.s===n&&n>0));paint()}
 document.querySelectorAll(".steps button").forEach(b=>b.onclick=()=>go(+b.dataset.s));
@@ -242,12 +243,18 @@ document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>{L=b.dataset.
 $("pp").onclick=()=>{const on=$("pp").textContent==="⏸";$("pp").textContent=on?"▶":"⏸";$("eq").classList.toggle("off",on)};
 const clk=()=>{const d=new Date();$("clk").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};clk();setInterval(clk,10000);
 // ---- 車のホログラム ----
-const H={xray:0,seat:()=>null,cam:null,t0:0};const PAX=[2,4];/* 2 名 = 後ろの左右 */
+const H={xray:0,seat:()=>null,cam:null,t0:0,mech:false,speed:null,over:null};const PAX=[2,4];/* 2 名 = 後ろの左右 */
 const now=()=>performance.now()/1000;
-JVCAR.mount($("hcv"),{w:440,h:220,sc:96,src:"ci/car.bin?v=1",lite:()=>true,noui:true,mech:false,noscan:false,
+JVCAR.mount($("hcv"),{w:440,h:220,sc:96,src:"/kops/jvcar-c36.bin?v=1",lite:()=>true,noui:true,mech:()=>H.mech,noscan:false,speed:()=>H.speed?H.speed():null,over:(g,pj,t)=>{if(H.over)H.over(g,pj,t)},
  xray:()=>H.xray,cam:()=>H.cam,dim:()=>.85,seatCol:(k,t)=>H.seat(k,t)});
-const VT={ja:{0:"SYSTEM READY",1:"DRIVING",2:"STANDBY",3:"SEATBELT CHECK",4:"CRUISE",5:"CABIN SWEEP"},zh:{0:"SYSTEM READY",1:"DRIVING",2:"STANDBY",3:"SEATBELT CHECK",4:"CRUISE",5:"CABIN SWEEP"}};
-function holo(n){H.t0=now();$("vtag").textContent=VT[L][n];
+const VT={ja:{0:"SYSTEM READY",1:"DRIVING",2:"STANDBY",3:"SEATBELT CHECK",4:"CRUISE",5:"CABIN SWEEP",6:"FULL POWER"},zh:{0:"SYSTEM READY",1:"DRIVING",2:"STANDBY",3:"SEATBELT CHECK",4:"CRUISE",5:"CABIN SWEEP",6:"FULL POWER"}};
+// BOOST の光の尾 (線を 30 本ほど描くだけ)
+function trails(g,P,t){g.save();g.globalCompositeOperation="lighter";
+ [[.78,-.3],[-.78,-.3],[.7,.25],[-.7,.25],[0,.55]].forEach(([y,z],i)=>{const a=P(-2.25,y,z),b=P(-2.25-3,y,z),gr=g.createLinearGradient(a[0],a[1],b[0],b[1]),c=i<2?"255,70,90":"95,227,255";gr.addColorStop(0,`rgba(${c},.9)`);gr.addColorStop(1,`rgba(${c},0)`);g.strokeStyle=gr;g.lineWidth=i<2?3:1.6;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
+ for(let i=0;i<22;i++){const ph=((t*2.2+i*.137)%1),y=((i*.618)%1)*4-2,z=((i*.382)%1)*1.6-.6,x=3.5-ph*9,a=P(x,y*1.4,z),b=P(x-1.2,y*1.4,z);g.strokeStyle=`rgba(95,227,255,${.35*Math.sin(ph*3.14)})`;g.lineWidth=1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ g.restore()}
+function holo(n){H.t0=now();$("vtag").textContent=VT[L][n];H.mech=false;H.speed=null;H.over=null;
+ if(n===6){H.xray=0;H.seat=()=>null;H.mech=true;H.cam={yaw:.9,pitch:.1,zoom:.92,cy:.6};H.speed=()=>{const e=now()-H.t0;return e<6?60+e*12:132};H.over=trails;return}
  if(n===3){H.xray=1;H.cam={yaw:3.15,pitch:.55,zoom:.95,cy:.62};H.seat=(k,t)=>PAX.includes(k)?(now()-H.t0<8?[255,140+40*(.5+.5*Math.sin(t*5.6))|0,40,1.5+.8*Math.sin(t*5.6)]:[120,235,255,1.3]):k===0?[170,220,255,.5]:[90,120,150,.12];return}
  if(n===5){H.xray=1;H.cam={yaw:2.125,pitch:1.05,zoom:.95,cy:.55};H.seat=(k)=>{if(k===0)return[150,200,255,.35];const i=PAX.indexOf(k);if(i<0)return[90,120,150,.12];const e=now()-H.t0-.6-i*1.1;return e<0?[130,190,230,.35]:e<1?[255,200,120,2.4]:[120,255,180,1.5]};return}
  H.xray=0;H.cam=null;H.seat=()=>null}
