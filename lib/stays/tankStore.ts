@@ -378,6 +378,25 @@ export async function setOverride(date: string, guests: number | null): Promise<
 }
 
 // ---------------------------------------------------------
+// 公開API：1人1泊あたりの水量 L を変える（管理画面の便槽ページから）
+//   過去の夜もこの値で計算し直す（宿泊ログの人数はそのまま）。0.5〜10 L
+// ---------------------------------------------------------
+export async function setLitersPerGuest(v: number): Promise<TankState> {
+  const x = Math.round(Math.min(10, Math.max(0.5, v)) * 10) / 10;
+  if (!supabaseConfigured()) {
+    const m = mock();
+    m.litersPerGuestPerDay = x;
+    m.updatedAt = new Date().toISOString();
+    return getTankState();
+  }
+  const { error } = await supabaseAdmin
+    .from("stays_tank_state")
+    .upsert({ id: TANK_ID, liters_per_guest: x, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) throw new Error(error.message);
+  return getTankState();
+}
+
+// ---------------------------------------------------------
 // 公開API：警告通知フラグの記録（多重通知の抑制用）
 // ---------------------------------------------------------
 export async function setAlerted(alerted: boolean): Promise<void> {

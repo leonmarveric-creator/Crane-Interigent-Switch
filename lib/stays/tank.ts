@@ -13,7 +13,7 @@
 //   → 匂い(270L)の手前で汲み取りを手配できるよう、警告ラインを下に置く。
 export const TANK_DEFAULTS = {
   capacityLiters: 300, // 実質タンク容量 L（実測）
-  litersPerGuestPerDay: 3.0, // 簡易水洗トイレ 1人1泊あたりの使用量 L（尿＋便＋流し水の目安。実データで較正推奨）
+  litersPerGuestPerDay: 2.0, // 簡易水洗トイレ 1人1泊あたりの使用量 L の既定値（管理画面の便槽ページで変えられる。実際の汲み取りに合わせて調整）
   smellPct: 0.9, // 👃 匂いが出始める実測ライン（≈270L / 300L）
   // 通常期
   cautionPct: 0.7, // 🟡 注意（≈210L）
