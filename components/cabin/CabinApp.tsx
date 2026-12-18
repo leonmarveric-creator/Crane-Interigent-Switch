@@ -324,6 +324,21 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           return waitUncertain();
         };
         const phoneOk = () => Date.now() > phoneMissUntil.current;
+        // iPad 併用: 演出のページ (到着など) の効果音を、声と同じ道でスマホへ渡して車のスピーカーで鳴らす (BOOST の効果音と同じ)。
+        // 渡せないとき (スマホが聞いていない・つながらない) は false → 演出のページが iPad で鳴らす
+        if (!PHONE) {
+          const last = new Map<string, number>(); let notedAt = 0;
+          (window as any).__cabSfxRemote = (u: string): boolean => {
+            try {
+              const id = tripRef.current?.id;
+              if (!id || !/^\/cabin\/audio\/fx\/[\w/-]+\.mp3$/.test(u) || !eng.current?.remoteVoice() || !phoneOk()) return false;
+              const now = Date.now(); if (now - (last.get(u) ?? 0) < 250) return true; last.set(u, now); // 同じ音の連打はまとめる
+              void sendVoice(id, u, SFX_MARK);
+              if (now - notedAt > 10 * 60e3) { notedAt = now; fxLogNote(`sfx phone ${u.split("/").slice(-2).join("/")}`); }
+              return true;
+            } catch { return false; }
+          };
+        }
         const hasLocal = () => { try { return typeof (window.parent as any).__cabLocalVoice === "function"; } catch { return false; } };
         eng.current = createEngine(root.current, routes, {
           onEnd: (id) => void endTrip(id),
