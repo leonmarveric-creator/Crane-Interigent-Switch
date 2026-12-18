@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ホログラム演出 サンプル</title>
+<style>
+:root{--cy:95,227,255;--am:255,170,60;--gr:120,255,180}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#010409;color:#e6f6ff;font-family:-apple-system,"Hiragino Sans","PingFang SC",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+.note{font-size:12px;line-height:1.45;opacity:.65;padding:8px 4px 6px;min-height:32px}
+.stage{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;border:1px solid rgba(var(--cy),.15);background:radial-gradient(ellipse at 50% 55%,rgba(18,70,110,.35),transparent 70%),#010409}
+.stage canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none}
+.hud{position:absolute;pointer-events:none;font-family:ui-monospace,Menlo,monospace;z-index:3}
+.tl{left:14px;top:12px}.tl .t{font-size:16px;font-weight:700;letter-spacing:.2em;color:rgb(var(--cy));text-shadow:0 0 12px rgba(var(--cy),.7)}.tl .s{font-size:11px;letter-spacing:.14em;color:rgba(var(--cy),.6);margin-top:3px}
+.spd{right:16px;top:10px;text-align:right}.spd b{font-size:44px;color:#fff;text-shadow:0 0 16px rgba(var(--cy),.8)}.spd small{display:block;font-size:11px;letter-spacing:.2em;color:rgba(var(--cy),.7)}
+.big{left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;opacity:0;transition:opacity .5s}
+.big.on{opacity:1}.big b{display:block;font-size:30px;letter-spacing:.24em;color:#fff;text-shadow:0 0 24px rgba(var(--cy),.9)}.big small{display:block;margin-top:8px;font-size:12px;letter-spacing:.3em;color:rgb(var(--cy))}
+.opts{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 0 2px;min-height:46px}
+.opts input[type=range]{width:200px}
+button{font:inherit;color:inherit;background:rgba(var(--cy),.06);border:1px solid rgba(var(--cy),.3);border-radius:10px;padding:8px 12px;font-size:14px}
+button.on{background:rgba(var(--am),.2);border-color:rgb(var(--am));color:#fff}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 0 10px}
+.tabs button{padding:8px 2px;font-size:12px;line-height:1.25}.tabs button i{display:block;font-style:normal;font:600 15px ui-monospace,Menlo,monospace;color:rgb(var(--cy))}
+.tabs button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff}
+</style></head><body>
+<div class="app">
+ <div class="note" id="note">ホログラム演出のサンプル（本番には入っていません）。下のボタンで選んでください。音も出ます。</div>
+ <div class="stage" id="stage"><canvas id="cv"></canvas>
+  <div class="hud tl"><div class="t" id="ttl">UNIT 01</div><div class="s" id="sub">COROLLA TOURING · HYBRID</div></div>
+  <div class="hud spd" id="spdBox" style="display:none"><b id="spd">0</b><small>KM/H</small></div>
+  <div class="hud big" id="big"><b id="bigT"></b><small id="bigS"></small></div>
+ </div>
+ <div class="opts" id="opts"></div>
+ <div class="tabs">
+  <button data-s="1"><i>1</i>速度と連動</button>
+  <button data-s="2"><i>2</i>起動（組み上がる）</button>
+  <button data-s="3"><i>3</i>到着フィナーレ</button>
+  <button data-s="4"><i>4</i>BOOST</button>
+ </div>
+</div>
+<script src="hx/jv.js?v=1"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const PORT=innerHeight>innerWidth*1.1,W=PORT?560:760,H=PORT?640:500;
+const A={};[["boot","/cabin/audio/fx/arr/boot.mp3"],["lock","/cabin/audio/fx/arr/lock.mp3"],["scan","/cabin/audio/fx/arr/scan.mp3"],["welcome","/cabin/audio/fx/arr/welcome.mp3"],["boost","/cabin/audio/boost-sfx.mp3"],["split","/cabin/audio/fx/arr/split.mp3"]].forEach(([k,u])=>{const a=new Audio(u);a.preload="auto";A[k]=a});
+const play=k=>{try{const a=A[k];a.currentTime=0;a.play().catch(()=>{})}catch(e){}},stopAll=()=>Object.values(A).forEach(a=>{try{a.pause()}catch(e){}});
+const timers=[];const later=(ms,f)=>timers.push(setTimeout(f,ms));const clear=()=>{while(timers.length)clearTimeout(timers.pop())};
+const now=()=>performance.now()/1000;
+let S={sc:0,t0:0,cam:null,xray:0,mech:true,morph:0,speed:null,seat:()=>null,over:null},manual=null;
+const big=(t,s)=>{$("bigT").textContent=t||"";$("bigS").textContent=s||"";$("big").classList.toggle("on",!!t)};
+const HD=(t,s)=>{$("ttl").textContent=t;$("sub").textContent=s};
+const ease=u=>u<=0?0:u>=1?1:1-Math.pow(1-u,3),cl=u=>u<0?0:u>1?1:u;
+
+// ---- 1. 速度と連動: 発進 → 加速 → 巡航 → ブレーキ (回生) → 停止 をくり返す (スライダーで手動も) ----
+const PROF=[[0,0],[3,0],[9,38],[14,62],[22,62],[27,20],[30,0],[33,0]];
+function prof(t){t%=33;for(let i=1;i<PROF.length;i++){const[a,va]=PROF[i-1],[b,vb]=PROF[i];if(t<=b)return va+(vb-va)*(t-a)/(b-a)}return 0}
+// ---- 4. BOOST の光の尾 ----
+function trails(g,P,t){g.save();g.globalCompositeOperation="lighter";
+ const rows=[[.78,-.3],[-.78,-.3],[.7,.25],[-.7,.25],[0,.55]];rows.forEach(([y,z],i)=>{const a=P(-2.25,y,z),b=P(-2.25-3.2,y,z);const gr=g.createLinearGradient(a[0],a[1],b[0],b[1]);const c=i<2?"255,70,90":"95,227,255";gr.addColorStop(0,`rgba(${c},.9)`);gr.addColorStop(1,`rgba(${c},0)`);g.strokeStyle=gr;g.lineWidth=i<2?4:2;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
+ // 流れる光の線 (背景)
+ for(let i=0;i<26;i++){const ph=((t*2.2+i*.137)%1),y=((i*.618)%1)*4-2,z=((i*.382)%1)*1.6-.6,x=3.5-ph*9;const a=P(x,y*1.4,z),b=P(x-1.2,y*1.4,z);g.strokeStyle=`rgba(95,227,255,${.35*Math.sin(ph*3.14)})`;g.lineWidth=1.2;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ g.restore()}
+
+const SC={};
+SC[1]={note:"GPS の速度に合わせて、タイヤの回転とハイブリッドの仕組み（EV 走行・エンジン＋充電・回生ブレーキ）が実際の運転どおりに変わります。サンプルは自動で発進→巡航→ブレーキをくり返します（スライダーで手動も）。",
+ opts:"spd",start(){S.cam={yaw:.35,pitch:.12,zoom:1.05,cy:.56};S.xray=0;S.mech=true;S.morph=0;HD("LIVE DRIVE","速度と連動 · GPS");$("spdBox").style.display="";big("")}};
+SC[2]={note:"お迎えの起動演出：光の点がバラバラの状態から集まって、カローラの形に組み上がります。最後に「UNIT 01 ONLINE」。",
+ opts:"replay",start(){S.cam={yaw:0,pitch:.18,zoom:1.05,cy:.56};S.xray=0;S.mech=false;S.morph=1.4;S.speed=null;HD("BOOT SEQUENCE","UNIT 01 · ASSEMBLY");big("");play("boot");
+  const t0=now();S.tick=()=>{const e=now()-t0;S.morph=e<.4?1.4:1.4*(1-ease((e-.4)/3.2))};
+  later(3700,()=>{play("lock");big("UNIT 01 ONLINE","COROLLA TOURING · HYBRID SYSTEM READY")});later(5200,()=>{S.mech=true;play("scan")});later(7600,()=>big(""))}};
+SC[3]={note:"Crane Nest に着いたとき：上から見た車の座席を 1 つずつスキャン（忘れ物チェック）→ 車が光の粒になって消え、「WELCOME HOME」。",
+ opts:"replay",start(){S.cam={yaw:2.125,pitch:1.05,zoom:1,cy:.55};S.xray=1;S.mech=false;S.morph=0;S.speed=null;HD("ARRIVAL","CRANE NEST · 泉佐野");big("");play("scan");
+  const t0=now(),pax=[2,4];S.seat=(k)=>{if(k===0)return[150,200,255,.35];const i=pax.indexOf(k);if(i<0)return[90,120,150,.12];const e=now()-t0-.5-i*1.1;return e<0?[130,190,230,.35]:e<1?[255,200,120,2.4]:[120,255,180,1.5]};
+  S.tick=()=>{const e=now()-t0;S.morph=e<3.4?0:1.5*ease((e-3.4)/2.6)};
+  later(3300,()=>play("split"));later(4600,()=>{play("welcome");big("WELCOME HOME","おかえりなさい · 欢迎回家")});later(9000,()=>{big("");S.morph=0})}};
+SC[4]={note:"スカイゲートブリッジの BOOST：車がフルパワー表示になり、テールランプと光の尾が後ろへ伸びて、まわりの光が流れていきます。",
+ opts:"replay",start(){S.cam={yaw:.9,pitch:.1,zoom:1.0,cy:.54};S.xray=0;S.mech=true;S.morph=0;HD("SKY GATE BOOST","FULL POWER · 関空連絡橋");$("spdBox").style.display="";big("");play("boost");
+  const t0=now();S.speed=()=>{const e=now()-t0;return e<6?60+e*12:132};S.over=trails;later(800,()=>big("SKY GATE BOOST",""));later(3000,()=>big(""))}};
+
+// ---- 車 ----
+const cv=$("cv");
+JVCAR.mount(cv,{w:W,h:H,sc:PORT?118:136,src:/iPhone|Android.*Mobile/.test(navigator.userAgent)?"/kops/jvcar-c36.bin?v=1":"/kops/jvcar-c88.bin?v=1",noui:true,noscan:false,
+ cam:()=>S.cam,xray:()=>S.xray,mech:()=>S.mech,morph:()=>{if(S.tick)S.tick();return S.morph},dim:()=>.86,
+ speed:()=>{if(S.sc===1){const v=manual!=null?manual:prof(now()-S.t0);$("spd").textContent=Math.round(v);return v}if(S.speed){const v=S.speed();$("spd").textContent=Math.round(v);return v}return null},
+ seatCol:(k,t)=>S.seat(k,t),over:(g,pj,t)=>{if(S.over)S.over(g,pj,t)}});
+function fit(){const r=$("stage").getBoundingClientRect(),k=Math.min(r.width/W,r.height/H);cv.style.width=W*k+"px";cv.style.height=H*k+"px"}addEventListener("resize",fit);fit();
+
+function opts(kind){const o=$("opts");o.innerHTML="";
+ if(kind==="spd"){const l=document.createElement("button");l.textContent=manual==null?"自動で走る":"自動に戻す";l.className=manual==null?"on":"";l.onclick=()=>{manual=null;opts("spd")};o.appendChild(l);
+  const r=document.createElement("input");r.type="range";r.min=0;r.max=120;r.value=manual??0;r.oninput=()=>{manual=+r.value;l.textContent="自動に戻す";l.className=""};o.appendChild(r)}
+ if(kind==="replay"){const b=document.createElement("button");b.textContent="↺ もう一度";b.onclick=()=>go(S.sc);o.appendChild(b)}}
+function go(n){clear();stopAll();S.sc=n;S.t0=now();S.tick=null;S.speed=null;S.over=null;S.seat=()=>null;manual=null;$("spdBox").style.display="none";$("note").textContent=SC[n].note;
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.s===n));opts(SC[n].opts);SC[n].start()}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>go(+b.dataset.s));
+window.__go=go;go(2);
+})();
+</script>
+</body></html>
