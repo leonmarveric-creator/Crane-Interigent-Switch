@@ -32,7 +32,7 @@ html,body{height:100%;background:#02070f;color:#e6f6ff;font-family:-apple-system
   <div class="hud attr">出典：国土地理院ベクトルタイル</div><div class="hud perf" id="perf"></div>
   <div class="hud btns"><button>▣ CHECK-IN</button><button>📶 Wi-Fi</button><button>♪ MUSIC</button></div>
  </div>
- <div class="ctl"><button data-r="rinku" class="on">りんくうへ</button><button data-r="hineno">日根野へ</button><button id="zi">＋</button><button id="zo">－</button><button id="nu">北を上</button><button id="sat">サテライト風</button></div>
+ <div class="ctl"><button data-r="rinku" class="on">りんくうへ</button><button data-r="hineno">日根野へ</button><button id="zi">＋</button><button id="zo">－</button><button id="nu">北を上</button><button id="sat" class="on">ホログラム</button></div>
 </div>
 <script>
 (()=>{
@@ -40,8 +40,8 @@ const $=id=>document.getElementById(id);
 const cv=$("cv"),g=cv.getContext("2d");let DPR=Math.min(2,devicePixelRatio||1),CW=0,CH=0;
 function size(){const r=cv.getBoundingClientRect();CW=r.width;CH=r.height;cv.width=Math.round(CW*DPR);cv.height=Math.round(CH*DPR);dirty=true}
 // ---- 地図のデータ (国土地理院ベクトルタイルから作った線: 水・建物・道路・線路)。1 回読むだけで、走っても増えない ----
-const ORD=["water","bld","r2","r1","r0","hw","rail"],M={};let RT={},ready=false,dirty=true;
-Promise.all([fetch("hx/map.bin?v=1").then(r=>r.arrayBuffer()),fetch("hx/routes.json?v=1").then(r=>r.json())]).then(([buf,rt])=>{
+const ORD=["water","bld","r2","r1","r0","hw","rail","bldH"],M={};let RT={},ready=false,dirty=true;
+Promise.all([fetch("hx/map.bin?v=2").then(r=>r.arrayBuffer()),fetch("hx/routes.json?v=1").then(r=>r.json())]).then(([buf,rt])=>{
  const dv=new DataView(buf);let o=4;for(const k of ORD){const n=dv.getUint32(o,true);o+=4;const L=[];for(let i=0;i<n;i++){const m=dv.getUint16(o,true);o+=2;const a=new Int16Array(m*2);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let j=0;j<m*2;j+=2){const x=dv.getInt16(o,true),y=dv.getInt16(o+2,true);o+=4;a[j]=x;a[j+1]=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}L.push({a,b:[x0,y0,x1,y1]})}M[k]=L}
  RT=rt;setRoute("rinku");ready=true}).catch(e=>console.log(e));
 // ---- 見た目 ----
@@ -50,7 +50,45 @@ const ST={water:{f:"rgba(14,52,86,.85)"},bld:{s:"rgba(95,227,255,.16)",f:"rgba(9
 let Z=.65,ZT=.65,headUp=true,cam={x:0,y:0,r:0};
 function view(x,y){const dx=x-cam.x,dy=y-cam.y,c=Math.cos(cam.r),s=Math.sin(cam.r);return[CW/2+(dx*c-dy*s)*Z,CH*.6+(dx*s+dy*c)*Z]}
 /* サテライト風: 写真は使わず、線のデータに「地面の模様・屋根・アスファルト・海」の色を付けて航空写真っぽく描く (模様は 256px の絵 1 枚を使い回すだけ) */
-let SAT=false;const TEX=(()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");x.fillStyle="#26301f";x.fillRect(0,0,256,256);let sd=7;const r=()=>(sd=(sd*9301+49297)%233280)/233280;
+let SAT=false;/* ===== ホログラム地図: 線のデータを斜め上から見た 3D 風に描く (道は光る線・建物は高さのある枠・目的地に光の柱)。写真も 3D (WebGL) も使わない ===== */
+let MODE="holo";const HM={tilt:.62,hc:300,back:330};let HB=null;
+function holoPrep(){if(HB)return;HB=[];const add=(L,hi)=>{for(const p of L){const a=p.a;let ar=0;for(let j=0;j<a.length-2;j+=2)ar+=a[j]*a[j+3]-a[j+2]*a[j+1];ar=Math.abs(ar)/2;const h=hi?90:ar<150?6:ar<600?9:ar<2000?14:18;HB.push({a,b:p.b,h})}};add(M.bld||[],false);add(M.bldH||[],true)}
+function drawHolo(t){holoPrep();g.setTransform(DPR,0,0,DPR,0,0);
+ const bg=g.createLinearGradient(0,0,0,CH);bg.addColorStop(0,"#000207");bg.addColorStop(.35,"#03101e");bg.addColorStop(1,"#02070f");g.fillStyle=bg;g.fillRect(0,0,CW,CH);
+ const zf=1/Z*.65,HC=HM.hc*zf,BK=HM.back*zf,A=HM.tilt,sa=Math.sin(A),ca=Math.cos(A),F=CH*1.05,c=Math.cos(cam.r),s=Math.sin(cam.r);
+ const vc=(HC*ca-0)/1;const car0=(()=>{const yc=BK,dep=HC*sa+yc*ca,ver=-HC*ca+yc*sa;return-F*ver/dep})();const OY=CH*.7-car0;
+ const PJ=(x,y,h)=>{const dx=x-cam.x,dy=y-cam.y,X=dx*c-dy*s,Yf=-(dx*s+dy*c)+BK,dep=(HC-h)*sa+Yf*ca;if(dep<30)return null;const ver=(h-HC)*ca+Yf*sa;return[CW/2+F*X/dep,OY-F*ver/dep,dep]};
+ const R=2600*zf,bx0=cam.x-R,bx1=cam.x+R,by0=cam.y-R,by1=cam.y+R,vis=b=>!(b[2]<bx0||b[0]>bx1||b[3]<by0||b[1]>by1);
+ const path=(L,h,close)=>{for(const p of L){if(!vis(p.b))continue;const a=p.a;let pen=false;for(let j=0;j<a.length;j+=2){const q=PJ(a[j],a[j+1],h);if(!q){pen=false;continue}if(pen)g.lineTo(q[0],q[1]);else{g.moveTo(q[0],q[1]);pen=true}}if(close&&pen)g.closePath()}};
+ // 地面のグリッド (200 m ごと)
+ g.strokeStyle="rgba(95,227,255,.07)";g.lineWidth=1;g.beginPath();const G0=200,gx=Math.floor(cam.x/G0)*G0,gy=Math.floor(cam.y/G0)*G0;for(let i=-12;i<=12;i++){for(const[ax,ay,bx,by]of[[gx+i*G0,gy-2400,gx+i*G0,gy+2400],[gx-2400,gy+i*G0,gx+2400,gy+i*G0]]){let pen=false;for(let k=0;k<=24;k++){const q=PJ(ax+(bx-ax)*k/24,ay+(by-ay)*k/24,0);if(!q){pen=false;continue}pen?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);pen=true}}}g.stroke();
+ // 海・川
+ g.beginPath();path(M.water||[],0,true);g.fillStyle="rgba(10,60,90,.45)";g.fill();g.strokeStyle="rgba(95,227,255,.35)";g.lineWidth=1;g.stroke();
+ // 道 (光る線)
+ g.globalCompositeOperation="lighter";g.lineCap="round";g.lineJoin="round";
+ [["r2","rgba(70,150,200,.32)",.9],["r1","rgba(95,200,255,.5)",1.5],["r0","rgba(140,230,255,.75)",2.2],["hw","rgba(255,170,70,.8)",2.8]].forEach(([k,col,w])=>{g.beginPath();path(M[k]||[],0,false);g.strokeStyle=col;g.lineWidth=w;g.stroke()});
+ g.beginPath();path(M.rail||[],0,false);g.strokeStyle="rgba(220,235,255,.45)";g.lineWidth=1.2;g.setLineDash([4,4]);g.stroke();g.setLineDash([]);
+ // 建物 (高さのある光の枠。近いものだけ)
+ const NB=1100*zf;g.beginPath();const tops=new Path2D();for(const B of HB){const b=B.b;if(b[2]<cam.x-NB||b[0]>cam.x+NB||b[3]<cam.y-NB||b[1]>cam.y+NB)continue;const a=B.a,n=a.length;let ok=true,pen=false;
+  for(let j=0;j<n;j+=2){const p0=PJ(a[j],a[j+1],0),p1=PJ(a[j],a[j+1],B.h);if(!p0||!p1){ok=false;break}g.moveTo(p0[0],p0[1]);g.lineTo(p1[0],p1[1]);pen?tops.lineTo(p1[0],p1[1]):tops.moveTo(p1[0],p1[1]);pen=true}if(ok)tops.closePath()}
+ g.strokeStyle="rgba(95,227,255,.16)";g.lineWidth=.7;g.stroke();g.fillStyle="rgba(95,227,255,.06)";g.fill(tops);g.strokeStyle="rgba(150,235,255,.38)";g.lineWidth=.8;g.stroke(tops);
+ // ルート (太い光 + 流れる光)
+ if(ROUTE){const P=ROUTE,seg=(i0,i1,fx,fy)=>{g.beginPath();let pen=false;for(let i=i0;i<=i1;i++){const q=PJ(P[i][0],P[i][1],0);if(!q){pen=false;continue}pen?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);pen=true}if(fx!=null){const q=PJ(fx,fy,0);if(q)g.lineTo(q[0],q[1])}};
+  g.beginPath();{let pen=false;const st=PJ(car.x,car.y,0);if(st){g.moveTo(st[0],st[1]);pen=true}for(let i=car.i+1;i<P.length;i++){const q=PJ(P[i][0],P[i][1],0);if(!q){pen=false;continue}pen?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);pen=true}}g.strokeStyle="rgba(95,227,255,.25)";g.lineWidth=14;g.stroke();g.strokeStyle="rgba(150,240,255,1)";g.lineWidth=3.5;g.stroke();g.strokeStyle="rgba(255,255,255,.9)";g.lineWidth=2;g.setLineDash([2,26]);g.lineDashOffset=-t*60;g.stroke();g.setLineDash([]);
+  // 目的地の光の柱
+  const e=P[P.length-1],q0=PJ(e[0],e[1],0),q1=PJ(e[0],e[1],160);if(q0&&q1){const gr=g.createLinearGradient(q0[0],q0[1],q1[0],q1[1]);gr.addColorStop(0,"rgba(255,179,71,.9)");gr.addColorStop(1,"rgba(255,179,71,0)");g.strokeStyle=gr;g.lineWidth=10;g.beginPath();g.moveTo(q0[0],q0[1]);g.lineTo(q1[0],q1[1]);g.stroke();g.lineWidth=2.5;g.stroke();
+   g.fillStyle="rgb(255,190,100)";g.font="600 11px ui-monospace,Menlo,monospace";g.textAlign="center";g.fillText(DEST[rname].lab,q1[0],q1[1]-6)}
+  const h0=PJ(0,0,0),h1=PJ(0,0,80);if(h0&&h1){g.strokeStyle="rgba(120,255,180,.7)";g.lineWidth=3;g.beginPath();g.moveTo(h0[0],h0[1]);g.lineTo(h1[0],h1[1]);g.stroke();g.fillStyle="rgb(120,255,180)";g.font="600 10px ui-monospace,Menlo,monospace";g.textAlign="center";g.fillText("CRANE NEST",h1[0],h1[1]-6)}}
+ // 車 (地面の輪 + 光る矢印)
+ const cq=PJ(car.x,car.y,0);if(cq){const pr=(t%1.6)/1.6;g.strokeStyle=`rgba(95,227,255,${.7*(1-pr)})`;g.lineWidth=2;for(let k=0;k<2;k++){const rr=(12+pr*60)*(k?1.6:1);g.beginPath();g.ellipse(cq[0],cq[1],rr,rr*sa*.75,0,0,7);g.stroke()}
+  g.save();g.translate(cq[0],cq[1]);g.scale(1,.75);g.fillStyle="rgba(95,227,255,.35)";g.beginPath();g.arc(0,0,16,0,7);g.fill();g.fillStyle="#fff";g.beginPath();g.moveTo(0,-15);g.lineTo(10,10);g.lineTo(0,5);g.lineTo(-10,10);g.closePath();g.fill();g.restore()}
+ g.globalCompositeOperation="source-over";
+ // 遠くを霧で消す (地平線のあたり)
+ const fog=g.createLinearGradient(0,0,0,CH*.45);fog.addColorStop(0,"rgba(1,4,10,1)");fog.addColorStop(.55,"rgba(2,8,18,.75)");fog.addColorStop(1,"rgba(2,8,18,0)");g.fillStyle=fog;g.fillRect(0,0,CW,CH*.45);
+ // 光のにじみ (縮めて重ねるだけ)
+ if(!HB.bl){HB.bl=document.createElement("canvas");HB.blg=HB.bl.getContext("2d")}const bw=cv.width>>2,bh=cv.height>>2;if(HB.bl.width!==bw){HB.bl.width=bw;HB.bl.height=bh}HB.blg.clearRect(0,0,bw,bh);HB.blg.drawImage(cv,0,0,bw,bh);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation="lighter";g.globalAlpha=.4;g.drawImage(HB.bl,0,0,cv.width,cv.height);g.globalAlpha=1;g.globalCompositeOperation="source-over"}
+
+const TEX=(()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");x.fillStyle="#26301f";x.fillRect(0,0,256,256);let sd=7;const r=()=>(sd=(sd*9301+49297)%233280)/233280;
  const cols=["#2f3a24","#34402a","#3a3f2c","#2a3320","#43432f","#303a2a","#4a4532","#283020"];for(let i=0;i<260;i++){x.fillStyle=cols[i%cols.length];x.globalAlpha=.35+r()*.4;const w=6+r()*40,h=6+r()*40;x.fillRect(r()*256-10,r()*256-10,w,h)}
  x.globalAlpha=.10;for(let i=0;i<1600;i++){x.fillStyle=r()<.5?"#000":"#7a7a5a";x.fillRect(r()*256,r()*256,1.5,1.5)}x.globalAlpha=1;return c})();let PAT=null;
 const RW={r2:5,r1:9,r0:13,hw:20};
@@ -67,11 +105,11 @@ function drawSat(bx0,bx1,by0,by1,vis){const P=(k,fn)=>{const L=M[k];if(!L)return
  g.save();g.translate(1.6,1.6);P("bld",()=>{g.fillStyle="rgba(0,0,0,.45)";g.fill()});g.restore();P("bld",()=>{g.fillStyle="#9a978c";g.fill();g.strokeStyle="rgba(255,255,240,.25)";g.lineWidth=.5;g.stroke()});
  // 全体を少し暗く青く (ホログラムの画面に合わせる)
  g.fillStyle="rgba(4,18,34,.28)";g.fillRect(bx0,by0,bx1-bx0,by1-by0)}
-function draw(){g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle="#02070f";g.fillRect(0,0,CW,CH);
+function draw(){if(MODE==="holo"){drawHolo(performance.now()/1000);return}g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle="#02070f";g.fillRect(0,0,CW,CH);
  const R=Math.hypot(CW,CH)/Z*.75,bx0=cam.x-R,bx1=cam.x+R,by0=cam.y-R,by1=cam.y+R,c=Math.cos(cam.r),s=Math.sin(cam.r);
  g.translate(CW/2,CH*.6);g.rotate(cam.r);g.scale(Z,Z);g.translate(-cam.x,-cam.y);g.lineJoin="round";g.lineCap="round";
  if(SAT){drawSat(bx0,bx1,by0,by1,b=>!(b[2]<bx0||b[0]>bx1||b[3]<by0||b[1]>by1))}else
- for(const k of ORD){const L=M[k],st=ST[k];if(!L)continue;if(st.minZ&&Z<st.minZ)continue;g.beginPath();for(const p of L){const b=p.b;if(b[2]<bx0||b[0]>bx1||b[3]<by0||b[1]>by1)continue;const a=p.a;g.moveTo(a[0],a[1]);for(let j=2;j<a.length;j+=2)g.lineTo(a[j],a[j+1])}
+ for(const k of ORD){const L=M[k],st=ST[k];if(!L||!st)continue;if(st.minZ&&Z<st.minZ)continue;g.beginPath();for(const p of L){const b=p.b;if(b[2]<bx0||b[0]>bx1||b[3]<by0||b[1]>by1)continue;const a=p.a;g.moveTo(a[0],a[1]);for(let j=2;j<a.length;j+=2)g.lineTo(a[j],a[j+1])}
   if(st.f){g.fillStyle=st.f;g.fill()}if(st.s){g.strokeStyle=st.s;g.lineWidth=st.w/Z*(k==="bld"?1:Math.max(1,Z*.9));g.setLineDash(st.dash?st.dash.map(v=>v/Z):[]);g.stroke()}}
  g.setLineDash([]);
  // ルート (光る線)
@@ -96,12 +134,12 @@ function step(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   const a=ROUTE[Math.min(car.i,ROUTE.length-1)],b=ROUTE[Math.min(car.i+1,ROUTE.length-1)];car.x=a[0]+(b[0]-a[0])*car.f;car.y=a[1]+(b[1]-a[1])*car.f;if(b!==a){const th=Math.atan2(b[0]-a[0],-(b[1]-a[1]));let dd=th-car.h;dd=Math.atan2(Math.sin(dd),Math.cos(dd));car.h+=dd*.08}
   cam.x+=(car.x-cam.x)*.15;cam.y+=(car.y-cam.y)*.15;const rt=headUp?-car.h:0;let dr=rt-cam.r;dr=Math.atan2(Math.sin(dr),Math.cos(dr));cam.r+=dr*.05;Z+=(ZT-Z)*.1;
   let done=0;for(let i=1;i<=car.i;i++)done+=Math.hypot(ROUTE[i][0]-ROUTE[i-1][0],ROUTE[i][1]-ROUTE[i-1][1]);const rem=Math.max(0,LEN-done)/1000;$("km").textContent=rem.toFixed(1)+" km";$("eta").innerHTML=Math.max(1,Math.ceil(rem/32*60))+"<small>分</small>";$("spd").textContent=Math.round(car.v/6*3.6);
-  draw()}
+  if(MODE!=="holo"||now-(window.__ld||0)>31){window.__ld=now;draw()}}
  fc++;if(now-ft>1000){$("perf").textContent=`${fc} fps · ${(cv.width*cv.height/1e6).toFixed(2)} Mpx · 画像なし`;fc=0;ft=now}
  requestAnimationFrame(step)}
 addEventListener("resize",size);size();requestAnimationFrame(step);
 document.querySelectorAll(".ctl button[data-r]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".ctl button[data-r]").forEach(x=>x.classList.toggle("on",x===b));setRoute(b.dataset.r)});
-$("zi").onclick=()=>{ZT=Math.min(3,ZT*1.4)};$("zo").onclick=()=>{ZT=Math.max(.35,ZT/1.4)};$("sat").onclick=()=>{SAT=!SAT;$("sat").classList.toggle("on",SAT)};$("nu").onclick=()=>{headUp=!headUp;$("nu").textContent=headUp?"北を上":"進む向きを上";};
+$("zi").onclick=()=>{ZT=Math.min(3,ZT*1.4)};$("zo").onclick=()=>{ZT=Math.max(.35,ZT/1.4)};$("sat").onclick=()=>{MODE=MODE==="holo"?"line":MODE==="line"?"sat":"holo";SAT=MODE==="sat";$("sat").textContent={holo:"ホログラム",line:"線画",sat:"サテライト風"}[MODE]};$("nu").onclick=()=>{headUp=!headUp;$("nu").textContent=headUp?"北を上":"進む向きを上";};
 })();
 </script>
 </body></html>
