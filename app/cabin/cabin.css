@@ -1480,3 +1480,7 @@ html.lite .cab .spcap{bottom:70px;padding:10px 18px}html.lite .cab .spcap b{font
 
 /* 回送: スマホだけで迎え場所に止まって待っている間 (cabinDeadhead の idle) は、飾りの動きを止めて iPhone を冷ます。ゲストに見せる WELCOME の札 (#dhWbP) は動かしたまま */
 .cab .dh.idle *:not(#dhWbP):not(#dhWbP *),.cab .dh.idle *:not(#dhWbP):not(#dhWbP *)::before,.cab .dh.idle *:not(#dhWbP):not(#dhWbP *)::after{animation-play-state:paused!important}
+/* 超軽量（シネマ版）だけ: 地図の画像の代わりにホログラム地図 (components/cabin/cabinHoloMap.ts) を出すので、Leaflet の地図と回送の傾けた地図・飾りは隠す */
+html.cine .cab #lmap .leaflet-pane{visibility:hidden}
+html.cine .cab #dhMap{visibility:hidden}
+html.cine .cab .dhmap .dhgrid,html.cine .cab .dhmap .tint{display:none}
