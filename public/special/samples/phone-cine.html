@@ -70,7 +70,7 @@ button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff}
   <button data-s="1"><i>1</i>出発</button><button data-s="2"><i>2</i>ゲスト乗車</button><button data-s="3"><i>3</i>BOOST</button><button data-s="4"><i>4</i>到着</button><button data-s="0"><i>▶</i>通しで</button>
  </div>
 </div>
-<script src="hx/jv.js?v=1"></script>
+<script src="hx/jv.js?v=3"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -80,7 +80,7 @@ const A={};[["boot","/cabin/audio/fx/arr/boot.mp3"],["lock","/cabin/audio/fx/arr
 const play=k=>{try{const a=A[k];a.currentTime=0;a.play().catch(()=>{})}catch(e){}},stopAll=()=>Object.values(A).forEach(a=>{try{a.pause()}catch(e){}});
 const timers=[];const later=(ms,f)=>timers.push(setTimeout(f,ms));const clear=()=>{while(timers.length)clearTimeout(timers.pop())};
 const now=()=>performance.now()/1000,ease=u=>u<=0?0:u>=1?1:1-Math.pow(1-u,3);
-let S={cam:null,xray:0,mech:false,morph:0,speed:null,seat:()=>null,over:null,tick:null};
+let S={cam:null,xray:0,mech:false,morph:0,speed:null,seat:()=>null,over:null,tick:null,ex:null};
 // 星
 (()=>{let h="",sd=5;const r=()=>(sd=(sd*9301+49297)%233280)/233280;for(let i=0;i<60;i++)h+=`<i style="left:${r()*100}%;top:${r()*100}%;opacity:${(.2+r()*.6).toFixed(2)}"></i>`;$("stars").innerHTML=h;
  let w="";for(let i=0;i<18;i++)w+=`<i style="top:${(i*5.3+3)%100}%;animation-delay:-${(i*.137%1*.7).toFixed(2)}s;opacity:${.3+(i%3)*.2}"></i>`;$("warp").innerHTML=w})();
@@ -98,17 +98,22 @@ function trails(g,P,t){g.save();g.globalCompositeOperation="lighter";
  [[.78,-.3],[-.78,-.3],[.7,.25],[-.7,.25],[0,.55]].forEach(([y,z],i)=>{const a=P(-2.25,y,z),b=P(-2.25-3.4,y,z),gr=g.createLinearGradient(a[0],a[1],b[0],b[1]),c=i<2?"255,70,90":"95,227,255";gr.addColorStop(0,`rgba(${c},.95)`);gr.addColorStop(1,`rgba(${c},0)`);g.strokeStyle=gr;g.lineWidth=i<2?4:2;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
  for(let i=0;i<26;i++){const ph=((t*2.4+i*.137)%1),y=((i*.618)%1)*4-2,z=((i*.382)%1)*1.6-.6,x=3.5-ph*9,a=P(x,y*1.4,z),b=P(x-1.3,y*1.4,z);g.strokeStyle=`rgba(95,227,255,${.38*Math.sin(ph*3.14)})`;g.lineWidth=1.2;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
  g.restore()}
-function reset(){clear();stopAll();S={cam:null,xray:0,mech:false,morph:0,speed:null,seat:()=>null,over:null,tick:null};big("");cap("");clrLog();spd(false);$("warp").classList.remove("on");$("route").classList.remove("on");$("qr").classList.remove("on");$("stage").classList.add("cine")}
+function reset(){clear();stopAll();S={cam:null,xray:0,mech:false,morph:0,speed:null,seat:()=>null,over:null,tick:null,ex:null};big("");cap("");clrLog();spd(false);$("warp").classList.remove("on");$("route").classList.remove("on");$("qr").classList.remove("on");$("stage").classList.add("cine")}
 const PAX=[2,4];
 const SC={
- 1:{len:15000,run(){HD("BOOT SEQUENCE","UNIT 01 · 出発");S.cam={yaw:0,pitch:.18,zoom:1.02,cy:.56};S.morph=1.4;play("boot");
+ 1:{len:27000,run(){HD("BOOT SEQUENCE","UNIT 01 · 出発");S.cam={yaw:0,pitch:.18,zoom:1.02,cy:.56};S.morph=1.4;play("boot");
    const t0=now();S.tick=()=>{const e=now()-t0;S.morph=e<.4?1.4:1.4*(1-ease((e-.4)/3.2))};
    ["> POWER UNIT ........","> HYBRID SYSTEM .....","> NAVIGATION ........","> ASTRAEA LINK ......"].forEach((s,i)=>later(500+i*700,()=>log(s+" OK",true)));
    later(3700,()=>{play("lock");fx("flash");big("UNIT 01 ONLINE","COROLLA TOURING · READY")});
-   later(5400,()=>{S.mech=true;play("scan");fx("scan");big("")});
-   later(6600,()=>{play("route");clrLog();$("route").classList.add("on");big("ROUTE LOCKED","CRANE NEST → RINKU TOWN","am");play("v_go");cap("正在前往临空城站，预计 8 分钟后到达。","Heading to Rinku Town Station. About 8 minutes.")});
-   later(10200,()=>{big("");S.cam={yaw:.5,pitch:.12,zoom:1.04,cy:.56};const t1=now();S.speed=()=>Math.min(48,(now()-t1)*9);spd(true)});
-   later(13500,()=>{big("LAUNCH","出发 · DEPARTURE")})}},
+   // 分解して点検 → 組み直す
+   later(5600,()=>{S.tick=null;S.morph=0;big("VEHICLE INSPECTION","分解点検 · 车辆检查");play("split");S.ex={k:1,hi:-1};S.cam={yaw:.75,pitch:.32,zoom:.72,cy:.56};clrLog()});
+   const CK=[[7600,2,"HEADLIGHTS",{yaw:.25,pitch:.22,zoom:.76}],[9600,4,"TIRES · BRAKES",{yaw:1.25,pitch:.2,zoom:.74}],[11600,0,"BODY FRAME",{yaw:1.9,pitch:.42,zoom:.72}],[13600,5,"CABIN · SEATS",{yaw:2.6,pitch:.75,zoom:.68}],[15600,3,"TAIL LIGHTS",{yaw:3.05,pitch:.22,zoom:.76}]];
+   CK.forEach(([ms,hi,nm,cm])=>{later(ms,()=>{big("");S.ex={k:1,hi};S.cam=Object.assign({cy:.56},cm);play("scan");fx("scan");log("> "+(nm+" ..................").slice(0,20)+" CHECK")});later(ms+1300,()=>{play("lock");const L=$("log").lastChild;if(L){L.textContent=L.textContent.replace("CHECK","OK");L.className="ok"}})});
+   later(17600,()=>{S.ex={k:0,hi:-1};S.cam={yaw:0,pitch:.18,zoom:1.02,cy:.56};play("welcome");big("ALL SYSTEMS GO","点検完了 · 检查完毕","gr")});
+   later(19600,()=>{fx("flash");S.mech=true;big("")});
+   later(20200,()=>{play("route");clrLog();$("route").classList.add("on");big("ROUTE LOCKED","CRANE NEST → RINKU TOWN","am");play("v_go");cap("正在前往临空城站，预计 8 分钟后到达。","Heading to Rinku Town Station. About 8 minutes.")});
+   later(23400,()=>{big("");S.cam={yaw:.5,pitch:.12,zoom:1.04,cy:.56};const t1=now();S.speed=()=>Math.min(48,(now()-t1)*9);spd(true)});
+   later(25800,()=>{big("LAUNCH","出发 · DEPARTURE")})}},
  2:{len:15000,run(){HD("BOARDING","GUEST · SEATBELT CHECK");S.cam={yaw:3.15,pitch:.55,zoom:.95,cy:.6};S.xray=1;play("scan");fx("scan");
    const t0=now();S.seat=(k,t)=>{const e=now()-t0;if(k===0)return[170,220,255,.5];if(!PAX.includes(k))return[90,120,150,.12];return e<1.5?[130,190,230,.3]:e<7?[255,140+40*(.5+.5*Math.sin(t*5.6))|0,40,1.5+.8*Math.sin(t*5.6)]:[120,235,255,1.3]};
    later(1500,()=>{log("> PASSENGERS ........ 2");log("> SEAT 2 · SEAT 4 ... DETECTED",true)});
@@ -140,10 +145,10 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{$("tap").rem
 $("tap").onclick=()=>{$("tap").style.display="none";go(0)};
 // 車
 const cv=$("cv");
-JVCAR.mount(cv,{w:W,h:H,sc:PORT?108:132,src:"/kops/jvcar-c36.bin?v=1",lite:()=>true,noui:true,noscan:false,
+JVCAR.mount(cv,{w:W,h:H,sc:PORT?108:132,src:"/kops/jvcar-c36.bin?v=1",lite:()=>/[?&]sparse=1/.test(location.search),noui:true,noscan:false,glow:!/[?&]glow=0/.test(location.search),
  cam:()=>S.cam,xray:()=>S.xray,mech:()=>S.mech,morph:()=>{if(S.tick)S.tick();return S.morph},dim:()=>.88,
  speed:()=>{if(S.speed){const v=S.speed();$("spd").textContent=Math.round(v);return v}return null},
- seatCol:(k,t)=>S.seat(k,t),over:(g,pj,t)=>{if(S.over)S.over(g,pj,t)}});
+ explode:()=>S.ex,seatCol:(k,t)=>S.seat(k,t),over:(g,pj,t)=>{if(S.over)S.over(g,pj,t)}});
 function fit(){const r=$("stage").getBoundingClientRect(),k=Math.min(r.width/W,r.height*.86/H);cv.style.width=W*k+"px";cv.style.height=H*k+"px"}addEventListener("resize",fit);fit();
 // 軽さの表示 (コマ数と画面の大きさ)
 let fc=0,ft=performance.now();(function f(t){fc++;if(t-ft>1000){$("perf").textContent=`${fc} fps · ${(W*H/1e6).toFixed(2)} Mpx · 3D なし`;fc=0;ft=t}requestAnimationFrame(f)})(performance.now());
