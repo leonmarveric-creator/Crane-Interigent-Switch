@@ -70,7 +70,7 @@ button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff}
   <button data-s="1"><i>1</i>出発</button><button data-s="2"><i>2</i>ゲスト乗車</button><button data-s="3"><i>3</i>BOOST</button><button data-s="4"><i>4</i>到着</button><button data-s="0"><i>▶</i>通しで</button>
  </div>
 </div>
-<script src="hx/jv.js?v=3"></script>
+<script src="hx/jv.js?v=4"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -145,7 +145,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{$("tap").rem
 $("tap").onclick=()=>{$("tap").style.display="none";go(0)};
 // 車
 const cv=$("cv");
-JVCAR.mount(cv,{w:W,h:H,sc:PORT?108:132,src:"/kops/jvcar-c36.bin?v=1",lite:()=>/[?&]sparse=1/.test(location.search),noui:true,noscan:false,glow:!/[?&]glow=0/.test(location.search),
+JVCAR.mount(cv,{w:W,h:H,sc:PORT?108:132,src:"/kops/jvcar-c36.bin?v=1",lite:()=>/[?&]sparse=1/.test(location.search),noui:true,noscan:false,glow:!/[?&]glow=0/.test(location.search),wire:!/[?&]wire=0/.test(location.search),
  cam:()=>S.cam,xray:()=>S.xray,mech:()=>S.mech,morph:()=>{if(S.tick)S.tick();return S.morph},dim:()=>.88,
  speed:()=>{if(S.speed){const v=S.speed();$("spd").textContent=Math.round(v);return v}return null},
  explode:()=>S.ex,seatCol:(k,t)=>S.seat(k,t),over:(g,pj,t)=>{if(S.over)S.over(g,pj,t)}});
