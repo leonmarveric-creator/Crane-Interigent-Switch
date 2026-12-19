@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>シネマ版 その2</title>
+<style>
+:root{--cy:95,227,255;--am:255,170,60;--gr:120,255,180;--rd:255,80,100}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#010409;color:#e6f6ff;font-family:-apple-system,"Hiragino Sans","PingFang SC",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+.stage{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 58%,rgba(18,70,110,.38),transparent 68%),#010409}
+.stage canvas{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%)}
+/* 星と流れる線 (CSS だけ) */
+.stars{position:absolute;inset:0;opacity:.7}.stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#bfefff}
+.warp{position:absolute;inset:0;opacity:0;transition:opacity .8s}.warp.on{opacity:1}
+.warp i{position:absolute;height:1px;width:120px;background:linear-gradient(90deg,transparent,rgba(var(--cy),.9));animation:wp .7s linear infinite}
+@keyframes wp{from{transform:translateX(110vw)}to{transform:translateX(-140px)}}
+/* 映画の黒帯 */
+.bar{position:absolute;left:0;right:0;height:0;background:#000;z-index:6;transition:height .9s cubic-bezier(.6,0,.2,1)}.bar.t{top:0}.bar.b{bottom:0}.cine .bar{height:7%}
+/* HUD */
+.hud{position:absolute;pointer-events:none;z-index:4;font-family:ui-monospace,Menlo,monospace}
+.cor{position:absolute;width:26px;height:26px;border:0 solid rgba(var(--cy),.7);z-index:4}
+.cor.a{left:10px;top:10px;border-width:2px 0 0 2px}.cor.b{right:10px;top:10px;border-width:2px 2px 0 0}.cor.c{left:10px;bottom:10px;border-width:0 0 2px 2px}.cor.d{right:10px;bottom:10px;border-width:0 2px 2px 0}
+.tl{left:18px;top:calc(7% + 12px)}.tl .t{font-size:15px;font-weight:700;letter-spacing:.22em;color:rgb(var(--cy));text-shadow:0 0 12px rgba(var(--cy),.8)}.tl .s{font-size:10.5px;letter-spacing:.16em;color:rgba(var(--cy),.65);margin-top:3px}
+.spd{right:18px;top:calc(7% + 6px);text-align:right;opacity:0;transition:opacity .5s}.spd.on{opacity:1}.spd b{font-size:46px;color:#fff;text-shadow:0 0 18px rgba(var(--cy),.9)}.spd small{display:block;font-size:10px;letter-spacing:.24em;color:rgba(var(--cy),.75)}
+.ring{position:absolute;left:50%;top:52%;width:min(86vw,420px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:1;opacity:.55}
+.ring svg{width:100%;height:100%}.r1{transform-origin:50% 50%;animation:rot 26s linear infinite}.r2{transform-origin:50% 50%;animation:rot 14s linear infinite reverse}
+@keyframes rot{to{transform:rotate(360deg)}}
+.big{left:0;right:0;top:calc(7% + 58px);text-align:center;opacity:0;transform:translateY(8px);transition:opacity .6s,transform .6s}
+.big.on{opacity:1;transform:none}.big b{display:block;font-size:27px;letter-spacing:.2em;color:#fff;text-shadow:0 0 22px rgba(var(--cy),.95)}.big small{display:block;margin-top:8px;font-size:11px;letter-spacing:.3em;color:rgb(var(--cy))}
+.big.am b{text-shadow:0 0 22px rgba(var(--am),.95)}.big.am small{color:rgb(var(--am))}.big.gr b{text-shadow:0 0 22px rgba(var(--gr),.95)}.big.gr small{color:rgb(var(--gr))}
+.log{left:18px;bottom:calc(7% + 74px);font-size:10.5px;line-height:1.6;color:rgba(var(--cy),.8);min-height:70px}
+.log div{white-space:nowrap;animation:fi .3s ease-out}.log .ok{color:rgb(var(--gr))}
+@keyframes fi{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.cap{left:14px;right:14px;bottom:calc(7% + 10px);text-align:center;font-family:-apple-system,"PingFang SC",sans-serif;opacity:0;transition:opacity .4s}
+.cap.on{opacity:1}.cap .z{font-size:16px;line-height:1.5;color:#fff;text-shadow:0 1px 8px #000}.cap .e{font-size:11px;color:rgba(230,246,255,.7);margin-top:2px}
+.scan{position:absolute;left:0;right:0;height:2px;top:-4px;z-index:3;background:linear-gradient(90deg,transparent,rgba(var(--cy),.9),transparent);box-shadow:0 0 14px rgba(var(--cy),.8);opacity:0}
+.scan.go{animation:sc 1.8s ease-in-out}@keyframes sc{0%{top:8%;opacity:0}10%{opacity:1}90%{opacity:1}100%{top:92%;opacity:0}}
+.flash{position:absolute;inset:0;z-index:5;background:radial-gradient(circle at 50% 52%,rgba(var(--cy),.5),transparent 60%);opacity:0;pointer-events:none}
+.flash.go{animation:fl .9s ease-out}@keyframes fl{0%{opacity:1}100%{opacity:0}}
+.route{left:50%;bottom:calc(7% + 64px);transform:translateX(-50%);width:min(80vw,380px);opacity:0;transition:opacity .6s}.route.on{opacity:1}
+.route path.d{stroke-dasharray:420;stroke-dashoffset:420;transition:stroke-dashoffset 3s ease-out}.route.on path.d{stroke-dashoffset:0}
+.qr{right:16px;bottom:calc(7% + 74px);width:96px;padding:7px;border-radius:10px;background:rgba(6,20,34,.85);border:1px solid rgba(var(--cy),.6);text-align:center;font-size:9px;letter-spacing:.1em;color:rgb(var(--cy));opacity:0;transform:translateX(30px);transition:.6s}
+.qr.on{opacity:1;transform:none}.qr svg{width:80px;height:80px;background:#fff;border-radius:4px;display:block;margin:0 auto 4px}
+.perf{right:14px;bottom:6px;font-size:9px;color:rgba(var(--gr),.7);z-index:7}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 0 10px}
+button{font:inherit;color:inherit;background:rgba(var(--cy),.06);border:1px solid rgba(var(--cy),.3);border-radius:10px;padding:8px 2px;font-size:12px;line-height:1.25}
+button i{display:block;font-style:normal;font:600 15px ui-monospace,Menlo,monospace;color:rgb(var(--cy))}
+button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff}
+.tap{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(1,4,9,.8);font-size:15px;letter-spacing:.1em;color:rgb(var(--cy))}
+</style></head><body>
+<style>
+.wifi{left:50%;top:50%;transform:translate(-50%,-40%) scale(.96);width:min(78vw,300px);padding:16px;border-radius:16px;background:rgba(4,16,28,.9);border:1px solid rgba(var(--cy),.6);box-shadow:0 0 30px rgba(var(--cy),.25);text-align:center;opacity:0;transition:.7s;z-index:5}
+.wifi.on{opacity:1;transform:translate(-50%,-50%) scale(1)}.wifi svg{width:150px;height:150px;background:#fff;border-radius:8px;padding:6px;display:block;margin:8px auto}
+.wifi b{display:block;font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:rgb(var(--cy))}.wifi .z{font-size:14px;color:#fff;margin-top:6px}.wifi .e{font-size:10.5px;color:rgba(230,246,255,.65);margin-top:2px}
+.board{left:50%;top:calc(7% + 120px);transform:translateX(-50%);width:min(84vw,330px);border:1px solid rgba(var(--am),.55);border-radius:10px;background:rgba(20,12,2,.6);padding:8px 12px;font-size:11px;letter-spacing:.08em;opacity:0;transition:.6s}
+.board.on{opacity:1}.board .r{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed rgba(var(--am),.25)}.board .r:last-child{border:0}.board .k{color:rgba(var(--am),.8)}.board .v{color:#fff}.board .v.ok{color:rgb(var(--gr))}
+.dist{left:0;right:0;top:calc(7% + 118px);text-align:center;font-size:12px;letter-spacing:.2em;color:rgb(var(--am));opacity:0;transition:.5s}.dist.on{opacity:1}.dist b{font-size:30px;color:#fff;letter-spacing:.06em;text-shadow:0 0 14px rgba(var(--am),.8)}
+</style>
+<div class="app">
+ <div class="stage" id="stage">
+  <div class="stars" id="stars"></div>
+  <canvas id="cv"></canvas>
+  <div class="scan" id="scan"></div><div class="flash" id="flash"></div>
+  <div class="cor a"></div><div class="cor b"></div><div class="cor c"></div><div class="cor d"></div>
+  <div class="hud tl"><div class="t" id="ttl">ASTRAEA</div><div class="s" id="sub"></div></div>
+  <div class="hud big" id="big"><b id="bigT"></b><small id="bigS"></small></div>
+  <div class="hud dist" id="dist"><b id="km">0</b> KM</div>
+  <div class="hud board" id="board"></div>
+  <div class="hud log" id="log"></div>
+  <div class="hud wifi" id="wifi"><b>CRANE NEST · Wi-Fi</b><svg id="qrs" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg><div class="z">扫描后，到达时会自动连接</div><div class="e">Scan now — connects automatically on arrival</div></div>
+  <div class="hud cap" id="cap"><div class="z" id="capZ"></div><div class="e" id="capE"></div></div>
+  <div class="hud perf" id="perf"></div>
+  <div class="bar t"></div><div class="bar b"></div>
+  <div class="tap" id="tap">▶ タップして開始（音が出ます）</div>
+ </div>
+ <div class="tabs">
+  <button data-s="5"><i>5</i>スターリンク</button><button data-s="6"><i>6</i>登録完了</button><button data-s="7"><i>7</i>部屋紹介</button><button data-s="8"><i>8</i>お迎え到着</button><button data-s="0"><i>▶</i>通しで</button>
+ </div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const PORT=innerHeight>innerWidth*1.1,W=PORT?520:760,H=PORT?560:480;
+const A={};[["boot","/cabin/audio/fx/arr/boot.mp3"],["lock","/cabin/audio/fx/arr/lock.mp3"],["scan","/cabin/audio/fx/arr/scan.mp3"],["route","/cabin/audio/fx/arr/route.mp3"],["room","/cabin/audio/fx/arr/room.mp3"],["welcome","/cabin/audio/fx/arr/welcome.mp3"],["split","/cabin/audio/fx/arr/split.mp3"],["online","/cabin/audio/fx/online.mp3"]].forEach(([k,u])=>{const a=new Audio(u);a.preload="auto";A[k]=a});
+const play=k=>{try{const a=A[k];a.currentTime=0;a.play().catch(()=>{})}catch(e){}},stopAll=()=>Object.values(A).forEach(a=>{try{a.pause()}catch(e){}});
+const timers=[];const later=(ms,f)=>timers.push(setTimeout(f,ms));const clear=()=>{while(timers.length)clearTimeout(timers.pop())};
+const now=()=>performance.now()/1000,ease=u=>u<=0?0:u>=1?1:1-Math.pow(1-u,3),cl=u=>u<0?0:u>1?1:u,R=Math.PI/180;
+(()=>{let h="",sd=5;const r=()=>(sd=(sd*9301+49297)%233280)/233280;for(let i=0;i<60;i++)h+=`<i style="left:${r()*100}%;top:${r()*100}%;opacity:${(.2+r()*.6).toFixed(2)}"></i>`;$("stars").innerHTML=h})();
+(()=>{let s="",sd=11;const r=()=>(sd=(sd*9301+49297)%233280)/233280;const f=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`;s+=f(0,0)+f(22,0)+f(0,22);for(let y=0;y<29;y++)for(let x=0;x<29;x++){if((x<8&&y<8)||(x>20&&y<8)||(x<8&&y>20))continue;if(r()<.45)s+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}$("qrs").innerHTML=s})();
+const big=(t,s,c)=>{$("bigT").textContent=t||"";$("bigS").textContent=s||"";$("big").className="hud big"+(t?" on":"")+(c?" "+c:"")};
+const HD=(t,s)=>{$("ttl").textContent=t;$("sub").textContent=s};
+const cap=(z,e)=>{$("capZ").textContent=z||"";$("capE").textContent=e||"";$("cap").classList.toggle("on",!!z)};
+const log=(s,ok)=>{const d=document.createElement("div");d.textContent=s;if(ok)d.className="ok";const L=$("log");L.appendChild(d);while(L.children.length>5)L.firstChild.remove()};
+const fx=id=>{const e=$(id);e.classList.remove("go");void e.offsetWidth;e.classList.add("go")};
+
+// ---------- 地球 (線だけ): 国境線のデータ (約 8 千点) を毎回まわして描くだけ ----------
+const dec=b64=>{const s=atob(b64.trim()),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);const a=new Int16Array(u.buffer),Rr=[];let i=0;while(i<a.length){if(a[i]===32767){const n=a[i+1],r=new Float32Array(n*2);i+=2;for(let k=0;k<n;k++,i+=2){r[k*2]=a[i]/100*R;r[k*2+1]=a[i+1]/100*R}Rr.push(r)}else i++}return Rr};
+let WORLD=[],CN=[];fetch("hx/world.txt?v=1").then(r=>r.text()).then(t=>{WORLD=dec(t)}).catch(()=>{});
+fetch("/cabin/air/geo/c-C.json").then(r=>r.json()).then(j=>{if(j.CN)CN=dec(j.CN)}).catch(()=>{});
+const HOME=[135.3226*R,34.383*R],TJ=[117.2*R,39.13*R];
+const G={lon:0,lat:0,tl:0,ta:0,r:0,tr:0,cx:W/2,cy:H*.52,arc:0,sat:0,beam:0,cn:0,burst:0,bt:0};
+function proj(lon,lat){const cl=Math.cos(lat),dl=lon-G.lon,x=cl*Math.sin(dl),y=Math.cos(G.lat)*Math.sin(lat)-Math.sin(G.lat)*cl*Math.cos(dl),z=Math.sin(G.lat)*Math.sin(lat)+Math.cos(G.lat)*cl*Math.cos(dl);return[G.cx+x*G.r,G.cy-y*G.r,z]}
+function polys(g,P,col,lw){g.strokeStyle=col;g.lineWidth=lw;g.beginPath();for(const p of P){let pen=false;for(let k=0;k<p.length;k+=2){const q=proj(p[k],p[k+1]);if(q[2]>0){if(pen)g.lineTo(q[0],q[1]);else{g.moveTo(q[0],q[1]);pen=true}}else pen=false}}g.stroke()}
+function slerp(a,b,u){const v=([lo,la])=>[Math.cos(la)*Math.cos(lo),Math.cos(la)*Math.sin(lo),Math.sin(la)],A_=v(a),B=v(b),d=Math.acos(Math.min(1,A_[0]*B[0]+A_[1]*B[1]+A_[2]*B[2])),s=Math.sin(d),p=A_.map((x,i)=>(Math.sin((1-u)*d)*x+Math.sin(u*d)*B[i])/s),h=1+.18*Math.sin(u*Math.PI);return[Math.atan2(p[1],p[0]),Math.asin(p[2]),h]}
+function globe(g,t){G.lon+=(G.tl-G.lon)*.03;G.lat+=(G.ta-G.lat)*.03;G.r+=(G.tr-G.r)*.05;if(G.r<2)return;
+ const gr=g.createRadialGradient(G.cx,G.cy,G.r*.2,G.cx,G.cy,G.r*1.15);gr.addColorStop(0,"rgba(20,70,110,.35)");gr.addColorStop(.85,"rgba(10,40,70,.2)");gr.addColorStop(1,"rgba(95,227,255,0)");g.fillStyle=gr;g.beginPath();g.arc(G.cx,G.cy,G.r*1.15,0,7);g.fill();
+ g.strokeStyle="rgba(95,227,255,.55)";g.lineWidth=1.4;g.beginPath();g.arc(G.cx,G.cy,G.r,0,7);g.stroke();
+ // 経線・緯線
+ g.strokeStyle="rgba(95,227,255,.10)";g.lineWidth=.8;g.beginPath();for(let lo=-180;lo<180;lo+=20){let pen=false;for(let la=-80;la<=80;la+=5){const q=proj(lo*R,la*R);if(q[2]>0){pen?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);pen=true}else pen=false}}for(let la=-60;la<=60;la+=20){let pen=false;for(let lo=-180;lo<=180;lo+=5){const q=proj(lo*R,la*R);if(q[2]>0){pen?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);pen=true}else pen=false}}g.stroke();
+ polys(g,WORLD,"rgba(95,227,255,.62)",1);
+ if(G.cn>0&&CN.length){polys(g,CN,`rgba(255,179,71,${.9*G.cn})`,1.8)}
+ // 泉佐野の点
+ const h=proj(HOME[0],HOME[1]);if(h[2]>0){const p=.5+.5*Math.sin(t*4);g.fillStyle="rgb(120,255,180)";g.beginPath();g.arc(h[0],h[1],3.5,0,7);g.fill();g.strokeStyle=`rgba(120,255,180,${1-p})`;g.lineWidth=1.5;g.beginPath();g.arc(h[0],h[1],4+p*14,0,7);g.stroke()}
+ // 衛星の軌道 (スターリンク)
+ if(G.sat>0){for(let o=0;o<3;o++){const inc=(53+o*7)*R,ph=o*2.1;g.strokeStyle=`rgba(95,227,255,${.22*G.sat})`;g.lineWidth=1;g.beginPath();let first=true;const pts=[];for(let k=0;k<=72;k++){const a=k/72*6.283;const lo=Math.atan2(Math.sin(a)*Math.cos(inc),Math.cos(a))+ph,la=Math.asin(Math.sin(a)*Math.sin(inc));pts.push([lo,la])}
+   for(const[lo,la]of pts){const q=projH(lo,la,1.12);if(q[2]>-.15){first?g.moveTo(q[0],q[1]):g.lineTo(q[0],q[1]);first=false}else first=true}g.stroke();
+   for(let s=0;s<5;s++){const a=t*.25+s*1.256+o;const lo=Math.atan2(Math.sin(a)*Math.cos(inc),Math.cos(a))+ph,la=Math.asin(Math.sin(a)*Math.sin(inc)),q=projH(lo,la,1.12);if(q[2]>-.15){g.fillStyle=`rgba(220,250,255,${G.sat})`;g.fillRect(q[0]-2,q[1]-2,4,4)}}}
+  if(G.beam>0&&h[2]>0){const s=projH(HOME[0]+.25,HOME[1]+.2,1.12);const n=Math.floor(t*6)%2;g.strokeStyle=`rgba(120,255,180,${G.beam*(.6+.4*n)})`;g.lineWidth=2;g.setLineDash([6,5]);g.lineDashOffset=-t*40;g.beginPath();g.moveTo(s[0],s[1]);g.lineTo(h[0],h[1]);g.stroke();g.setLineDash([]);g.fillStyle="#fff";g.beginPath();g.arc(s[0],s[1],4,0,7);g.fill()}}
+ // 弧 (ゲストの国 → 日本)
+ if(G.arc>0){g.strokeStyle="rgba(255,179,71,.9)";g.lineWidth=2.2;g.beginPath();let first=true,last=null;const N=60,u1=G.arc;for(let k=0;k<=N;k++){const u=k/N*u1,p=slerp(TJ,HOME,u),q=projH(p[0],p[1],p[2]);if(q[2]>0){first?g.moveTo(q[0],q[1]):g.lineTo(q[0],q[1]);first=false;last=q}}g.stroke();
+  if(last&&G.arc<1){g.fillStyle="#fff";g.beginPath();g.arc(last[0],last[1],4,0,7);g.fill()}const o=proj(TJ[0],TJ[1]);if(o[2]>0){g.fillStyle="rgb(255,179,71)";g.beginPath();g.arc(o[0],o[1],3.5,0,7);g.fill()}}
+ // 着いたときに光の粒がはじける
+ if(G.burst>0){const e=t-G.bt;if(e<2.2){for(let i=0;i<40;i++){const a=i/40*6.283,d=e*90*(.6+.4*((i*.618)%1));g.fillStyle=`rgba(${i%3?"255,210,140":"120,255,180"},${1-e/2.2})`;g.fillRect(h[0]+Math.cos(a)*d-1.5,h[1]+Math.sin(a)*d-1.5,3,3)}}else G.burst=0}}
+function projH(lon,lat,hh){const q=proj(lon,lat);return[G.cx+(q[0]-G.cx)*hh,G.cy+(q[1]-G.cy)*hh,q[2]]}
+
+// ---------- 建物 (線だけ): Crane Nest 1F 春・リビング / 2F 夏・秋・冬 ----------
+const B={on:0,yaw:.6,ty:.6,draw:0,room:null,rt:0};
+const ROOMS={spring:{f:0,x:[0,5],y:[0,4],n:"春 · SPRING"},living:{f:0,x:[0,5],y:[4,8],n:"LIVING"},summer:{f:1,x:[0,5],y:[0,2.7],n:"夏 · SUMMER"},autumn:{f:1,x:[0,5],y:[2.7,5.4],n:"秋 · AUTUMN"},winter:{f:1,x:[0,5],y:[5.4,8],n:"冬 · WINTER"}};
+function bproj(x,y,z){x-=2.5;y-=4;z-=2.6;const c=Math.cos(B.yaw),s=Math.sin(B.yaw),xr=x*c-y*s,yr=x*s+y*c,P=.5,y2=yr*Math.cos(P)-z*Math.sin(P),z2=yr*Math.sin(P)+z*Math.cos(P),k=22/(22+y2),S=25;return[W/2+xr*k*S,H*.56-z2*k*S]}
+function bbox(g,x0,x1,y0,y1,z0,z1,u){const E=[[[x0,y0,z0],[x1,y0,z0]],[[x1,y0,z0],[x1,y1,z0]],[[x1,y1,z0],[x0,y1,z0]],[[x0,y1,z0],[x0,y0,z0]],[[x0,y0,z1],[x1,y0,z1]],[[x1,y0,z1],[x1,y1,z1]],[[x1,y1,z1],[x0,y1,z1]],[[x0,y1,z1],[x0,y0,z1]],[[x0,y0,z0],[x0,y0,z1]],[[x1,y0,z0],[x1,y0,z1]],[[x1,y1,z0],[x1,y1,z1]],[[x0,y1,z0],[x0,y1,z1]]];g.beginPath();E.forEach(([a,b],i)=>{const v=cl(u*12-i);if(v<=0)return;const p=bproj(...a),q=bproj(a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v,a[2]+(b[2]-a[2])*v);g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1])});g.stroke()}
+function building(g,t){if(!B.on)return;B.yaw+=(B.ty-B.yaw)*.02;B.ty+=.0015;const u=B.draw;
+ g.strokeStyle="rgba(95,227,255,.75)";g.lineWidth=1.3;bbox(g,0,5,0,8,0,2.6,cl(u*2));bbox(g,0,5,0,8,2.6,5.2,cl(u*2-.5));
+ // 屋根
+ const rf=cl(u*2-1);if(rf>0){g.strokeStyle=`rgba(95,227,255,${.7*rf})`;g.beginPath();[[0,0],[5,0],[5,8],[0,8]].forEach(([x,y])=>{const p=bproj(x,y,5.2),q=bproj(2.5,y,6.6);g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1])});const a=bproj(2.5,0,6.6),b=bproj(2.5,8,6.6);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ // 部屋の区切り
+ const dv=cl(u*2-1.2);if(dv>0){g.strokeStyle=`rgba(95,227,255,${.35*dv})`;g.lineWidth=1;for(const k in ROOMS){const r=ROOMS[k];bbox(g,r.x[0]+.1,r.x[1]-.1,r.y[0]+.1,r.y[1]-.1,r.f*2.6+.1,r.f*2.6+2.5,1)}}
+ // 予約の部屋を光らせる
+ if(B.room){const r=ROOMS[B.room],e=t-B.rt,a=cl(e/1.2),p=.75+.25*Math.sin(t*4);const z0=r.f*2.6+.1,z1=r.f*2.6+2.5;
+  g.fillStyle=`rgba(255,179,71,${.16*a*p})`;g.beginPath();[[r.x[0],r.y[0]],[r.x[1],r.y[0]],[r.x[1],r.y[1]],[r.x[0],r.y[1]]].forEach(([x,y],i)=>{const q=bproj(x,y,z0);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.fill();
+  g.strokeStyle=`rgba(255,179,71,${.95*a})`;g.lineWidth=2;bbox(g,r.x[0]+.1,r.x[1]-.1,r.y[0]+.1,r.y[1]-.1,z0,z1,1);
+  const c=bproj((r.x[0]+r.x[1])/2,(r.y[0]+r.y[1])/2,z1+.3);g.fillStyle=`rgba(255,179,71,${a})`;g.font="600 13px ui-monospace,Menlo,monospace";g.textAlign="center";g.fillText(r.n,c[0],c[1]-34);g.strokeStyle=`rgba(255,179,71,${.6*a})`;g.lineWidth=1;g.beginPath();g.moveTo(c[0],c[1]-28);g.lineTo(c[0],c[1]);g.stroke()}}
+
+// ---------- お迎え: レーダー ----------
+const RD={on:0,t0:0,lock:0};
+function radar(g,t){if(!RD.on)return;const cx=W/2,cy=H*.56,r=Math.min(W,H)*.36;g.strokeStyle="rgba(95,227,255,.3)";g.lineWidth=1;for(let i=1;i<=3;i++){g.beginPath();g.arc(cx,cy,r*i/3,0,7);g.stroke()}g.beginPath();g.moveTo(cx-r,cy);g.lineTo(cx+r,cy);g.moveTo(cx,cy-r);g.lineTo(cx,cy+r);g.stroke();
+ const a=t*1.6;const gr=g.createConicGradient?g.createConicGradient(a-1.2,cx,cy):null;if(gr){gr.addColorStop(0,"rgba(95,227,255,0)");gr.addColorStop(.19,"rgba(95,227,255,.28)");gr.addColorStop(.2,"rgba(95,227,255,0)");g.fillStyle=gr;g.beginPath();g.arc(cx,cy,r,0,7);g.fill()}
+ g.strokeStyle="rgba(95,227,255,.8)";g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.stroke();
+ // 道 (迎え先まで)
+ const P=[[-.9,.7],[-.5,.55],[-.3,.1],[.1,-.05],[.35,-.4],[.5,-.55]];g.strokeStyle="rgba(95,227,255,.85)";g.lineWidth=2.2;g.beginPath();P.forEach(([x,y],i)=>{const X=cx+x*r,Y=cy+y*r;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke();
+ const e=cl((t-RD.t0)/5),k=e*(P.length-1),i=Math.min(P.length-2,Math.floor(k)),f=k-i,X=cx+(P[i][0]+(P[i+1][0]-P[i][0])*f)*r,Y=cy+(P[i][1]+(P[i+1][1]-P[i][1])*f)*r;
+ const T=P[P.length-1],tx=cx+T[0]*r,ty=cy+T[1]*r,pl=.5+.5*Math.sin(t*5);g.strokeStyle=`rgba(255,179,71,${RD.lock?1:.7})`;g.lineWidth=2;g.beginPath();g.arc(tx,ty,10+(RD.lock?0:pl*6),0,7);g.stroke();if(RD.lock){g.beginPath();[[-18,0,-10,0],[10,0,18,0],[0,-18,0,-10],[0,10,0,18]].forEach(([a1,b1,a2,b2])=>{g.moveTo(tx+a1,ty+b1);g.lineTo(tx+a2,ty+b2)});g.stroke()}
+ g.fillStyle="#fff";g.beginPath();g.arc(X,Y,5,0,7);g.fill();g.strokeStyle="rgba(255,255,255,.5)";g.beginPath();g.arc(X,Y,9,0,7);g.stroke();
+ g.fillStyle="rgba(255,179,71,.95)";g.font="600 12px ui-monospace,Menlo,monospace";g.textAlign="left";g.fillText("KIX T1 · 4F",tx+16,ty-12)}
+
+// ---------- 描画 (1 枚のキャンバス + 軽い光のにじみ) ----------
+const cv=$("cv"),g=cv.getContext("2d");cv.width=W;cv.height=H;const BL=document.createElement("canvas");BL.width=W>>2;BL.height=H>>2;const BLG=BL.getContext("2d");
+function fit(){const r=$("stage").getBoundingClientRect(),k=Math.min(r.width/W,r.height*.86/H);cv.style.width=W*k+"px";cv.style.height=H*k+"px"}addEventListener("resize",fit);fit();
+let fc=0,ft=performance.now();
+(function loop(ts){const t=ts/1000;g.clearRect(0,0,W,H);globe(g,t);building(g,t);radar(g,t);
+ BLG.clearRect(0,0,BL.width,BL.height);BLG.drawImage(cv,0,0,BL.width,BL.height);g.save();g.globalCompositeOperation="lighter";g.globalAlpha=.35;g.drawImage(BL,-2,-2,W+4,H+4);g.globalAlpha=.15;g.drawImage(BL,-8,-8,W+16,H+16);g.restore();
+ fc++;if(ts-ft>1000){$("perf").textContent=`${fc} fps · ${(W*H/1e6).toFixed(2)} Mpx · 3D なし`;fc=0;ft=ts}requestAnimationFrame(loop)})(performance.now());
+
+function reset(){clear();stopAll();big("");cap("");$("log").innerHTML="";["wifi","board","dist"].forEach(k=>$(k).classList.remove("on"));Object.assign(G,{tr:0,sat:0,beam:0,arc:0,cn:0,burst:0});B.on=0;B.room=null;B.draw=0;RD.on=0;RD.lock=0;$("stage").classList.add("cine")}
+const SC={
+ 5:{len:19000,run(){HD("STARLINK","LOW EARTH ORBIT · 低轨卫星");G.lon=HOME[0]-1.2;G.lat=.2;G.tl=HOME[0];G.ta=HOME[1]*.8;G.r=0;G.tr=Math.min(W,H)*.36;play("boot");
+   later(1200,()=>{G.sat=1;play("scan");fx("scan");log("> SCANNING ORBIT ......")});
+   later(3000,()=>{log("> SATELLITE ......... ACQUIRED",true);play("lock")});
+   later(4200,()=>{G.beam=1;log("> LATENCY ........... 28 ms",true)});
+   later(5200,()=>{log("> DOWNLINK .......... 220 Mbps",true);play("online");fx("flash");big("LINK ESTABLISHED","STARLINK · 卫星连接成功","gr")});
+   later(7600,()=>{big("");cap("已连接星链卫星网络。请扫描二维码，到达后会自动连接 Wi-Fi。","Starlink connected. Scan the QR — Wi-Fi connects automatically when we arrive.")});
+   later(9000,()=>{G.tr=Math.min(W,H)*.2;$("log").innerHTML="";$("wifi").classList.add("on");play("route")})}},
+ 6:{len:18000,run(){HD("CHECK-IN COMPLETE","PASSPORT · 入住登记完成");G.lon=TJ[0];G.lat=TJ[1]*.7;G.tl=TJ[0];G.ta=TJ[1]*.7;G.r=0;G.tr=Math.min(W,H)*.38;play("boot");
+   later(800,()=>{log("> PASSPORT ×2 ........ VERIFIED",true);play("lock")});
+   later(1800,()=>{G.cn=1;play("scan");log("> ORIGIN ............ CHINA · 天津")});
+   later(3200,()=>{G.tl=(TJ[0]+HOME[0])/2;G.ta=(TJ[1]+HOME[1])/2*.8;play("route");const t0=now();$("dist").classList.add("on");const tk=()=>{const u=cl((now()-t0)/3.2);G.arc=ease(u);$("km").textContent=Math.round(1520*ease(u)).toLocaleString();if(u<1)requestAnimationFrame(tk)};tk()});
+   later(6600,()=>{G.burst=1;G.bt=performance.now()/1000;play("welcome");fx("flash");$("dist").classList.remove("on");big("WELCOME, LIN FAMILY","欢迎来到日本 · 从天津远道而来","am")});
+   later(9800,()=>{big("");cap("入住登记已完成。从天津一路过来辛苦了，欢迎来到 Crane Nest。","Check-in complete. All the way from Tianjin — welcome to Crane Nest.")})}},
+ 7:{len:17000,run(){HD("YOUR ROOM","CRANE NEST · 泉佐野");B.on=1;B.yaw=-.6;B.ty=.5;const t0=now();play("boot");const tk=()=>{B.draw=cl((now()-t0)/3);if(B.draw<1&&B.on)requestAnimationFrame(tk)};tk();
+   ["> 1F ................ BUILT","> 2F ................ BUILT","> ROOF ............... BUILT"].forEach((s,i)=>later(700+i*900,()=>log(s,true)));
+   later(3800,()=>{B.room="spring";B.rt=performance.now()/1000;play("room");fx("scan");big("ROOM 春 · SPRING","1F · 南向き · 朝の光","am");$("log").innerHTML=""});
+   later(5600,()=>log("> AIR CON ........... HEATING 22°C",true));later(6400,()=>log("> LIGHTS ............ READY",true));later(7200,()=>{log("> SMART LOCK ........ ARMED",true);play("lock")});
+   later(8200,()=>{big("");cap("您的房间是一楼的「春」。暖气已经打开，房间已为您准备好。","Your room is SPRING on the 1st floor. The heating is on and everything is ready.")});
+   later(13500,()=>{play("welcome");big("YOUR ROOM IS READY","房间已准备好","gr")})}},
+ 8:{len:16000,run(){HD("PICKUP","目的地 · 关西机场 T1");RD.on=1;RD.t0=performance.now()/1000;play("boot");
+   later(600,()=>{$("board").innerHTML='<div class="r"><span class="k">FLIGHT</span><span class="v">MU729 · 天津 → 关西</span></div><div class="r"><span class="k">STATUS</span><span class="v ok">LANDED 14:05</span></div><div class="r"><span class="k">GUEST</span><span class="v">LIN · 2 PAX</span></div>';$("board").classList.add("on");play("scan")});
+   later(2000,()=>log("> TERMINAL 1 · 4F ... DEPARTURES"));later(3200,()=>log("> ETA ............... 00:30"));
+   later(5200,()=>{RD.lock=1;play("lock");fx("flash");big("TARGET ARRIVED","已到达 · 关西机场 T1","am");log("> POSITION .......... LOCKED",true)});
+   later(8000,()=>{big("");cap("已到达关西机场第一航站楼四楼。正在等待客人。","Arrived at KIX Terminal 1, 4F. Standing by for the guest.")});
+   later(11500,()=>{cap("");big("STANDBY","待机中 · WAITING FOR GUEST")})}}
+};
+function go(n){reset();document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.s===n));
+ if(n===0){const ord=[5,6,7,8];let i=0;const nx=()=>{const k=ord[i];reset();document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.s===0));SC[k].run();i++;if(i<ord.length)later(SC[k].len,nx)};nx();return}
+ SC[n].run()}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{$("tap").style.display="none";go(+b.dataset.s)});
+$("tap").onclick=()=>{$("tap").style.display="none";go(0)};
+})();
+</script>
+</body></html>
