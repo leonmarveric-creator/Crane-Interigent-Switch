@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>線画の地図</title>
+<style>
+:root{--cy:95,227,255;--am:255,170,60;--gr:120,255,180}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#02070f;color:#e6f6ff;font-family:-apple-system,"Hiragino Sans","PingFang SC",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+.stage{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#02070f}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+.cor{position:absolute;width:24px;height:24px;border:0 solid rgba(var(--cy),.7);z-index:4}
+.cor.a{left:8px;top:8px;border-width:2px 0 0 2px}.cor.b{right:8px;top:8px;border-width:2px 2px 0 0}.cor.c{left:8px;bottom:8px;border-width:0 0 2px 2px}.cor.d{right:8px;bottom:8px;border-width:0 2px 2px 0}
+.hud{position:absolute;z-index:5;pointer-events:none}
+.top{left:12px;right:12px;top:12px;display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,rgba(3,12,24,.92),rgba(3,12,24,.72));border:1px solid rgba(var(--cy),.25)}
+.top .eta{font:700 34px ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 0 14px rgba(var(--cy),.7);line-height:1}.top .eta small{font-size:12px;color:rgba(var(--cy),.8);margin-left:3px}
+.top .k{font:600 10.5px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:rgb(var(--cy))}.top .to{font-size:15px;font-weight:600;margin-top:3px}.top .km{font:12px ui-monospace,Menlo,monospace;color:rgba(230,246,255,.7);margin-top:2px}
+.top .sp{flex:1}.top .spd{text-align:right;font:700 22px ui-monospace,Menlo,monospace}.top .spd small{display:block;font-size:9px;letter-spacing:.2em;color:rgba(var(--cy),.7)}
+.cap{left:12px;right:12px;bottom:64px;padding:10px 12px;border-radius:12px;background:rgba(3,12,24,.82);border:1px solid rgba(var(--cy),.2)}
+.cap .h{font:600 9.5px ui-monospace,Menlo,monospace;letter-spacing:.22em;color:rgb(var(--cy));margin-bottom:4px}.cap .z{font-size:14.5px;line-height:1.45}.cap .e{font-size:10.5px;color:rgba(230,246,255,.65);margin-top:2px}
+.btns{left:12px;right:12px;bottom:14px;display:flex;gap:8px;pointer-events:auto}
+.btns button{flex:1;font:600 12px -apple-system,sans-serif;color:#e6f6ff;padding:10px 4px;border-radius:12px;border:1px solid rgba(var(--cy),.35);background:rgba(3,12,24,.85)}
+.attr{right:12px;bottom:152px;font-size:8.5px;color:rgba(230,246,255,.45)}
+.perf{left:14px;bottom:152px;font:9px ui-monospace,Menlo,monospace;color:rgba(var(--gr),.75)}
+.ctl{display:flex;gap:6px;padding:8px 0 10px}.ctl button{flex:1;font:600 12px -apple-system,sans-serif;color:#e6f6ff;padding:9px 2px;border-radius:10px;border:1px solid rgba(var(--cy),.3);background:rgba(var(--cy),.06)}.ctl button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy))}
+</style></head><body>
+<div class="app">
+ <div class="stage" id="stage"><canvas id="cv"></canvas>
+  <div class="cor a"></div><div class="cor b"></div><div class="cor c"></div><div class="cor d"></div>
+  <div class="hud top"><div><div class="eta" id="eta">--<small>分</small></div></div><div><div class="k">ASTRAEA · EN ROUTE</div><div class="to" id="to">りんくうタウン駅 5番出口</div><div class="km" id="km">-- km</div></div><div class="sp"></div><div class="spd"><span id="spd">0</span><small>KM/H</small></div></div>
+  <div class="hud cap"><div class="h">ASTRAEA VOICE</div><div class="z">正在前往临空城站，预计 8 分钟后到达。</div><div class="e">Heading to Rinku Town Station. About 8 minutes.</div></div>
+  <div class="hud attr">出典：国土地理院ベクトルタイル</div><div class="hud perf" id="perf"></div>
+  <div class="hud btns"><button>▣ CHECK-IN</button><button>📶 Wi-Fi</button><button>♪ MUSIC</button></div>
+ </div>
+ <div class="ctl"><button data-r="rinku" class="on">りんくうへ</button><button data-r="hineno">日根野へ</button><button id="zi">＋</button><button id="zo">－</button><button id="nu">北を上</button></div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cv=$("cv"),g=cv.getContext("2d");let DPR=Math.min(2,devicePixelRatio||1),CW=0,CH=0;
+function size(){const r=cv.getBoundingClientRect();CW=r.width;CH=r.height;cv.width=Math.round(CW*DPR);cv.height=Math.round(CH*DPR);dirty=true}
+// ---- 地図のデータ (国土地理院ベクトルタイルから作った線: 水・建物・道路・線路)。1 回読むだけで、走っても増えない ----
+const ORD=["water","bld","r2","r1","r0","hw","rail"],M={};let RT={},ready=false,dirty=true;
+Promise.all([fetch("hx/map.bin?v=1").then(r=>r.arrayBuffer()),fetch("hx/routes.json?v=1").then(r=>r.json())]).then(([buf,rt])=>{
+ const dv=new DataView(buf);let o=4;for(const k of ORD){const n=dv.getUint32(o,true);o+=4;const L=[];for(let i=0;i<n;i++){const m=dv.getUint16(o,true);o+=2;const a=new Int16Array(m*2);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let j=0;j<m*2;j+=2){const x=dv.getInt16(o,true),y=dv.getInt16(o+2,true);o+=4;a[j]=x;a[j+1]=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}L.push({a,b:[x0,y0,x1,y1]})}M[k]=L}
+ RT=rt;setRoute("rinku");ready=true}).catch(e=>console.log(e));
+// ---- 見た目 ----
+const ST={water:{f:"rgba(14,52,86,.85)"},bld:{s:"rgba(95,227,255,.16)",f:"rgba(95,227,255,.045)",w:.8,minZ:.45},r2:{s:"rgba(120,175,210,.42)",w:1},r1:{s:"rgba(150,205,235,.62)",w:1.8},r0:{s:"rgba(170,225,255,.8)",w:2.6},hw:{s:"rgba(255,179,71,.75)",w:3},rail:{s:"rgba(230,240,255,.55)",w:1.4,dash:[5,4]}};
+// ---- カメラ (車について行く・進む向きを上に) ----
+let Z=.65,ZT=.65,headUp=true,cam={x:0,y:0,r:0};
+function view(x,y){const dx=x-cam.x,dy=y-cam.y,c=Math.cos(cam.r),s=Math.sin(cam.r);return[CW/2+(dx*c-dy*s)*Z,CH*.6+(dx*s+dy*c)*Z]}
+function draw(){g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle="#02070f";g.fillRect(0,0,CW,CH);
+ const R=Math.hypot(CW,CH)/Z*.75,bx0=cam.x-R,bx1=cam.x+R,by0=cam.y-R,by1=cam.y+R,c=Math.cos(cam.r),s=Math.sin(cam.r);
+ g.translate(CW/2,CH*.6);g.rotate(cam.r);g.scale(Z,Z);g.translate(-cam.x,-cam.y);g.lineJoin="round";g.lineCap="round";
+ for(const k of ORD){const L=M[k],st=ST[k];if(!L)continue;if(st.minZ&&Z<st.minZ)continue;g.beginPath();for(const p of L){const b=p.b;if(b[2]<bx0||b[0]>bx1||b[3]<by0||b[1]>by1)continue;const a=p.a;g.moveTo(a[0],a[1]);for(let j=2;j<a.length;j+=2)g.lineTo(a[j],a[j+1])}
+  if(st.f){g.fillStyle=st.f;g.fill()}if(st.s){g.strokeStyle=st.s;g.lineWidth=st.w/Z*(k==="bld"?1:Math.max(1,Z*.9));g.setLineDash(st.dash?st.dash.map(v=>v/Z):[]);g.stroke()}}
+ g.setLineDash([]);
+ // ルート (光る線)
+ if(ROUTE){const P=ROUTE;g.beginPath();g.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)g.lineTo(P[i][0],P[i][1]);g.strokeStyle="rgba(95,227,255,.22)";g.lineWidth=12/Z;g.stroke();g.strokeStyle="rgba(95,227,255,.95)";g.lineWidth=3.2/Z;g.stroke();
+  // 走ったところは暗く
+  g.beginPath();g.moveTo(P[0][0],P[0][1]);for(let i=1;i<=car.i;i++)g.lineTo(P[i][0],P[i][1]);g.lineTo(car.x,car.y);g.strokeStyle="rgba(40,70,90,.95)";g.lineWidth=3.6/Z;g.stroke()}
+ g.setTransform(DPR,0,0,DPR,0,0);
+ // 目的地と Crane Nest
+ const pin=(x,y,col,lab)=>{const q=view(x,y);g.fillStyle=col;g.beginPath();g.arc(q[0],q[1],5,0,7);g.fill();g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.arc(q[0],q[1],10+4*Math.sin(performance.now()/300),0,7);g.stroke();g.font="600 11px ui-monospace,Menlo,monospace";g.fillStyle=col;g.textAlign="center";g.fillText(lab,q[0],q[1]-16)};
+ if(ROUTE){const e=ROUTE[ROUTE.length-1];pin(e[0],e[1],"rgb(255,179,71)",DEST[rname].lab);pin(0,0,"rgb(120,255,180)","CRANE NEST")}
+ // 車 (いつも画面の同じ場所)
+ const q=view(car.x,car.y),hd=car.h+cam.r;g.save();g.translate(q[0],q[1]);g.rotate(hd);const pr=(performance.now()/1000)%1.6/1.6;g.strokeStyle=`rgba(95,227,255,${.6*(1-pr)})`;g.lineWidth=2;g.beginPath();g.arc(0,0,10+pr*26,0,7);g.stroke();
+ g.fillStyle="rgba(95,227,255,.25)";g.beginPath();g.arc(0,0,14,0,7);g.fill();g.fillStyle="#fff";g.beginPath();g.moveTo(0,-11);g.lineTo(8,8);g.lineTo(0,4);g.lineTo(-8,8);g.closePath();g.fill();g.restore()}
+// ---- 走るシミュレーション (本番は GPS) ----
+const DEST={rinku:{lab:"RINKU 5",to:"りんくうタウン駅 5番出口"},hineno:{lab:"HINENO",to:"日根野駅 東口"}};
+let ROUTE=null,rname="rinku",car={i:0,f:0,x:0,y:0,h:0,v:0},LEN=0;
+function setRoute(k){rname=k;ROUTE=RT[k];car={i:0,f:0,x:ROUTE[0][0],y:ROUTE[0][1],h:0,v:0};LEN=0;for(let i=1;i<ROUTE.length;i++)LEN+=Math.hypot(ROUTE[i][0]-ROUTE[i-1][0],ROUTE[i][1]-ROUTE[i-1][1]);cam.x=car.x;cam.y=car.y;$("to").textContent=DEST[k].to;dirty=true}
+let last=performance.now(),fc=0,ft=last,ang=0;
+function step(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+ if(ready&&ROUTE){const vt=42/3.6*6;/* 見本は 6 倍速 */car.v+=(vt-car.v)*.02;let d=car.v*dt;while(d>0&&car.i<ROUTE.length-1){const a=ROUTE[car.i],b=ROUTE[car.i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),rem=L*(1-car.f);if(d<rem){car.f+=d/L;d=0}else{d-=rem;car.i++;car.f=0}}
+  if(car.i>=ROUTE.length-1){setTimeout(()=>setRoute(rname),2500);car.i=ROUTE.length-1;car.f=0;car.v=0}
+  const a=ROUTE[Math.min(car.i,ROUTE.length-1)],b=ROUTE[Math.min(car.i+1,ROUTE.length-1)];car.x=a[0]+(b[0]-a[0])*car.f;car.y=a[1]+(b[1]-a[1])*car.f;if(b!==a){const th=Math.atan2(b[0]-a[0],-(b[1]-a[1]));let dd=th-car.h;dd=Math.atan2(Math.sin(dd),Math.cos(dd));car.h+=dd*.08}
+  cam.x+=(car.x-cam.x)*.15;cam.y+=(car.y-cam.y)*.15;const rt=headUp?-car.h:0;let dr=rt-cam.r;dr=Math.atan2(Math.sin(dr),Math.cos(dr));cam.r+=dr*.05;Z+=(ZT-Z)*.1;
+  let done=0;for(let i=1;i<=car.i;i++)done+=Math.hypot(ROUTE[i][0]-ROUTE[i-1][0],ROUTE[i][1]-ROUTE[i-1][1]);const rem=Math.max(0,LEN-done)/1000;$("km").textContent=rem.toFixed(1)+" km";$("eta").innerHTML=Math.max(1,Math.ceil(rem/32*60))+"<small>分</small>";$("spd").textContent=Math.round(car.v/6*3.6);
+  draw()}
+ fc++;if(now-ft>1000){$("perf").textContent=`${fc} fps · ${(cv.width*cv.height/1e6).toFixed(2)} Mpx · 画像なし`;fc=0;ft=now}
+ requestAnimationFrame(step)}
+addEventListener("resize",size);size();requestAnimationFrame(step);
+document.querySelectorAll(".ctl button[data-r]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".ctl button[data-r]").forEach(x=>x.classList.toggle("on",x===b));setRoute(b.dataset.r)});
+$("zi").onclick=()=>{ZT=Math.min(3,ZT*1.4)};$("zo").onclick=()=>{ZT=Math.max(.35,ZT/1.4)};$("nu").onclick=()=>{headUp=!headUp;$("nu").textContent=headUp?"北を上":"進む向きを上";};
+})();
+</script>
+</body></html>
