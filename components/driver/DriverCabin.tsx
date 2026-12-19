@@ -1084,11 +1084,12 @@ function holoQ(): HoloQ { try { const v = localStorage.getItem(HOLO_Q_KEY); if (
 export function HoloQPick({ t }: { t: T }) {
   const [q, setQ] = useState<HoloQ>("xs");
   useEffect(() => { setQ(holoQ()); }, []);
-  const L: [HoloQ, string][] = [["std", t("標準")], ["lite", t("軽量")], ["ul", t("超軽量")], ["xs", t("最軽量")]];
+  const L: [HoloQ, string][] = [["std", t("標準")], ["lite", t("軽量")], ["ul", t("超軽量")], ["xs", t("最軽量")], ["cine", t("超軽量（シネマ版）")]];
   return (
     <div className="hqp"><span>{t("ホログラムの画質（スマホだけのとき）")}</span>
       <div>{L.map(([k, n]) => <button key={k} className={q === k ? "on" : ""} onClick={() => { sfx.tick(); setQ(k); try { localStorage.setItem(HOLO_Q_KEY, k); } catch { /* ignore */ } }}>{n}</button>)}</div>
       <small>{t("最軽量 = 画質をうんと下げて、演出は全部そのまま滑らかに（iPhone 12 はこれ）。演出の間は、うしろの地図を止めて軽くします。次の送迎から変わります")}</small>
+      {q === "cine" ? <small>{t("超軽量（シネマ版）= 地図を画像を使わないホログラム地図にします。走ってもメモリが増えません。")}</small> : null}
       <FxCrashLog t={t} /></div>
   );
 }
