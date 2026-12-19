@@ -42,7 +42,7 @@ html,body{height:100%;background:#010409;color:#e6f6ff;font-family:-apple-system
 .qr{right:16px;bottom:calc(7% + 74px);width:96px;padding:7px;border-radius:10px;background:rgba(6,20,34,.85);border:1px solid rgba(var(--cy),.6);text-align:center;font-size:9px;letter-spacing:.1em;color:rgb(var(--cy));opacity:0;transform:translateX(30px);transition:.6s}
 .qr.on{opacity:1;transform:none}.qr svg{width:80px;height:80px;background:#fff;border-radius:4px;display:block;margin:0 auto 4px}
 .perf{right:14px;bottom:6px;font-size:9px;color:rgba(var(--gr),.7);z-index:7}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 0 10px}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:8px 0 10px}
 button{font:inherit;color:inherit;background:rgba(var(--cy),.06);border:1px solid rgba(var(--cy),.3);border-radius:10px;padding:8px 2px;font-size:12px;line-height:1.25}
 button i{display:block;font-style:normal;font:600 15px ui-monospace,Menlo,monospace;color:rgb(var(--cy))}
 button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff}
@@ -74,7 +74,7 @@ button.on{background:rgba(var(--cy),.2);border-color:rgb(var(--cy));color:#fff}
   <div class="tap" id="tap">▶ タップして開始（音が出ます）</div>
  </div>
  <div class="tabs">
-  <button data-s="5"><i>5</i>スターリンク</button><button data-s="6"><i>6</i>登録完了</button><button data-s="7"><i>7</i>部屋紹介</button><button data-s="8"><i>8</i>お迎え到着</button><button data-s="0"><i>▶</i>通しで</button>
+  <button data-s="5"><i>5</i>スターリンク</button><button data-s="6"><i>6</i>登録完了</button><button data-s="7"><i>7</i>部屋 1号館</button><button data-s="9"><i>7′</i>部屋 2号館</button><button data-s="8"><i>8</i>お迎え到着</button><button data-s="0"><i>▶</i>通しで</button>
  </div>
 </div>
 <script>
@@ -123,22 +123,18 @@ function globe(g,t){G.lon+=(G.tl-G.lon)*.03;G.lat+=(G.ta-G.lat)*.03;G.r+=(G.tr-G
  if(G.burst>0){const e=t-G.bt;if(e<2.2){for(let i=0;i<40;i++){const a=i/40*6.283,d=e*90*(.6+.4*((i*.618)%1));g.fillStyle=`rgba(${i%3?"255,210,140":"120,255,180"},${1-e/2.2})`;g.fillRect(h[0]+Math.cos(a)*d-1.5,h[1]+Math.sin(a)*d-1.5,3,3)}}else G.burst=0}}
 function projH(lon,lat,hh){const q=proj(lon,lat);return[G.cx+(q[0]-G.cx)*hh,G.cy+(q[1]-G.cy)*hh,q[2]]}
 
-// ---------- 建物 (線だけ): Crane Nest 1F 春・リビング / 2F 夏・秋・冬 ----------
-const B={on:0,yaw:.6,ty:.6,draw:0,room:null,rt:0};
-const ROOMS={spring:{f:0,x:[0,5],y:[0,4],n:"春 · SPRING"},living:{f:0,x:[0,5],y:[4,8],n:"LIVING"},summer:{f:1,x:[0,5],y:[0,2.7],n:"夏 · SUMMER"},autumn:{f:1,x:[0,5],y:[2.7,5.4],n:"秋 · AUTUMN"},winter:{f:1,x:[0,5],y:[5.4,8],n:"冬 · WINTER"}};
-function bproj(x,y,z){x-=2.5;y-=4;z-=2.6;const c=Math.cos(B.yaw),s=Math.sin(B.yaw),xr=x*c-y*s,yr=x*s+y*c,P=.5,y2=yr*Math.cos(P)-z*Math.sin(P),z2=yr*Math.sin(P)+z*Math.cos(P),k=22/(22+y2),S=25;return[W/2+xr*k*S,H*.56-z2*k*S]}
-function bbox(g,x0,x1,y0,y1,z0,z1,u){const E=[[[x0,y0,z0],[x1,y0,z0]],[[x1,y0,z0],[x1,y1,z0]],[[x1,y1,z0],[x0,y1,z0]],[[x0,y1,z0],[x0,y0,z0]],[[x0,y0,z1],[x1,y0,z1]],[[x1,y0,z1],[x1,y1,z1]],[[x1,y1,z1],[x0,y1,z1]],[[x0,y1,z1],[x0,y0,z1]],[[x0,y0,z0],[x0,y0,z1]],[[x1,y0,z0],[x1,y0,z1]],[[x1,y1,z0],[x1,y1,z1]],[[x0,y1,z0],[x0,y1,z1]]];g.beginPath();E.forEach(([a,b],i)=>{const v=cl(u*12-i);if(v<=0)return;const p=bproj(...a),q=bproj(a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v,a[2]+(b[2]-a[2])*v);g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1])});g.stroke()}
-function building(g,t){if(!B.on)return;B.yaw+=(B.ty-B.yaw)*.02;B.ty+=.0015;const u=B.draw;
- g.strokeStyle="rgba(95,227,255,.75)";g.lineWidth=1.3;bbox(g,0,5,0,8,0,2.6,cl(u*2));bbox(g,0,5,0,8,2.6,5.2,cl(u*2-.5));
- // 屋根
- const rf=cl(u*2-1);if(rf>0){g.strokeStyle=`rgba(95,227,255,${.7*rf})`;g.beginPath();[[0,0],[5,0],[5,8],[0,8]].forEach(([x,y])=>{const p=bproj(x,y,5.2),q=bproj(2.5,y,6.6);g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1])});const a=bproj(2.5,0,6.6),b=bproj(2.5,8,6.6);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
- // 部屋の区切り
- const dv=cl(u*2-1.2);if(dv>0){g.strokeStyle=`rgba(95,227,255,${.35*dv})`;g.lineWidth=1;for(const k in ROOMS){const r=ROOMS[k];bbox(g,r.x[0]+.1,r.x[1]-.1,r.y[0]+.1,r.y[1]-.1,r.f*2.6+.1,r.f*2.6+2.5,1)}}
- // 予約の部屋を光らせる
- if(B.room){const r=ROOMS[B.room],e=t-B.rt,a=cl(e/1.2),p=.75+.25*Math.sin(t*4);const z0=r.f*2.6+.1,z1=r.f*2.6+2.5;
-  g.fillStyle=`rgba(255,179,71,${.16*a*p})`;g.beginPath();[[r.x[0],r.y[0]],[r.x[1],r.y[0]],[r.x[1],r.y[1]],[r.x[0],r.y[1]]].forEach(([x,y],i)=>{const q=bproj(x,y,z0);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.fill();
-  g.strokeStyle=`rgba(255,179,71,${.95*a})`;g.lineWidth=2;bbox(g,r.x[0]+.1,r.x[1]-.1,r.y[0]+.1,r.y[1]-.1,z0,z1,1);
-  const c=bproj((r.x[0]+r.x[1])/2,(r.y[0]+r.y[1])/2,z1+.3);g.fillStyle=`rgba(255,179,71,${a})`;g.font="600 13px ui-monospace,Menlo,monospace";g.textAlign="center";g.fillText(r.n,c[0],c[1]-34);g.strokeStyle=`rgba(255,179,71,${.6*a})`;g.lineWidth=1;g.beginPath();g.moveTo(c[0],c[1]-28);g.lineTo(c[0],c[1]);g.stroke()}}
+// ---------- 建物 (線だけ): 本番の部屋紹介と同じ建物の線 (1 号館 / 2 号館)。約 1,300 本の線を描くだけ ----------
+const BLD={};["cn1","cn2"].forEach(k=>fetch("hx/"+k+".json?v=1").then(r=>r.json()).then(d=>{d.s.sort((a,b)=>Math.min(a[2],a[5])-Math.min(b[2],b[5]));const rs=Object.values(d.rooms);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;rs.forEach(r=>{x0=Math.min(x0,...r.x);x1=Math.max(x1,...r.x);z0=Math.min(z0,...r.z);z1=Math.max(z1,...r.z)});d.c=[(x0+x1)/2,(d.fy[0]+d.fy[1]+2.4)/2,(z0+z1)/2];d.sz=Math.max(x1-x0,z1-z0);BLD[k]=d}).catch(()=>{}));
+const B={on:0,k:"cn1",yaw:.6,ty:.6,draw:0,room:null,rt:0};
+function bproj(x,y,z,d){x-=d.c[0];y-=d.c[1];z-=d.c[2];const c=Math.cos(B.yaw),s=Math.sin(B.yaw),xr=x*c-z*s,zr=x*s+z*c,P=.48,y2=y*Math.cos(P)-zr*Math.sin(P),z2=y*Math.sin(P)+zr*Math.cos(P),k=26/(26+z2),S=Math.min(W,H)*.52/d.sz;return[W/2+xr*k*S,H*.54-y2*k*S]}
+function building(g,t){if(!B.on)return;const d=BLD[B.k];if(!d)return;B.yaw+=(B.ty-B.yaw)*.02;B.ty+=.0015;
+ const n=Math.floor(d.s.length*cl(B.draw)),A=B.room?.45:.75;for(let ci=0;ci<d.cols.length;ci++){const h=d.cols[ci];g.strokeStyle=`rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${A})`;g.lineWidth=1;g.beginPath();for(let i=0;i<n;i++){const q=d.s[i];if(q[0]!==ci)continue;const a=bproj(q[1]/100,q[2]/100,q[3]/100,d),b=bproj(q[4]/100,q[5]/100,q[6]/100,d);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])}g.stroke()}
+ // 走査の光 (下から上へ組み上がる)
+ if(B.draw<1){const yy=d.fy[0]+(d.fy[1]+3.6-d.fy[0])*cl(B.draw);const a=bproj(d.c[0]-d.sz*.6,yy,d.c[2],d),b=bproj(d.c[0]+d.sz*.6,yy,d.c[2],d);g.strokeStyle="rgba(95,227,255,.6)";g.lineWidth=2;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ if(B.room&&d.rooms[B.room]){const r=d.rooms[B.room],e=t-B.rt,a=cl(e/1.2),p=.75+.25*Math.sin(t*4),y0=d.fy[r.f-1]+.05,y1=y0+2.4,X=r.x,Z=r.z;
+  const C=[[X[0],Z[0]],[X[1],Z[0]],[X[1],Z[1]],[X[0],Z[1]]];g.fillStyle=`rgba(255,179,71,${.18*a*p})`;g.beginPath();C.forEach(([x,z],i)=>{const q=bproj(x,y0,z,d);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.fill();
+  g.strokeStyle=`rgba(255,179,71,${.95*a})`;g.lineWidth=2;g.beginPath();[y0,y1].forEach(y=>C.forEach(([x,z],i)=>{const q=bproj(x,y,z,d);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);if(i===3){const q0=bproj(C[0][0],y,C[0][1],d);g.lineTo(q0[0],q0[1])}}));C.forEach(([x,z])=>{const q=bproj(x,y0,z,d),w=bproj(x,y1,z,d);g.moveTo(q[0],q[1]);g.lineTo(w[0],w[1])});g.stroke();
+  const c=bproj((X[0]+X[1])/2,y1+.4,(Z[0]+Z[1])/2,d);g.fillStyle=`rgba(255,179,71,${a})`;g.font="600 14px ui-monospace,Menlo,monospace";g.textAlign="center";g.fillText(r.n,c[0],c[1]-30);g.strokeStyle=`rgba(255,179,71,${.6*a})`;g.lineWidth=1;g.beginPath();g.moveTo(c[0],c[1]-24);g.lineTo(c[0],c[1]);g.stroke()}}
 
 // ---------- お迎え: レーダー ----------
 const RD={on:0,t0:0,lock:0};
@@ -161,6 +157,12 @@ let fc=0,ft=performance.now();
  fc++;if(ts-ft>1000){$("perf").textContent=`${fc} fps · ${(W*H/1e6).toFixed(2)} Mpx · 3D なし`;fc=0;ft=ts}requestAnimationFrame(loop)})(performance.now());
 
 function reset(){clear();stopAll();big("");cap("");$("log").innerHTML="";["wifi","board","dist"].forEach(k=>$(k).classList.remove("on"));Object.assign(G,{tr:0,sat:0,beam:0,arc:0,cn:0,burst:0});B.on=0;B.room=null;B.draw=0;RD.on=0;RD.lock=0;$("stage").classList.add("cine")}
+function room(bk,rk,ttl,sub,zh,en,hd){HD("YOUR ROOM",hd);B.on=1;B.k=bk;B.yaw=-.5;B.ty=.55;const t0=now();play("boot");const tk=()=>{B.draw=cl((now()-t0)/3.2);if(B.draw<1&&B.on)requestAnimationFrame(tk)};tk();
+   ["> 1F ................ BUILT","> 2F ................ BUILT","> ROOF ............... BUILT"].forEach((s,i)=>later(800+i*1000,()=>log(s,true)));
+   later(4000,()=>{B.room=rk;B.rt=performance.now()/1000;play("room");fx("scan");big(ttl,sub,"am");$("log").innerHTML=""});
+   later(5800,()=>log("> AIR CON ........... HEATING 22°C",true));later(6600,()=>log("> LIGHTS ............ READY",true));later(7400,()=>{log("> SMART LOCK ........ ARMED",true);play("lock")});
+   later(8400,()=>{big("");cap(zh,en)});
+   later(13500,()=>{play("welcome");big("YOUR ROOM IS READY","房间已准备好","gr")})}
 const SC={
  5:{len:19000,run(){HD("STARLINK","LOW EARTH ORBIT · 低轨卫星");G.lon=HOME[0]-1.2;G.lat=.2;G.tl=HOME[0];G.ta=HOME[1]*.8;G.r=0;G.tr=Math.min(W,H)*.36;play("boot");
    later(1200,()=>{G.sat=1;play("scan");fx("scan");log("> SCANNING ORBIT ......")});
@@ -175,12 +177,8 @@ const SC={
    later(3200,()=>{G.tl=(TJ[0]+HOME[0])/2;G.ta=(TJ[1]+HOME[1])/2*.8;play("route");const t0=now();$("dist").classList.add("on");const tk=()=>{const u=cl((now()-t0)/3.2);G.arc=ease(u);$("km").textContent=Math.round(1520*ease(u)).toLocaleString();if(u<1)requestAnimationFrame(tk)};tk()});
    later(6600,()=>{G.burst=1;G.bt=performance.now()/1000;play("welcome");fx("flash");$("dist").classList.remove("on");big("WELCOME, LIN FAMILY","欢迎来到日本 · 从天津远道而来","am")});
    later(9800,()=>{big("");cap("入住登记已完成。从天津一路过来辛苦了，欢迎来到 Crane Nest。","Check-in complete. All the way from Tianjin — welcome to Crane Nest.")})}},
- 7:{len:17000,run(){HD("YOUR ROOM","CRANE NEST · 泉佐野");B.on=1;B.yaw=-.6;B.ty=.5;const t0=now();play("boot");const tk=()=>{B.draw=cl((now()-t0)/3);if(B.draw<1&&B.on)requestAnimationFrame(tk)};tk();
-   ["> 1F ................ BUILT","> 2F ................ BUILT","> ROOF ............... BUILT"].forEach((s,i)=>later(700+i*900,()=>log(s,true)));
-   later(3800,()=>{B.room="spring";B.rt=performance.now()/1000;play("room");fx("scan");big("ROOM 春 · SPRING","1F · 南向き · 朝の光","am");$("log").innerHTML=""});
-   later(5600,()=>log("> AIR CON ........... HEATING 22°C",true));later(6400,()=>log("> LIGHTS ............ READY",true));later(7200,()=>{log("> SMART LOCK ........ ARMED",true);play("lock")});
-   later(8200,()=>{big("");cap("您的房间是一楼的「春」。暖气已经打开，房间已为您准备好。","Your room is SPRING on the 1st floor. The heating is on and everything is ready.")});
-   later(13500,()=>{play("welcome");big("YOUR ROOM IS READY","房间已准备好","gr")})}},
+ 7:{len:17000,run(){room("cn1","haru","ROOM 春 · HARU","1F · 和室 · 榻榻米","您的房间是一楼的「春」。暖气已经打开，房间已为您准备好。","Your room is HARU on the 1st floor. The heating is on and everything is ready.","CRANE NEST · 泉佐野")}},
+ 9:{len:17000,run(){room("cn2","hayashi","ROOM 林 · HAYASHI","2F · 和室 · GALAXY","您的房间是二楼的「林」。暖气已经打开，房间已为您准备好。","Your room is HAYASHI on the 2nd floor. The heating is on and everything is ready.","CRANE NEST 2 · 泉佐野")}},
  8:{len:16000,run(){HD("PICKUP","目的地 · 关西机场 T1");RD.on=1;RD.t0=performance.now()/1000;play("boot");
    later(600,()=>{$("board").innerHTML='<div class="r"><span class="k">FLIGHT</span><span class="v">MU729 · 天津 → 关西</span></div><div class="r"><span class="k">STATUS</span><span class="v ok">LANDED 14:05</span></div><div class="r"><span class="k">GUEST</span><span class="v">LIN · 2 PAX</span></div>';$("board").classList.add("on");play("scan")});
    later(2000,()=>log("> TERMINAL 1 · 4F ... DEPARTURES"));later(3200,()=>log("> ETA ............... 00:30"));
@@ -189,7 +187,7 @@ const SC={
    later(11500,()=>{cap("");big("STANDBY","待机中 · WAITING FOR GUEST")})}}
 };
 function go(n){reset();document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.s===n));
- if(n===0){const ord=[5,6,7,8];let i=0;const nx=()=>{const k=ord[i];reset();document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.s===0));SC[k].run();i++;if(i<ord.length)later(SC[k].len,nx)};nx();return}
+ if(n===0){const ord=[5,6,7,9,8];let i=0;const nx=()=>{const k=ord[i];reset();document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.s===0));SC[k].run();i++;if(i<ord.length)later(SC[k].len,nx)};nx();return}
  SC[n].run()}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{$("tap").style.display="none";go(+b.dataset.s)});
 $("tap").onclick=()=>{$("tap").style.display="none";go(0)};
