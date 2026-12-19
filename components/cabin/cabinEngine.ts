@@ -1,5 +1,6 @@
 import { startCachedTile } from "@/components/cabin/cabinTileLifecycle";
 import { createCabinMapLayer } from "@/components/cabin/cabinMapLayer";
+import { createHoloMap } from "@/components/cabin/cabinHoloMap";
 import { createBoostFrames } from "@/components/cabin/boostFrames";
 import { createDeferredBoost } from "@/components/cabin/boostTransit";
 /**
@@ -158,12 +159,16 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   });
   // スマホのサイズ変更は CabinApp の debounce 済み resize で扱う。
   const MAP = L.map($("lmap"), { zoomControl: false, attributionControl: false, zoomSnap: 0.25, inertia: false, ...((window as any).__CAB_LITE ? { fadeAnimation: false, markerZoomAnimation: false, trackResize: false } : {}) });
+  /** スマホの「超軽量（シネマ版）」: 地図はホログラム地図 (components/cabin/cabinHoloMap.ts)。ほかの画質のときは何も変えない */
+  const CINE = !!(window as any).__CAB_CINE;
+  const HM = CINE ? createHoloMap($("map"), { anchor: $("lmap") }) : null;
   let mode: "photo" | "dark" = "photo";
   try { if (localStorage.getItem("cabMap") === "dark") mode = "dark"; } catch { /* ignore */ }
   const baseLayer = createCabinMapLayer({
     phone: !!(window as any).__CAB_LITE, mode,
-    add: (m) => new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 1 : 4, tint: m })
-      .on("tileunload", (event: any) => { tileControllers.get(event.tile)?.abort(); tileControllers.delete(event.tile); }).addTo(MAP),
+    // 超軽量（シネマ版）: 地図の画像は読まない (下のホログラム地図が線のデータで描く)
+    add: (m) => (CINE ? L.layerGroup() : new CachedLayer(TILES[m], { maxZoom: 18, maxNativeZoom: 18, crossOrigin: true, keepBuffer: (window as any).__CAB_LITE ? 1 : 4, tint: m })
+      .on("tileunload", (event: any) => { tileControllers.get(event.tile)?.abort(); tileControllers.delete(event.tile); }).addTo(MAP)),
     remove: (layer) => MAP.removeLayer(layer),
   });
   const setMode = (m: "photo" | "dark") => {
@@ -393,6 +398,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     pois.forEach((p) => { const [e, n] = T.poi[p.k]; L.marker(pointAt(R, p.d), { icon: L.divIcon({ className: "", html: `<div class="poiI" data-poi="${p.k}"><i></i>${n}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(layer); void e; });
     car = L.marker(carLL ?? R.pts[0], { icon: L.divIcon({ className: "", html: '<div class="carI"><i class="ring"></i><i class="arw"></i><i class="dot"></i></div>', iconSize: [0, 0] }), interactive: false, zIndexOffset: 1000 }).addTo(layer);
     if (fit) MAP.fitBounds(L.latLngBounds(R.pts.concat([home])).pad(0.18));
+    if (HM) { HM.route(R.pts); HM.marks({ home, homeLabel: room?.building?.toUpperCase?.() || "CRANE NEST", place: pll, placeLabel: placeName(), dest, destLabel: trip?.dir === "out" ? placeName() : room?.building?.toUpperCase?.() || "CRANE NEST", pois: pois.map((p) => ({ ll: pointAt(R, p.d), label: T.poi[p.k][1] })) }); if (carLL) HM.car(carLL); }
   }
 
   /* ---------- 寄り道のあと: 今いる所から道を引き直す ---------- */
@@ -408,7 +414,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- 位置が来るたび ---------- */
   let anim = 0;
   function moveCar(to: LL) {
-    const from = carLL ?? to; carLL = to; const t0 = performance.now(); const id = ++anim;
+    const from = carLL ?? to; carLL = to; const t0 = performance.now(); const id = ++anim; HM?.car(to);
     const W = window as any;
     if (W.__CAB_BG) return; // 演出中・裏にいる間は地図を動かさない (次の位置で追いつく)
     const f = (n: number) => {
@@ -448,7 +454,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const mins = arrived ? 0 : etaMin(baseMin, rem, R.total); etaNow = mins; remNow = rem; airEarlyTick(rem); if (holo.on()) holo.eta(mins);
     ($("etaM").firstChild as Text).textContent = String(mins);
     setText("km", arrived ? T.arrived : T.km.replace("{k}", (rem / 1000).toFixed(1)));
-    if (doneLine && !offroute) { let i = 1; while (i < R.cum.length - 1 && R.cum[i] < d) i++; doneLine.setLatLngs(R.pts.slice(0, i).concat([pointAt(R, d)])); }
+    if (doneLine && !offroute) { let i = 1; while (i < R.cum.length - 1 && R.cum[i] < d) i++; doneLine.setLatLngs(R.pts.slice(0, i).concat([pointAt(R, d)])); HM?.done(pointAt(R, d), i); }
     meter(offroute ? 1 - rem / R.total : d / R.total);
     // 高速モード (スカイゲートブリッジ)
     const b = boostStep(bs, ll, kmh); bs = b.s;

@@ -9,6 +9,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { TINT, phoneTile } from "@/lib/cabinTint";
 import { fxLogStart, fxLogEnd } from "@/lib/cabinFxLog";
+import { createHoloMap, type HoloMap } from "@/components/cabin/cabinHoloMap";
 import { SFX_MARK } from "@/lib/remoteVoice";
 import { DH_LINES, DH_IDLE, dhSpdFor, dhAudio, callsignOf } from "@/lib/cabinDeadheadLines";
 import { BRIDGE, CRANE_NEST, PLACES, dist, type GLang, type LL } from "@/lib/cabinGeo";
@@ -137,7 +138,9 @@ export function createDeadhead(c: DhCtx): Deadhead {
     map = L.map($("dhMap"), { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView(CRANE_NEST, 13); // 先に表示位置を決めておく (未設定のまま線や車を足すと描けない)
     // 地図は国土地理院 (淡色)。CSS で暗い青のホログラム風にして、少し奥へ傾ける (cabin.css の .dhmap)
     const PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
-    if ((window as any).__CAB_LITE) { // スマホ (軽量): 色は読み込んだときに 1 回だけ (見た目は同じ)
+    if ((window as any).__CAB_CINE) { // 超軽量（シネマ版）: 地図の画像は読まない。線のデータで描くホログラム地図 (傾けた #dhMap の外に重ねる)
+      const dm = $("dhMap"); if (dm.parentElement) holoM = createHoloMap(dm.parentElement, { anchor: dm, idle: idleNow });
+    } else if ((window as any).__CAB_LITE) { // スマホ (軽量): 色は読み込んだときに 1 回だけ (見た目は同じ)
       // 色を塗ったタイルは保存して使い回す・外に出たらメモリを手放す (lib/cabinTint.ts の phoneTile)
       const ctl = new WeakMap<HTMLElement, AbortController>();
       const T = L.GridLayer.extend({ createTile(c: any, done: any) { const a = new AbortController(); const el = phoneTile(L.Util.template(PALE, c), TINT.dh, done, a.signal); ctl.set(el, a); return el; } });
@@ -155,6 +158,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
     RT = pts.length > 1 ? pts : [pts[0], pts[0]]; CUM = [0]; for (let i = 1; i < RT.length; i++) CUM.push(CUM[i - 1] + dist(RT[i - 1], RT[i])); TOT = Math.max(1, CUM[CUM.length - 1]);
     map.eachLayer((l: any) => { if (l.options?.className === "dhbg") l.setLatLngs(RT); }); dash.setLatLngs(RT); done.setLatLngs([RT[0]]); tgt.setLatLng(RT[RT.length - 1]); car.setLatLng(RT[0]);
     const tl = document.getElementById("dhTgL"); if (tl) tl.textContent = back ? "HOME · CRANE NEST" : "PICKUP";
+    if (holoM) { holoM.route(RT); holoM.marks({ home: CRANE_NEST, homeLabel: "CRANE NEST", dest: RT[RT.length - 1], destLabel: back ? "CRANE NEST" : "PICKUP" }); }
     // 奥へ傾けているので、上は広め・下は狭めに余白をとる
     if (routeLayout !== null) clearTimeout(routeLayout);
     const currentMap = map;
@@ -323,7 +327,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
     const p = project(ll); if (p.off < 200) prog = Math.max(prog, Math.min(1, p.d / TOT));
     car.setLatLng(ll); const ci = document.getElementById("dhCi"); if (ci && p.off < 200) ci.style.transform = `rotate(${p.hd}deg)`;
     $("dhGps").textContent = `${ll[0].toFixed(4)} N · ${ll[1].toFixed(4)} E`; $("dhHd").textContent = `HDG ${String(Math.round((p.hd + 360) % 360)).padStart(3, "0")}°`;
-    const k = Math.max(1, CUM.findIndex((x) => x >= prog * TOT)); done.setLatLngs([...RT.slice(0, k), ll]);
+    const k = Math.max(1, CUM.findIndex((x) => x >= prog * TOT)); done.setLatLngs([...RT.slice(0, k), ll]); if (holoM) { holoM.car(ll); holoM.done(ll, k); }
     if (Date.now() - lastPan > 1500) { lastPan = Date.now(); map.panTo(ll, { animate: true, duration: 0.6 }); if (map.getZoom() < 14) map.setZoom(15); }
     const rem = Math.max(0, (1 - prog) * TOT), ppE = !back ? PP[trip.placeKey] : undefined, toEnd = dist(ll, ppE ?? RT[RT.length - 1]), mins = Math.max(0, Math.round(rem / (38 / 3.6) / 60)); lastToEnd = toEnd;
     $("dhEta").innerHTML = `${mins}<em>分</em>`; $("dhKm").textContent = `約 ${(rem / 1000).toFixed(1)} km · ${tfm(new Date(Date.now() + mins * 60000))} 着`; $("dhSpd").textContent = String(Math.round(kmh));
@@ -393,6 +397,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
     $("dhNpT").textContent = `${fm(t)} / ${fm(np.dur || 0)}`;
   }
 
+  let holoM: HoloMap | null = null; // 超軽量（シネマ版）だけ: ホログラム地図
   let raf = 0, iv: any = null, lastRadarVisible = false, dhAt = 0, stopAt = 0; // dhAt = 回送の画面を出した時刻 / stopAt = 止まった時刻 (迎え場所で待っている間)
   /** スマホだけ: 30 秒以上止まっている (迎え場所で待っている) → 画面の動きをほぼ止めて iPhone を冷ます (乗車の瞬間に落ちていた) */
   const idleNow = () => !!(window as any).__CAB_LITE && !!stopAt && Date.now() - stopAt > 30000;
@@ -409,7 +414,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
   function hide() { if (!onNow) return; onNow = false; fxLogEnd("dh"); syncRadarVisibility(); trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); stopVoice(el); jvCar();
     if ((window as any).__CAB_LITE && map) {
       if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }
-      map.remove(); map = done = dash = car = tgt = null;
+      map.remove(); map = done = dash = car = tgt = null; holoM?.destroy(); holoM = null;
     }
   }
   function dispose() { if (disposed) return; disposed = true; hide(); planePoll.stop(); document.removeEventListener?.("visibilitychange", syncRadarVisibility); releaseVoice(el); }
