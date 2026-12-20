@@ -151,7 +151,7 @@
 <script src="/cabin/air/bloomify.js?v=3"></script>
 <script>/* JARVIS の車両ホログラム (K-OPS と HIROSHI DRIVE で共用)。通信は最初の点データ 1 回だけ。
    JVCAR.mount(canvas,{w,h,sc,speed:()=>km/h|null,lite:()=>bool}) → {stop()} */
-(function(){let DATA=null;const load=src=>DATA||(DATA=fetch(src||"/kops/jvcar.bin?v=1").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Uint8Array(b)).catch(e=>{DATA=null;throw e}));
+(function(){let DATA=null;const load=src=>DATA||(DATA=fetch(src||"/cabin/air/a/5d2199b12a967e5c.bin?v=1").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Uint8Array(b)).catch(e=>{DATA=null;throw e}));
 function mount(cv,opt){opt=opt||{};let dead=false,vis=true,io=null;const api={stop(){dead=true;if(io)io.disconnect()}};(opt.raw?Promise.resolve(opt.raw):load(opt.src)).then(raw=>{if(dead)return;run(cv,opt,raw,()=>dead,()=>vis)}).catch(()=>{});
  if(window.IntersectionObserver){io=new IntersectionObserver(e=>{vis=e[e.length-1].isIntersecting});io.observe(cv)}return api}
 function run(cv,opt,raw,isDead,isVis){const g=cv.getContext("2d");const N=raw.length/7|0,P=new Float32Array(N*7);const RAF=f=>{if(isDead())return;if(document.hidden||!isVis()||!cv.offsetParent){setTimeout(()=>RAF(f),400);return}requestAnimationFrame(f)};
