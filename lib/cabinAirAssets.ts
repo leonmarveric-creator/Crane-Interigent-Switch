@@ -88,7 +88,7 @@ export const AIR_ASSETS: string[] = [
 "/cabin/air/a/b75d0ab79070ad15.mp3",
 "/cabin/air/a/b94d00531fca0555.mp3",
 "/cabin/air/a/bbf37afdf5d2ed1b.mp3",
-"/cabin/air/a/bc48ea4a55cac3e8.bin",
+"/cabin/air/a/5d2199b12a967e5c.bin" /* 車 (カローラツーリング・点の 3D) */,
 "/cabin/air/a/bc671ba40dcfb78f.mp3",
 "/cabin/air/a/bf467e96090c9709.mp3",
 "/cabin/air/a/c2a1a9da188d1d2b.mp3",
