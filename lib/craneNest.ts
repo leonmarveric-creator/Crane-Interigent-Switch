@@ -214,3 +214,38 @@ export async function passportCountsByToken(tokens: string[]): Promise<Record<st
   } catch { /* 読めなければ仮の人数 */ }
   return out;
 }
+
+/** 1 つの予約 (合言葉) で登録した人 (パスポートの人 + 「自分のパスポートがない赤ちゃん・お子さま」)。
+ *  同じパスポート番号の人は 1 人 (guests はパスポート番号で 1 行)。赤ちゃんは 名前 + 生年月日 で 1 人。
+ *  赤ちゃんの表 (transfer_request_infants) がまだ無ければ、パスポートの人だけ。読めなければ null */
+export interface PartyPerson { name: string; kind: "passport" | "infant"; parent?: string | null }
+export async function partyPeopleByToken(token: string): Promise<PartyPerson[] | null> {
+  const c = cn(); if (!c || !token) return null;
+  try {
+    const { data: reqs, error } = await c.from("transfer_requests").select("id, guest_id, created_at").eq("reservation_token", token).neq("status", "cancelled").order("created_at", { ascending: true });
+    if (error) return null;
+    const list = (reqs ?? []) as { id: string; guest_id: string | null }[];
+    const ids = list.map((r) => r.id);
+    const [lq, iq] = await Promise.all([
+      ids.length ? c.from("transfer_request_guests").select("transfer_request_id, guest_id, is_primary, created_at").in("transfer_request_id", ids) : Promise.resolve({ data: [] as any[], error: null }),
+      c.from("transfer_request_infants").select("full_name, birthdate, parent_name, created_at").eq("reservation_token", token).order("created_at", { ascending: true }),
+    ]);
+    const links = (((lq as any).error ? [] : (lq as any).data) ?? []) as any[];
+    const order: string[] = [];
+    for (const r of list) {
+      const ls = links.filter((l) => l.transfer_request_id === r.id).sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || String(a.created_at).localeCompare(String(b.created_at)));
+      for (const g of [r.guest_id, ...ls.map((l) => l.guest_id)]) if (g && !order.includes(g)) order.push(g);
+    }
+    const gq = order.length ? await c.from("guests").select("id, full_name").in("id", order) : { data: [] as any[] };
+    const nm = new Map<string, string>((((gq as any).data ?? []) as any[]).map((g) => [g.id, String(g.full_name ?? "").trim()]));
+    const out: PartyPerson[] = order.map((g) => ({ name: nm.get(g) || "?", kind: "passport" as const }));
+    const seen = new Set<string>();
+    for (const b of ((((iq as any).error ? [] : (iq as any).data) ?? []) as any[])) {
+      const name = String(b.full_name ?? "").trim(); if (!name) continue;
+      const k = `${name.toLowerCase().replace(/\s+/g, " ")}|${b.birthdate ?? ""}`;
+      if (seen.has(k)) continue; seen.add(k);
+      out.push({ name, kind: "infant", parent: b.parent_name ? String(b.parent_name) : null });
+    }
+    return out;
+  } catch { return null; }
+}
