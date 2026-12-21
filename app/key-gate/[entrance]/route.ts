@@ -7,7 +7,7 @@ import { LANG_COOKIE } from "@/lib/langCookie";
 
 /** エントランスの本人確認 (軽い版)。middleware が /key/[entrance] から回す (lib/keyGateHolo.ts)。
  *  エントランスが見つからない・何か失敗したときは、今までの画面 (?full=1) へ */
-export const dynamic = "force-dynamic";
+export const dynamic = "force-dynamic"; // 毎回その場で作る (言語・エントランスが変わるため)
 
 export async function GET(req: NextRequest, { params }: { params: { entrance: string } }) {
   const slug = decodeURIComponent(params.entrance || "");
