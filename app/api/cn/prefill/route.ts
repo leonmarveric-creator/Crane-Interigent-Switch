@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { toCabinRoom } from "@/lib/cabinData";
 import { CRANENEST_APP_URL } from "@/lib/craneNest";
+import { getRegFlow } from "@/lib/regFlow";
 
 export const dynamic = "force-dynamic";
 const ORIGINS = [CRANENEST_APP_URL, ...(process.env.CRANENEST_ALLOW_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean)];
@@ -29,5 +30,5 @@ export async function GET(req: NextRequest) {
   const kanji = room ? toCabinRoom(room).kanji : null;
   const d = new Date(Date.parse(out) + 9 * 3600e3).toISOString().slice(0, 10);
   const name = String((res as any).entrance_name || (res as any).guest_name || "").trim();
-  return NextResponse.json({ ok: true, room: kanji, checkOut: d, guest: name ? name.split(/\s+/)[0] : null, lang: (res as any).guest_lang ?? null }, { headers: h });
+  return NextResponse.json({ ok: true, room: kanji, checkOut: d, guest: name ? name.split(/\s+/)[0] : null, lang: (res as any).guest_lang ?? null, flow: await getRegFlow() }, { headers: h });
 }
