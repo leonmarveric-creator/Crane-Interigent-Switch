@@ -19,6 +19,7 @@ import type { DriverData, DriverPlace } from "@/lib/driverData";
 import { todayBoard, upcomingArrivals, nextArrival, pickupBase, jstTime, jstDay, roomColor, FLIGHT_MONTHLY_FREE, aboardVoice, type DRes, type DRoom, type FlightInfo } from "@/lib/driverLogic";
 import { sfx, say, roomVoice, vib, setDriverMute, onVoiceChange } from "@/lib/driverSfx";
 import { makeT, type UiLang } from "@/lib/driverI18n";
+import PartyLine from "./PartyLine";
 import { guideSteps, type GuideLang } from "@/lib/driverGuide";
 import {
   driverRefresh, driverRoomAction, driverPrepare, driverCheckout, driverSavePickup, driverSetFlight, driverCheckFlight, driverLookupFlight,
@@ -491,6 +492,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
       <div className="card pc sel" style={{ ["--rc" as any]: roomColor(room?.slug ?? "") }}>
         {head}
         <div className="r2">{t("お部屋")} <b>{rName(r)}</b> ・ {t("{n}泊", { n: nights(r) })} ・ {r.lang.toUpperCase()}</div>
+        {today && <PartyLine resId={r.id} t={t} />}
         <button className="line" onClick={() => openPickSheet(r)}>
           <span className="ic">📍</span>
           <span className={`v ${r.pickupPlace || r.pickupNone ? "" : "unset"}`}>{r.pickupNone ? t("送迎なし") : r.pickupPlace ? r.pickupPlace : t("未設定（タップで設定）")}{r.pickupAt && !r.pickupNone ? <small>{jstTime(r.pickupAt)}</small> : null}</span>
