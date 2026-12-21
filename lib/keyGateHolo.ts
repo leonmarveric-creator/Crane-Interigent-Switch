@@ -4,7 +4,7 @@
  *   これは画像なし・CSS と少しのスクリプトだけ (約 20KB)。重いぼかし (blur) は使わず、光は放射グラデーションで出す。
  *   4 桁を入れたら自動で確認 → ACCESS GRANTED の演出を出しながら読み直し → いつもの鍵の画面 (Cookie があるので本人確認は出ない)。
  *   入力している間に、鍵の画面のファイルを先に読み込んでおく (合ったらすぐ出るように)。
- *   効果音は お部屋の画面と同じ作り方 (WebAudio で合成・ファイルなし)。動きを減らす設定の端末ではアニメーションを止める。
+ *   効果音は お部屋の画面と同じ作り方 (WebAudio で合成)。「Access granted. Welcome」の声はお部屋と同じ録音 (アストレア)。動きを減らす設定の端末ではアニメーションを止める。
  *   middleware が、エントランスの Cookie (ek_…) が無い人だけここへ回す。?full=1 なら今までの画面のまま。
  */
 import { SK, SK_LANGS, SK_LANG_LABEL, type SkLang } from "@/lib/smartkeyI18n";
@@ -181,7 +181,7 @@ function noi(t0,d,p,f0,f1){var c=C,n=Math.floor(c.sampleRate*d),b=c.createBuffer
 function sTick(){if(!ac())return;var t=C.currentTime;osc("sine",2200+Math.random()*500,3100,t,.045,.028);noi(t,.03,.012,7000,3500)}
 function sOk(){if(!ac())return;var t=C.currentTime;osc("sawtooth",240,900,t,.34,.045);osc("sine",700,2100,t,.34,.03);noi(t,.36,.024,700,5200);osc("sine",1320,1320,t+.3,.14,.05);osc("sine",1760,1760,t+.36,.16,.045);osc("sine",2640,2640,t+.42,.18,.04)}
 function sNo(){if(!ac())return;var t=C.currentTime;osc("square",340,300,t,.14,.045);osc("square",250,210,t+.16,.16,.05);osc("sawtooth",120,80,t+.16,.22,.04);noi(t,.1,.02,2200,500)}
-function say(s){try{var ss=window.speechSynthesis;if(!ss)return;var u=new SpeechSynthesisUtterance(s);u.lang="en-US";ss.speak(u)}catch(_){}}
+/* 声はお部屋の画面と同じ録音 (アストレア)。ブラウザの機械音声は使わない。iPhone は「タップの中で一度鳴らした audio」でないと後から鳴らせないので、最初に触れたとき無音で一度鳴らしておく */var VB="/audio/voice/current/",VV="?v=android-2",VE=null,VP=false;function vEl(){if(!VE){try{VE=new Audio();VE.preload="auto"}catch(_){}}return VE}function prime(){if(VP)return;var a=vEl();if(!a)return;try{a.src=VB+"current-natural-voice-21-access-granted.mp3"+VV;a.muted=true;var p=a.play();if(p&&p.then)p.then(function(){a.pause();a.currentTime=0;a.muted=false;VP=true}).catch(function(){a.muted=false})}catch(_){}}function say(){var a=(VP&&vEl())||null;try{if(!a)a=new Audio();a.src=VB+"current-natural-voice-04-access-granted-welcome.mp3"+VV;a.muted=false;a.volume=1;var p=a.play();if(p&&p.catch)p.catch(function(){setTimeout(function(){try{a.play().catch(function(){})}catch(_){}},300)})}catch(_){}}
 function draw(){var t=tx();document.documentElement.lang=L==="zh"?"zh-CN":L;$("td").textContent=t.desc;$("tl").textContent=t.dl.toUpperCase();$("th").textContent=t.dh;$("tn").textContent=t.nl;$("n").placeholder=t.np;$("go").textContent=t.btn;$("c1").textContent=t.c1+" \\u203a";$("c2").textContent=t.c2;$("ll").textContent=t.lbl;
  var h="";for(var i=0;i<A.langs.length;i++){var l=A.langs[i];h+='<li><button type="button" data-l="'+l+'" class="'+(l===L?"on":"")+'">'+A.T[l].lbl+'</button></li>'}$("lm").innerHTML=h}
 $("lb").onclick=function(e){e.stopPropagation();sTick();$("lm").classList.toggle("on")};
@@ -204,7 +204,7 @@ function send(){var d=$("d").value,n=$("n").value.trim();if(d.length<4||(ask&&!n
  var body=ask?{name:n,digits:d}:{digits:d};
  fetch("/api/key/"+encodeURIComponent(A.slug)+"/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{r:r,j:j}})}).then(function(x){
   busy=false;
-  if(x.r.ok&&x.j.ok!==false){mode("");stat("");try{$("d").blur()}catch(_){}$("ok").classList.add("on");sOk();say("Access granted. Welcome");try{navigator.vibrate&&navigator.vibrate([15,30,15,30,60])}catch(_){}setTimeout(function(){location.reload()},900);return}
+  if(x.r.ok&&x.j.ok!==false){mode("");stat("");try{$("d").blur()}catch(_){}$("ok").classList.add("on");sOk();say();try{navigator.vibrate&&navigator.vibrate([15,30,15,30,60])}catch(_){}setTimeout(function(){location.reload()},900);return}
   var er=x.j.error;
   if(er==="AMBIGUOUS"&&x.j.needName){ask=true;$("nw").style.display="block";fail("NEED");try{$("n").focus()}catch(_){}return}
   fail(er==="AMBIGUOUS"?"AMB":er==="LOCKED"?"LOCKED":"BAD")
@@ -212,7 +212,7 @@ function send(){var d=$("d").value,n=$("n").value.trim();if(d.length<4||(ask&&!n
 /* 浮かぶ光の粒 (16 個) */
 try{var mo=$("mo"),h="";for(var i=0;i<16;i++){var s=1+Math.random()*2;h+='<span class="mote" style="left:'+(Math.random()*100).toFixed(1)+'%;width:'+s.toFixed(1)+'px;height:'+s.toFixed(1)+'px;animation-duration:'+(6+Math.random()*9).toFixed(1)+'s;animation-delay:'+(Math.random()*9).toFixed(1)+'s"></span>'}mo.innerHTML=h}catch(_){}
 draw();boxes();btn();
-document.addEventListener("touchstart",function(){ac()},{once:true,passive:true});
+document.addEventListener("touchstart",function(){ac();prime()},{once:true,passive:true});$("d").addEventListener("focus",function(){ac();prime()});document.addEventListener("keydown",function(){prime()},{once:true});
 /* 入力している間に、鍵の画面のファイルを先に読み込んでおく (合ったらすぐ出る)。失敗しても何もしない */
 function pre(){try{fetch("/key/"+encodeURIComponent(A.slug)+"?full=1",{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){var re=/\\/_next\\/static\\/[^"'\\s\\\\]+?\\.(?:js|css)/g,m,s={};while((m=re.exec(h))){if(s[m[0]])continue;s[m[0]]=1;var k=document.createElement("link");k.rel="prefetch";k.href=m[0];document.head.appendChild(k)}}).catch(function(){})}catch(_){}}
 if(document.readyState==="complete")setTimeout(pre,800);else window.addEventListener("load",function(){setTimeout(pre,800)});
