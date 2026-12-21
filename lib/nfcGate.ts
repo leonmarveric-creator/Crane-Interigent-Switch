@@ -3,6 +3,7 @@
  *   エントランスの鍵 (/key) やお部屋 (/room) で確認済みなら、そのまま入れる (Cookie は共通・チェックアウトまで)。
  *   確認できたゲストにだけ、手動で開けるための暗証番号 (エントランス・お部屋) を渡す。
  */
+import { cookies } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isStaff } from "@/lib/staffAuth";
 import { authorizeRoomRequest } from "@/lib/auth";
@@ -41,7 +42,9 @@ export async function guideAccess(key: string): Promise<GuideAccess> {
   if (isStaff()) return { ok: true, codes: { ent: clean(ent?.keypad_code), room: clean(hit?.raw.keypad_code) } };
 
   // (1) エントランスで確認済み (チェックアウトまで有効)
-  if (ent) {
+  // Cookie が無い (はじめて開いた) ゲストは、確認の問い合わせをせずにすぐ 4 桁の画面へ (表示を速く)
+  const jar = cookies();
+  if (ent && jar.get(entranceCookieName(ent.slug))?.value) {
     const ctx = await resolveGuestKey(ent.slug).catch(() => null);
     const rv: any = ctx?.reservation ?? null;
     // チェックアウトボタンで退室したゲストも、チェックアウト時刻の 3 時間後までは地図・送迎の案内を見られる (暗証番号は出さない)
@@ -59,7 +62,7 @@ export async function guideAccess(key: string): Promise<GuideAccess> {
     }
   }
   // (2) お部屋のページで確認済み
-  if (hit) {
+  if (hit && jar.get(roomCookieName(String(hit.raw.slug)))?.value) {
     const stay = await authorizeRoomRequest(String(hit.raw.slug)).catch(() => null);
     if (stay) {
       const co: GuideCheckout = { checkOut: stay.reservation.check_out, done: stay.reservation.guest_checkout_at ?? null };
