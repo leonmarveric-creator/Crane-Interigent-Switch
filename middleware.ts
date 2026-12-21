@@ -29,7 +29,19 @@ export function middleware(req: NextRequest) {
       return NextResponse.redirect(url);
     }
   }
+  // エントランスの鍵: まだ本人確認していない人 (Cookie ek_… が無い) には、軽い本人確認の画面を先に出す (lib/keyGate.ts)。
+  //   ?full=1 なら今までの画面のまま
+  const km = pathname.match(/^\/key\/([^/]+)\/?$/);
+  if (km && req.method === "GET" && req.nextUrl.searchParams.get("full") !== "1") {
+    let slug = km[1];
+    try { slug = decodeURIComponent(slug); } catch { /* そのまま */ }
+    if (!req.cookies.get(`ek_${slug}`)?.value) {
+      const url = req.nextUrl.clone();
+      url.pathname = `/key-gate/${encodeURIComponent(slug)}`;
+      return NextResponse.rewrite(url);
+    }
+  }
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/admin/:path*", "/staff/:path*", "/staff"] };
+export const config = { matcher: ["/admin/:path*", "/staff/:path*", "/staff", "/key/:path*"] };
