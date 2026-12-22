@@ -493,7 +493,7 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
         <div className="csec">🙋 {t("運転する人（このスマホ）")}</div>
         {wnEdit ? (
           <div className="cother">
-            <div className="cchips sm">{["郭", "爸爸", "妹妹", "妈妈"].map((n) => <button key={n} className={wn === n ? "on" : ""} onClick={() => { sfx.tick(); setWn(n); }}>{n}</button>)}</div>
+            <div className="cchips sm">{["Kaku", "爸爸", "妹妹", "妈妈"].map((n) => <button key={n} className={wn === n ? "on" : ""} onClick={() => { sfx.tick(); setWn(n); }}>{n}</button>)}</div>
             <div className="fedit"><input value={wn} maxLength={12} onChange={(e) => setWn(e.target.value)} placeholder={t("名前（自由に入れられます）")} /><button className="add" onClick={() => { sfx.tick(); if (wn.trim()) { setPhoneName(wn); setWnEdit(false); } }}>✓</button></div>
           </div>
         ) : (
