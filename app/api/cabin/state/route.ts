@@ -56,7 +56,8 @@ export async function GET(req: NextRequest) {
     device = data ? toCabinDevice(data) : null;
     if (!device) return J({ ok: true, device: null, trip: null, room: null });
   }
-  const trip = await activeTrip(device?.id ?? null);
+  const phq = req.nextUrl.searchParams.get("ph"), ph = phq && /^[a-z0-9]{8,32}$/i.test(phq) ? phq : null; // スマホの中の車内画面: このスマホの送迎
+  const trip = await activeTrip(device?.id ?? null, device ? null : ph);
   const have = req.nextUrl.searchParams.get("np") || "";
   const [room, track, checkin, checkinLink, humor, boostSfx] = await Promise.all([
     trip ? cabinRoomById(trip.roomId) : null,
