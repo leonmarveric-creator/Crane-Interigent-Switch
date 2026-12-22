@@ -1,6 +1,6 @@
 /**
  * XINYI MODE: 袁心一さん専用のお部屋アプリ (/x/[合言葉])。管理画面 /admin/xinyi で設定する。
- *   設定は Storage (driver-music/special/xinyi.json) に 1 つだけ持つ (SQL を足さない)。
+ *   設定はデータベースの device_state の 1 行 (device_id = "xinyi:config") に持つ (SQL を足さない)。
  *   { enabled, token, room (お部屋の slug), meter (SwitchBot 温湿度計の deviceId), cold, hot, log[] }
  *   - 合言葉 (token) は管理画面で作り直せる → 前のリンクはすぐ使えなくなる。期限なし。
  *   - 一時停止 (enabled=false) で、すぐ使えなくなる。
@@ -8,7 +8,7 @@
 import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-const B = "driver-music", P = "special/xinyi.json";
+const KEY = "xinyi:config";
 export interface XinyiLog { t: number; a: string; ok: boolean }
 export interface XinyiCfg { enabled: boolean; token: string; room: string; meter: string | null; cold: number; hot: number; log: XinyiLog[] }
 const DEF: XinyiCfg = { enabled: false, token: "", room: "hayashi", meter: null, cold: 18, hot: 28, log: [] };
@@ -18,19 +18,17 @@ export async function getXinyi(fresh = false): Promise<XinyiCfg> {
   if (!fresh && cache && Date.now() - cache.at < 15000) return cache.v;
   let v: XinyiCfg = { ...DEF };
   try {
-    // download() だと保存した直後に古い中身が返ることがある (配信のキャッシュ) → 毎回ちがう URL で読む
-    const { data: su } = await supabaseAdmin.storage.from(B).createSignedUrl(P, 60);
-    if (su?.signedUrl) {
-      const r = await fetch(`${su.signedUrl}&t=${Date.now()}`, { cache: "no-store" });
-      if (r.ok) { const j = await r.json(); v = { ...DEF, ...j, log: Array.isArray(j?.log) ? j.log : [] }; }
-    }
+    // 設定はデータベース (device_state の 1 行: device_id = "xinyi:config", extra = 設定) に持つ。ファイルだと保存直後に古い中身が返ることがあった
+    const { data } = await supabaseAdmin.from("device_state").select("extra").eq("device_id", KEY).maybeSingle();
+    const j: any = (data as any)?.extra;
+    if (j && typeof j === "object") v = { ...DEF, ...j, log: Array.isArray(j.log) ? j.log : [] };
   } catch { /* 無ければ既定 (無効) */ }
   cache = { at: Date.now(), v };
   return v;
 }
 export async function saveXinyi(v: XinyiCfg): Promise<boolean> {
   const body = { ...v, log: v.log.slice(-40) };
-  const { error } = await supabaseAdmin.storage.from(B).upload(P, new Blob([JSON.stringify(body)], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "0" });
+  const { error } = await supabaseAdmin.from("device_state").upsert({ device_id: KEY, device_type: "xinyi", power: v.enabled ? "ON" : "OFF", extra: body, updated_at: new Date().toISOString() }, { onConflict: "device_id" });
   if (!error) cache = { at: Date.now(), v: body };
   return !error;
 }
@@ -46,7 +44,7 @@ export async function xinyiAuth(token: string): Promise<XinyiCfg | null> {
 
 /** 操作を記録 (管理画面の「最近の操作」)。失敗しても止めない */
 export async function xinyiLog(a: string, ok: boolean) {
-  try { const v = await getXinyi(true); v.log = [...v.log, { t: Date.now(), a, ok }].slice(-40); await saveXinyi(v); } catch { /* */ }
+  try { const v = await getXinyi(true); if (!v.token) return; /* 読めなかったときに設定を消さない */ v.log = [...v.log, { t: Date.now(), a, ok }].slice(-40); await saveXinyi(v); } catch { /* */ }
 }
 
 /** SwitchBot 温湿度計 (Meter / Meter Plus / 防水温湿度計 / Hub 2) の今の値。1 分キャッシュ */
