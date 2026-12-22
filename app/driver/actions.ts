@@ -230,30 +230,49 @@ export async function cabinStart(v: {
   phase?: "dead" | "guest";
   /** ✿ スペシャルモード (夜桜) で始める: 声の組の id (出発の画面で選ぶ。お迎えだけ) */
   sp?: string | null;
+  /** このスマホの番号・名前 (lib/drvPhone)。同時に何台も送迎に出るとき、このスマホの送迎だけを終わらせる・見分ける */
+  ph?: string | null; wn?: string | null;
+  /** スマホだけで出発 (iPad は使わない) */
+  po?: boolean;
 }): Promise<R<{ trip: CabinTrip }>> {
   const g = guard(); if (g) return g;
   if (!/^(kix|kix2|rinku|r833|hineno|other)$/.test(v.placeKey)) return fail("BAD_PLACE");
   if (v.placeKey === "other" && !v.placeLL) return fail("NO_PLACE");
   const now = new Date().toISOString();
-  let end = supabaseAdmin.from("cabin_trips").update({ status: "ended", ended_at: now }).eq("status", "active");
-  if (isId(v.deviceId)) end = end.or(`device_id.eq.${v.deviceId},device_id.is.null`);
-  const e1 = await end; if (e1.error) return fail(/cabin_trips/.test(e1.error.message) ? "SETUP" : e1.error.message);
+  const ph = typeof v.ph === "string" && /^[a-z0-9]{8,32}$/i.test(v.ph) ? v.ph : null;
+  const dev = v.po ? null : isId(v.deviceId) ? v.deviceId : null; // スマホだけ = iPad は使わない (iPad が拾って二重に鳴らないように)
+  if (ph) {
+    // 同時に何台も送迎に出る: 終わりにするのは「このスマホの前の送迎」と「同じ iPad の前の送迎」だけ (ほかの人の送迎は止めない)
+    const { data: acts, error: ea } = await supabaseAdmin.from("cabin_trips").select("id, device_id, done").eq("status", "active");
+    if (ea) return fail(/cabin_trips/.test(ea.message) ? "SETUP" : ea.message);
+    const ids = ((acts ?? []) as any[]).filter((t) => !(t.done && t.done.ph) || t.done.ph === ph || (dev && t.device_id === dev)) // 印の無い送迎 (前の版の残り) も終わりにする.map((t) => t.id);
+    if (ids.length) { const e1 = await supabaseAdmin.from("cabin_trips").update({ status: "ended", ended_at: now }).in("id", ids); if (e1.error) return fail(e1.error.message); }
+  } else {
+    let end = supabaseAdmin.from("cabin_trips").update({ status: "ended", ended_at: now }).eq("status", "active");
+    if (isId(v.deviceId)) end = end.or(`device_id.eq.${v.deviceId},device_id.is.null`);
+    const e1 = await end; if (e1.error) return fail(/cabin_trips/.test(e1.error.message) ? "SETUP" : e1.error.message);
+  }
   const row: Record<string, unknown> = {
-    device_id: isId(v.deviceId) ? v.deviceId : null, reservation_id: isId(v.resId) ? v.resId : null,
+    device_id: ph ? dev : isId(v.deviceId) ? v.deviceId : null, reservation_id: isId(v.resId) ? v.resId : null,
     direction: v.dir === "out" ? "out" : "in", place_key: v.placeKey, place_name: v.placeName?.slice(0, 80) ?? null,
     place_lat: v.placeLL?.[0] ?? null, place_lng: v.placeLL?.[1] ?? null, room_id: isId(v.roomId) ? v.roomId : null,
     guest_lang: langOf(v.lang), ac_mode: v.ac === "heat" ? "heat" : v.ac === "none" ? "none" : "cool",
     phase: v.phase === "dead" ? "dead" : "guest",
   };
+  // このスマホの印 (番号・名前・スマホだけ) は最初から付けて入れる (ほかの人の出発と重なっても、印の無い送迎と間違えないように)
+  if (ph) row.done = { ph, ...(v.wn ? { wn: String(v.wn).slice(0, 12) } : {}), ...(v.po ? { po: true } : {}) };
   let ins = await supabaseAdmin.from("cabin_trips").insert(row).select("*").single();
   // migration_cabin_voice.sql がまだなら、回送なし (今までどおり)
   if (ins.error && /phase/.test(ins.error.message)) { delete row.phase; ins = await supabaseAdmin.from("cabin_trips").insert(row).select("*").single(); }
+  // done の列が無い (migration_cabin_done.sql がまだ) なら、印なしで今までどおり始める
+  if (ins.error && /done/.test(ins.error.message)) { delete row.done; ins = await supabaseAdmin.from("cabin_trips").insert(row).select("*").single(); }
   const { data, error } = ins;
   if (error || !data) return fail(error?.message || "INSERT");
   // ✿ スペシャルで出発: この送迎に印を付ける (cabin_trips.done.sp)。付けられなくても送迎は始める (あとから送迎バーの ✿ でも付けられる)
   if (v.dir !== "out" && typeof v.sp === "string" && /^[a-z0-9]{1,20}$/.test(v.sp)) {
-    const up = await supabaseAdmin.from("cabin_trips").update({ done: { sp: v.sp } }).eq("id", (data as any).id).then((x) => x, () => ({ error: { message: "ERR" } } as any));
-    if (!up.error) (data as any).done = { sp: v.sp };
+    const nd = { ...(((data as any).done && typeof (data as any).done === "object") ? (data as any).done : {}), sp: v.sp };
+    const up = await supabaseAdmin.from("cabin_trips").update({ done: nd }).eq("id", (data as any).id).then((x) => x, () => ({ error: { message: "ERR" } } as any));
+    if (!up.error) (data as any).done = nd;
   }
   return { ok: true, trip: toCabinTrip(data) };
 }
