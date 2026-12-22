@@ -8,6 +8,8 @@ import { getXinyi, meterRead } from "@/lib/xinyi";
 import XinyiAdmin from "./XinyiAdmin";
 
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 
 export default async function XinyiPage() {
   const cfg = await getXinyi(true);
