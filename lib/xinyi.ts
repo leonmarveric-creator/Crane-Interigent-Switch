@@ -6,7 +6,13 @@
  *   - 一時停止 (enabled=false) で、すぐ使えなくなる。
  */
 import crypto from "crypto";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { createClient } from "@supabase/supabase-js";
+
+// Next.js が読み出しを覚えておかない (毎回最新を読む) クライアント。設定を保存した直後に古い中身が返っていたため
+const sb = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: (u: any, o?: any) => fetch(u, { ...(o || {}), cache: "no-store" }) },
+});
 
 const KEY = "xinyi:config";
 export interface XinyiLog { t: number; a: string; ok: boolean }
@@ -19,7 +25,7 @@ export async function getXinyi(fresh = false): Promise<XinyiCfg> {
   let v: XinyiCfg = { ...DEF };
   try {
     // 設定はデータベース (device_state の 1 行: device_id = "xinyi:config", extra = 設定) に持つ。ファイルだと保存直後に古い中身が返ることがあった
-    const { data } = await supabaseAdmin.from("device_state").select("extra").eq("device_id", KEY).maybeSingle();
+    const { data } = await sb.from("device_state").select("extra").eq("device_id", KEY).maybeSingle();
     const j: any = (data as any)?.extra;
     if (j && typeof j === "object") v = { ...DEF, ...j, log: Array.isArray(j.log) ? j.log : [] };
   } catch { /* 無ければ既定 (無効) */ }
@@ -28,7 +34,7 @@ export async function getXinyi(fresh = false): Promise<XinyiCfg> {
 }
 export async function saveXinyi(v: XinyiCfg): Promise<boolean> {
   const body = { ...v, log: v.log.slice(-40) };
-  const { error } = await supabaseAdmin.from("device_state").upsert({ device_id: KEY, device_type: "xinyi", power: v.enabled ? "ON" : "OFF", extra: body, updated_at: new Date().toISOString() }, { onConflict: "device_id" });
+  const { error } = await sb.from("device_state").upsert({ device_id: KEY, device_type: "xinyi", power: v.enabled ? "ON" : "OFF", extra: body, updated_at: new Date().toISOString() }, { onConflict: "device_id" });
   if (!error) cache = { at: Date.now(), v: body };
   return !error;
 }
