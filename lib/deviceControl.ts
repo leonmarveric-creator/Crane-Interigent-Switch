@@ -84,9 +84,9 @@ async function applyWafuWarm(creds: SwitchBotCreds, deviceId: string): Promise<b
  *  ① 冷房用・暖房用のエアコンを別々に登録していれば (SwitchBot で「冷房」「暖房」を別の機器として登録)、その機器の電源 ON
  *  ② DIY の「冷房」「暖房」ボタン名が入っていればそのボタン
  *  ③ どちらも無ければ setAll (エアコンとして登録した場合)。デバイス未設定なら true。 */
-async function sceneAcComfort(creds: SwitchBotCreds, room: any): Promise<boolean> {
+async function sceneAcComfort(creds: SwitchBotCreds, room: any, force?: "cool" | "heat"): Promise<boolean> {
   if (!room.switchbot_ac_device_id) return true;
-  const { mode } = await acModeFor(room);
+  const mode = force ?? (await acModeFor(room)).mode;
   const dev = String((mode === "cool" ? room.ac_cool_device_id : room.ac_heat_device_id) ?? "").trim();
   if (dev) {
     let r = await acTurnOn(creds, dev);
@@ -102,6 +102,13 @@ async function sceneAcComfort(creds: SwitchBotCreds, room: any): Promise<boolean
     if (!r.ok) r = await acTurnOn(creds, room.switchbot_ac_device_id); // DIY等フォールバック
   }
   return r.ok;
+}
+
+/** 暖房 / 冷房を指定してエアコンをつける (XINYI MODE)。季節で選ばずに、押した方で */
+export async function acStartMode(room: any, mode: "cool" | "heat"): Promise<boolean> {
+  const creds: SwitchBotCreds = { token: room.switchbot_token ?? process.env.SWITCHBOT_TOKEN!, secret: room.switchbot_secret ?? process.env.SWITCHBOT_SECRET! };
+  if (!room.switchbot_ac_device_id) return false;
+  return sceneAcComfort(creds, room, mode).catch(() => false);
 }
 
 /** 冷房・暖房を分けて登録しているか (ON をシーン扱いにする) */
