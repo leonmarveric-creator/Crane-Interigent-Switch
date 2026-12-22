@@ -698,8 +698,8 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     const iv = setInterval(() => {
       try {
         const t = tripRef.current, e = eng.current, dh = dhRef.current;
-        if (!t || !e || t.id.startsWith("demo") || document.hidden || W.__CAB_FX || W.__CAB_RFX || W.__CAB_TRNV || W.__CAB_BGP) return;
-        const n = Number(W.__CAB_FXN) || 0; if (!n || Date.now() - (Number(W.__CAB_FXEND) || 0) < 15000) return;
+        if (!t || !e || t.id.startsWith("demo") || (document.hidden && !LOWMEM) || W.__CAB_FX || W.__CAB_RFX || W.__CAB_TRNV || W.__CAB_BGP) return; // 4GB の iPhone: 画面ロック中も作り直す (誰も見ていない間に。ロック中に 3D を出して、解除した瞬間に到着の演出 → 落ちていた)
+        const n = Number(W.__CAB_FXN) || 0; if (!n || Date.now() - (Number(W.__CAB_FXEND) || 0) < (LOWMEM ? 4000 : 15000)) return; // 4GB の iPhone: 3D が終わったら早めに (次の 3D の前に) 作り直す
         const key = `cabRcy:${t.id}`; let st: { a?: number; b?: number } = {}; try { st = JSON.parse(sessionStorage.getItem(key) || "{}") || {}; } catch { /* */ }
         let why = "";
         // 4GB の iPhone: 3D を 1 つ出すたびに作り直す (1 回の送迎で待機中 3 回・乗車中 8 回まで)。それ以外は前のまま (待機中 1 回・3D 2 つごと・2 回まで)
