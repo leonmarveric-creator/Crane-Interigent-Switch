@@ -18,8 +18,12 @@ export async function getXinyi(fresh = false): Promise<XinyiCfg> {
   if (!fresh && cache && Date.now() - cache.at < 15000) return cache.v;
   let v: XinyiCfg = { ...DEF };
   try {
-    const { data } = await supabaseAdmin.storage.from(B).download(P);
-    if (data) { const j = JSON.parse(await (data as Blob).text()); v = { ...DEF, ...j, log: Array.isArray(j?.log) ? j.log : [] }; }
+    // download() だと保存した直後に古い中身が返ることがある (配信のキャッシュ) → 毎回ちがう URL で読む
+    const { data: su } = await supabaseAdmin.storage.from(B).createSignedUrl(P, 60);
+    if (su?.signedUrl) {
+      const r = await fetch(`${su.signedUrl}&t=${Date.now()}`, { cache: "no-store" });
+      if (r.ok) { const j = await r.json(); v = { ...DEF, ...j, log: Array.isArray(j?.log) ? j.log : [] }; }
+    }
   } catch { /* 無ければ既定 (無効) */ }
   cache = { at: Date.now(), v };
   return v;
