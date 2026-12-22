@@ -48,7 +48,7 @@ export interface CabinTrip {
   done?: CabinDone | null;
 }
 /** true = 済んだ。false は「途中で止めたので、まだ」(記録から消す) */
-export interface CabinDone { poi?: string[]; holo?: boolean; air?: boolean; boost?: boolean; go?: boolean; sl?: boolean; wc?: boolean; /** ✿ スペシャルモードをお父さんのスマホのボタンで ON にした (声の組の id: lib/cabinSpecialLines.ts) */ sp?: string }
+export interface CabinDone { poi?: string[]; holo?: boolean; air?: boolean; boost?: boolean; go?: boolean; sl?: boolean; wc?: boolean; /** ✿ スペシャルモードをお父さんのスマホのボタンで ON にした (声の組の id: lib/cabinSpecialLines.ts) */ sp?: string; /** この送迎を始めたスマホの番号 (lib/drvPhone) */ ph?: string; /** そのスマホの名前 */ wn?: string; /** スマホだけで始めた (iPad は拾わない) */ po?: boolean }
 
 const SEASON: [RegExp, string, string, CabinRoom["fx"]][] = [
   [/spring|haru/, "春", "HARU", "petal"], [/summer|natsu|natu/, "夏", "NATSU", "firefly"], [/autumn|aki/, "秋", "AKI", "leaf"], [/winter|fuyu/, "冬", "FUYU", "snow"],
@@ -105,14 +105,24 @@ export function toCabinDevice(d: any): CabinDevice {
 /** 送迎は 4 時間たったら自動で終わり扱い (終了の押し忘れ対策) */
 export const TRIP_MAX_MS = 4 * 3600e3;
 
-/** 今動いている送迎 (deviceId が null の送迎は全部の iPad に出す) */
-export async function activeTrip(deviceId: string | null): Promise<CabinTrip | null> {
+/** 今動いている送迎ぜんぶ (新しい順)。同時に何台も送迎に出ることがある (Kaku・お父さん・妹・お母さん) */
+export async function activeTrips(): Promise<CabinTrip[]> {
   const since = new Date(Date.now() - TRIP_MAX_MS).toISOString();
-  let q = supabaseAdmin.from("cabin_trips").select("*").eq("status", "active").gt("started_at", since);
-  if (deviceId && /^[0-9a-f-]{36}$/i.test(deviceId)) q = q.or(`device_id.eq.${deviceId},device_id.is.null`);
-  const { data, error } = await q.order("started_at", { ascending: false }).limit(1);
-  if (error || !data?.length) return null;
-  return toCabinTrip(data[0]);
+  const { data, error } = await supabaseAdmin.from("cabin_trips").select("*").eq("status", "active").gt("started_at", since).order("started_at", { ascending: false }).limit(12);
+  if (error || !data?.length) return [];
+  return data.map(toCabinTrip);
+}
+const dn = (t: CabinTrip): any => (t.done && typeof t.done === "object" ? t.done : {});
+/** 今動いている送迎 (1 つ)。
+ *   ph (スマホの番号) があれば: そのスマホが始めた送迎 (スマホの中の車内画面)。前の版で始めた印の無い送迎は、自分のが無いときだけ
+ *   deviceId (iPad) があれば: その iPad を選んだ送迎か、「全部の iPad」の送迎。スマホだけで始めた送迎 (po) は拾わない
+ *   どちらも無ければ: いちばん新しい送迎 (今までどおり) */
+export async function activeTrip(deviceId: string | null, ph?: string | null): Promise<CabinTrip | null> {
+  const all = await activeTrips();
+  if (!all.length) return null;
+  if (ph) return all.find((t) => dn(t).ph === ph) ?? all.find((t) => !dn(t).ph) ?? null;
+  if (deviceId && /^[0-9a-f-]{36}$/i.test(deviceId)) return all.find((t) => t.deviceId === deviceId) ?? all.find((t) => t.deviceId === null && !dn(t).po) ?? null; // この iPad を選んだ送迎が先
+  return all[0];
 }
 
 export async function loadCabinDevices(): Promise<{ devices: CabinDevice[]; missing: boolean }> {

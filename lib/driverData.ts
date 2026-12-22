@@ -7,7 +7,7 @@ import { isMissingColumn } from "@/lib/stayTimes";
 import { langOf, monthKey, type DRoom, type DRes } from "@/lib/driverLogic";
 import { loadCraneNestDrops } from "@/lib/craneNest";
 import { GUEST_WIFI } from "@/lib/cabinAiTalk";
-import { activeTrip, aiHumorOn, boostSfxId, voiceModeSetting, checkinQrUrl, guestWifi, loadCabinDevices, toCabinRoom, type CabinDevice, type CabinRoom, type CabinTrip } from "@/lib/cabinData";
+import { activeTrips, aiHumorOn, boostSfxId, voiceModeSetting, checkinQrUrl, guestWifi, loadCabinDevices, toCabinRoom, type CabinDevice, type CabinRoom, type CabinTrip } from "@/lib/cabinData";
 
 export type DriverDesign = "hybrid" | "bike";
 export interface DriverSettings { design: DriverDesign; autoPrep: boolean; autoPrepMin: number; flightAuto: boolean }
@@ -21,7 +21,7 @@ export interface DriverData {
   battery: Record<string, { battery: number | null; checkedAt: string }>;
   entrances: EntranceInfo[]; setupMissing: boolean;
   /** 車内 iPad (migration_cabin.sql を実行していなければ missing) */
-  cabin: { devices: CabinDevice[]; trip: CabinTrip | null; rooms: CabinRoom[]; missing: boolean; checkinQr: string | null; /** ゲスト Wi-Fi */ wifi: { ssid: string; pass: string }; /** ASTRAEA のユーモアモード */ humor: boolean; /** BOOST の起動音 */ boostSfx: string; /** 声を聞き取りやすく (lib/cabinVoice) */ voiceMode: string };
+  cabin: { devices: CabinDevice[]; trip: CabinTrip | null; /** 今動いている送迎ぜんぶ (同時に何台も出るとき。スマホは自分の送迎を選ぶ: lib/drvPhone) */ trips: CabinTrip[]; rooms: CabinRoom[]; missing: boolean; checkinQr: string | null; /** ゲスト Wi-Fi */ wifi: { ssid: string; pass: string }; /** ASTRAEA のユーモアモード */ humor: boolean; /** BOOST の起動音 */ boostSfx: string; /** 声を聞き取りやすく (lib/cabinVoice) */ voiceMode: string };
 }
 
 export const DEFAULT_SETTINGS: DriverSettings = { design: "hybrid", autoPrep: true, autoPrepMin: 30, flightAuto: true };
@@ -92,7 +92,7 @@ export async function loadDriverData(nowMs = Date.now()): Promise<DriverData> {
     try { const { data, error } = await p; return error ? fb : map(data); } catch { return fb; }
   };
   const pub = (path: string) => supabaseAdmin.storage.from("driver-music").getPublicUrl(path).data.publicUrl;
-  const [places, tracks, alerts, flightUsed, battery, entrances, cabinDev, cabinTrip] = await Promise.all([
+  const [places, tracks, alerts, flightUsed, battery, entrances, cabinDev, cabinTrips] = await Promise.all([
     safe(supabaseAdmin.from("driver_places").select("*").order("sort").order("created_at"), (d) => (d ?? []).map((p: any) => ({ id: p.id, name: p.name, mapQuery: p.map_query ?? null, sort: p.sort })), [] as DriverPlace[]),
     safe(supabaseAdmin.from("driver_tracks").select("*").order("sort").order("created_at"), (d) => (d ?? []).map((t: any) => ({ id: t.id, purpose: t.purpose, lang: t.lang, title: t.title, artist: t.artist ?? null, url: pub(t.file_path), cover: t.cover_path ? pub(t.cover_path) : null, lrc: t.lrc ?? null, sort: t.sort, startSec: Number(t.start_sec) || 0 })), [] as DriverTrack[]),
     safe(supabaseAdmin.from("driver_alerts").select("*").is("resolved_at", null).order("created_at", { ascending: false }).limit(20), (d) => (d ?? []).map((a: any) => ({ id: a.id, roomId: a.room_id, kind: a.kind, battery: a.battery, dueAt: a.due_at, createdAt: a.created_at })), [] as DriverAlert[]),
@@ -104,7 +104,7 @@ export async function loadDriverData(nowMs = Date.now()): Promise<DriverData> {
     }, {} as Record<string, { battery: number | null; checkedAt: string }>),
     safe(supabaseAdmin.from("entrances").select("building, keypad_code, wifi_ssid, wifi_password").eq("is_active", true), (d) => (d ?? []).map((e: any) => ({ building: e.building || "Crane Nest", keypad: e.keypad_code ?? null, wifiSsid: e.wifi_ssid ?? null, wifiPass: e.wifi_password ?? null })), [] as EntranceInfo[]),
     loadCabinDevices().catch(() => ({ devices: [] as CabinDevice[], missing: true })),
-    activeTrip(null).catch(() => null),
+    activeTrips().catch(() => [] as CabinTrip[]),
   ]);
   const roomIds = new Set(rooms.map((r) => r.id));
   const res = resR.res.filter((r) => roomIds.has(r.roomId));
@@ -115,6 +115,6 @@ export async function loadDriverData(nowMs = Date.now()): Promise<DriverData> {
   return {
     rooms, res, places, tracks, settings, alerts, flightUsed, battery, entrances,
     setupMissing: resR.missing,
-    cabin: { devices: cabinDev.devices, trip: cabinTrip, rooms: cabinRooms, missing: cabinDev.missing, checkinQr: await checkinQrUrl().catch(() => null), wifi: await guestWifi().catch(() => ({ ...GUEST_WIFI })), humor: await aiHumorOn().catch(() => false), boostSfx: await boostSfxId().catch(() => "cur"), voiceMode: await voiceModeSetting().catch(() => "boost") },
+    cabin: { devices: cabinDev.devices, trip: cabinTrips[0] ?? null, trips: cabinTrips, rooms: cabinRooms, missing: cabinDev.missing, checkinQr: await checkinQrUrl().catch(() => null), wifi: await guestWifi().catch(() => ({ ...GUEST_WIFI })), humor: await aiHumorOn().catch(() => false), boostSfx: await boostSfxId().catch(() => "cur"), voiceMode: await voiceModeSetting().catch(() => "boost") },
   };
 }
