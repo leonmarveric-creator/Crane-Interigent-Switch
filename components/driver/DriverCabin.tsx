@@ -34,6 +34,7 @@ import { keepAwake } from "@/lib/noSleep";
 import { rtJoin, rtJoinMsg, rtKick, rtSend, CABIN_CH } from "@/lib/rtKick";
 import type { Music } from "@/components/driver/DriverMusic";
 import { CAPTAIN, matchCaptain, type CaptainCmdId } from "@/lib/cabinAiTalk";
+import { phoneId, phoneName, setPhoneName } from "@/lib/drvPhone";
 
 type T = (s: string, v?: Record<string, string | number>) => string;
 const PP_KEYS = ["kix", "kix2", "rinku", "r833", "hineno"];
@@ -132,7 +133,8 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     sfx.error(); vib([80, 60, 80]); confirmSay("failFinal", room, t("⚠ {r} のオフを確認できませんでした（お知らせに残しました）", { r: name }));
     void cabinAutoAlert(roomId, "auto_off");
   }, [confirmSay, t, roomFx]);
-  useEffect(() => { setTrip(initial); }, [initial?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setTrip((prev) => { if (initial && prev?.id !== initial.id) setSoundOff(true); return initial; }); }, [initial?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ↑ 開き直したあとで送迎が見つかった (このスマホの送迎) → 「タップで音を出す」を出す
   /* ---------- 📱 iPad を使うか / スマホだけか (出発の前に選ぶ。送迎中に iPad を探すことはしない) ----------
      スマホだけ: このスマホの中で車内画面 (/cabin?phone=1) を動かす。iPad: 今までどおり iPad が動かす */
   const [mode, setModeS] = useState<"ipad" | "phone">("ipad");
@@ -444,6 +446,10 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
   const [ac, setAc] = useState<"cool" | "heat" | "none">("cool");
   const [busy, setBusy] = useState(false);
   const [sp, setSp] = useState<string | null>(null); // ✿ スペシャルモード (夜桜) で出発: 声の組 (null = ふつう)
+  const [wn, setWn] = useState(""); // このスマホの名前 (運転する人。あとで変えられる)
+  const [wnEdit, setWnEdit] = useState(false);
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => { setMe(phoneId()); }, []);
   // 開くたびに予約から自動で入れる
   useEffect(() => {
     if (!open) return;
@@ -456,6 +462,7 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
     setPlace(pk ?? (res?.flightNo ? "kix" : "kix")); setOther(null); setHits([]); setQ(pk === null && res?.pickupPlace ? res.pickupPlace : "");
     setRoomId(res?.roomId ?? data.rooms[0]?.id ?? null);
     setLang(res?.lang ?? "zh"); setAc(acModeFor(Date.now())); setSp(dir0 === "in" ? sp0 ?? null : null);
+    const n = phoneName(); setWn(n); setWnEdit(!n);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const search = async () => {
@@ -470,9 +477,12 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
     setBusy(true);
     try { if (dev) localStorage.setItem("drvCabDev", dev); } catch { /* ignore */ }
     try { if (["ja", "en", "zh", "ko"].includes(lang)) cab.mus().startWith(dir, lang as "ja" | "en" | "zh" | "ko"); } catch { /* ignore */ } // 押した瞬間に音楽 (iPhone は指で押した流れでないと鳴らない)
-    const ok = await cab.start({ deviceId: dev, resId: res?.id ?? null, dir, placeKey: place, placeName: place === "other" ? other!.name : null, placeLL: place === "other" ? other!.ll : null, roomId, lang, ac, phase: dir === "in" ? "dead" : "guest", sp: dir === "in" ? sp : null });
+    const name = wn.trim().slice(0, 12); if (name) setPhoneName(name);
+    const po = cab.mode === "phone";
+    const ok = await cab.start({ ph: phoneId(), wn: name || null, po, deviceId: po ? null : dev, resId: res?.id ?? null, dir, placeKey: place, placeName: place === "other" ? other!.name : null, placeLL: place === "other" ? other!.ll : null, roomId, lang, ac, phase: dir === "in" ? "dead" : "guest", sp: dir === "in" ? sp : null });
     setBusy(false); if (ok) onClose();
   };
+  const others = me ? (data.cabin.trips ?? []).filter((x) => x.done?.ph && x.done.ph !== me) : [];
   const ago = (s: string | null) => { if (!s) return "—"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? t("今") : m < 60 ? t("{m}分前", { m }) : t("{h}時間前", { h: Math.round(m / 60) }); };
   return (
     <>
@@ -480,11 +490,26 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
       <div className={`sheet cabs ${open ? "show" : ""}`}>
         <h4>🚗 {t("車内 iPad に出して出発")}</h4>
         {data.cabin.missing ? <p className="note warn">{t("先に Supabase の SQL（migration_cabin.sql）を実行してください")}</p> : null}
+        <div className="csec">🙋 {t("運転する人（このスマホ）")}</div>
+        {wnEdit ? (
+          <div className="cother">
+            <div className="cchips sm">{["郭", "爸爸", "妹妹", "妈妈"].map((n) => <button key={n} className={wn === n ? "on" : ""} onClick={() => { sfx.tick(); setWn(n); }}>{n}</button>)}</div>
+            <div className="fedit"><input value={wn} maxLength={12} onChange={(e) => setWn(e.target.value)} placeholder={t("名前（自由に入れられます）")} /><button className="add" onClick={() => { sfx.tick(); if (wn.trim()) { setPhoneName(wn); setWnEdit(false); } }}>✓</button></div>
+          </div>
+        ) : (
+          <div className="cchips"><button className="on" onClick={() => { sfx.tick(); setWnEdit(true); }}><b>{wn}</b><small>✏️ {t("変える")}</small></button></div>
+        )}
+        {others.length ? <p className="note">🚗 {t("ほかに送迎中")}: {others.map((o) => `${o.done?.wn || t("名前なし")}（${o.dir === "in" ? t("お迎え") : t("お見送り")}）`).join("・")}</p> : null}
+        {cab.mode === "phone" ? (<>
+          <p className="note">📱 {t("スマホだけで送迎します（iPad には出しません）")}</p>
+          {devs.some((d) => d.lastSeen && Date.now() - Date.parse(d.lastSeen) < 90000) ? <div className="cchips"><button onClick={() => { sfx.tick(); cab.setMode("ipad"); }}><b>📟 {t("iPad を使いますか？")}</b><small>{t("iPad がついています → iPad に出す")}</small></button></div> : null}
+        </>) : (<>
         <div className="csec">{t("どの iPad に出しますか？")}</div>
         <div className="cchips">
           {devs.map((d) => <button key={d.id} className={dev === d.id ? "on" : ""} onClick={() => { sfx.tick(); setDev(d.id); }}><b>{d.name}</b><small>{d.hasGps === true ? "GPS ✓" : d.hasGps === false ? t("スマホの位置") : "GPS ?"} · {ago(d.lastSeen)}</small></button>)}
           <button className={dev === null ? "on" : ""} onClick={() => { sfx.tick(); setDev(null); }}><b>{t("全部の iPad")}</b><small>{devs.length ? t("{n} 台", { n: devs.length }) : t("iPad が未登録です")}</small></button>
         </div>
+        </>)}
         <div className="segsw small">
           <button className={dir === "in" ? "on" : ""} onClick={() => { sfx.tick(); setDir("in"); }}>🛬 {t("お迎え")}</button>
           <button className={dir === "out" ? "on" : ""} onClick={() => { sfx.tick(); setDir("out"); }}>🛫 {t("お見送り")}</button>
