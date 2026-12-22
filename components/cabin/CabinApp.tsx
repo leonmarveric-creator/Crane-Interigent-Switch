@@ -33,6 +33,7 @@ import { loadDepartureKey } from "@/lib/departKey";
 import { rtJoinMsg, rtKick, rtSend, rtOn, CABIN_CH } from "@/lib/rtKick";
 import { playbackSession } from "@/lib/iosAudio";
 import { APP_VER } from "@/lib/appVer";
+import { phoneId } from "@/lib/drvPhone";
 import { setCabBloom } from "@/components/cabin/cabinBloom";
 import { fxLogRead, fxLogClear, fxLogSend, fxLogText, type FxRec, fxLogNote } from "@/lib/cabinFxLog";
 import { aliveInit, aliveTrip, crashesIn } from "@/lib/cabinSafe";
@@ -462,7 +463,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     if (!dev) return;
     const g = gps.current.has === null ? "" : gps.current.has ? "&gps=1" : "&gps=0";
     try {
-      const r = await fetch(PHONE ? `/api/cabin/state?np=${trackRef.current?.id ?? ""}` : `/api/cabin/state?d=${dev.id}${g}&np=${trackRef.current?.id ?? ""}`, { cache: "no-store" });
+      const r = await fetch(PHONE ? `/api/cabin/state?np=${trackRef.current?.id ?? ""}${phoneId() ? `&ph=${phoneId()}` : ""}` : `/api/cabin/state?d=${dev.id}${g}&np=${trackRef.current?.id ?? ""}`, { cache: "no-store" });
       if (r.status === 401) { location.href = "/staff/login?next=/cabin"; return; }
       const j = await r.json(); setOnline(true);
       if (!j.ok) { if (j.error === "SETUP") toast("Supabase の SQL（migration_cabin.sql）がまだ実行されていません"); return; }
