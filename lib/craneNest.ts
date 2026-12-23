@@ -7,6 +7,7 @@
  *           名前を変える前の番号 (105〜109) も読めるようにする。
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { guessCountry } from "@/lib/countryCode";
 
 const URL_ = process.env.CRANENEST_SUPABASE_URL || "";
 const KEY = process.env.CRANENEST_SUPABASE_SERVICE_KEY || "";
@@ -50,6 +51,10 @@ export interface CnDrop {
 const NAT_COLS = ["nationality", "nationality_code", "citizenship", "passport_country", "issuing_country", "country", "country_code", "nation"];
 function nationalityOf(g: any): string | null {
   for (const k of NAT_COLS) { const v = g?.[k]; if (typeof v === "string" && v.trim()) return v.trim().slice(0, 120); }
+  // 国籍の欄が無い (今の Crane Nest のパスポート登録は住所と電話だけ) → 住所の地名・文字と電話番号から推し量る (2 文字の国コード)
+  { const addr = Object.keys(g ?? {}).filter((k) => /address|residence|addr/i.test(k)).map((k) => g[k]).map((v) => typeof v === "string" ? v : v && typeof v === "object" ? Object.values(v).filter((x) => typeof x === "string").join(", ") : "").join(", ");
+    const cc = guessCountry(addr, g?.phone_number ?? g?.phone ?? null);
+    if (cc) return cc; }
   // 住所の欄 (address / home_address など) を丸ごと渡す
   for (const k of Object.keys(g ?? {})) {
     if (!/address|residence|addr/i.test(k)) continue;
