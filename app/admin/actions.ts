@@ -139,7 +139,7 @@ export async function saveAcClimate(formData: FormData) {
   if (!room_id) return;
   const s = (k: string) => String(formData.get(k) || "").trim().slice(0, 40) || null;
   const n = (k: string, d: number) => { const v = Math.round(Number(formData.get(k))); return Number.isFinite(v) && v >= 16 && v <= 30 ? v : d; };
-  const policy = ["auto", "cool", "heat"].includes(String(formData.get("policy"))) ? String(formData.get("policy")) : "auto";
+  const policy = ["auto", "cool", "heat", "power"].includes(String(formData.get("policy"))) ? String(formData.get("policy")) : "auto";
   const { error } = await supabaseAdmin.from("rooms").update({
     ac_policy: policy, ac_cool_cmd: s("cool_cmd"), ac_heat_cmd: s("heat_cmd"), ac_off_cmd: s("off_cmd"),
     ac_cool_temp: n("cool_temp", 26), ac_heat_temp: n("heat_temp", 23),

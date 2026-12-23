@@ -800,7 +800,9 @@ function RoomManageCard({
                   <option value="auto">自動（季節 + 外の気温：24℃以上→冷房／18℃以下→暖房）</option>
                   <option value="cool">いつも冷房</option>
                   <option value="heat">いつも暖房</option>
+                  <option value="power">つける・消すだけ（冷房・暖房をエアコンが自分で決める新しいエアコン）</option>
                 </select>
+                <span className="mt-1 block text-[10px] leading-relaxed text-white/40">「つける・消すだけ」にすると、上の「デバイス割り当て」のエアコンの電源を入れる・切るだけになります（下の冷房用・暖房用・ボタン名・℃は使いません）。</span>
               </label>
               <label className="text-[11px] text-sky-300/80">冷房用のエアコン
                 <select name="cool_dev" defaultValue={room.ac_climate.cool_dev ?? ""} className={`${selCls} mt-1 py-2 text-xs`}>
