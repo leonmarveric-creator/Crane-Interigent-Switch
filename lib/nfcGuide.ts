@@ -48,6 +48,8 @@ export interface NfcData {
   wifi?: { ssid: string; pass: string } | null;
   /** 新しいコンシェルジュ (v2) 用: お迎えの送迎で今まさに乗っている (場面「送迎中」) */
   riding?: boolean;
+  /** 新しいコンシェルジュ (v2) 用: お部屋の操作 (本人確認済み・宿泊中だけ)。銀河の自動 OFF 時刻・Dream Fade の開始・光目覚まし・最後に操作した状態 */
+  ctl?: { slug: string; wafu: boolean; galaxy: boolean; gxOff: string | null; df: string | null; alarm: { at: string; mode: string | null } | null; last: { light?: 0 | 1; wafu?: 0 | 1; ac?: 0 | 1 } } | null;
 }
 
 type Season = "spring" | "summer" | "autumn" | "winter";
@@ -134,6 +136,43 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
     if (rid && cur && cur.id === rid) {
       const { data: act } = await supabaseAdmin.from("cabin_trips").select("id").eq("reservation_id", cur.id).neq("direction", "out").eq("status", "active").limit(1).then((r) => r, () => ({ data: null } as any));
       out.riding = !!(act ?? []).length;
+    }
+    // v2: お部屋の操作 (本人確認済み・宿泊中のゲスト)。失敗しても画面は出す (操作は今のお部屋のページへ)
+    if (rid && cur && cur.id === rid && !co?.done && hit.raw.slug) {
+      try {
+        const room: any = hit.raw;
+        const [al, lg] = await Promise.all([
+          supabaseAdmin.from("alarms").select("fire_at, wake_mode").eq("reservation_id", cur.id).eq("is_enabled", true).is("triggered_at", null)
+            .gt("fire_at", new Date().toISOString()).order("fire_at", { ascending: true }).limit(1).maybeSingle().then((r) => r, () => ({ data: null } as any)),
+          supabaseAdmin.from("device_logs").select("action").eq("room_id", room.id).eq("success", true)
+            .gte("created_at", new Date(Date.parse(cur.checkIn) - 86400e3).toISOString()).order("created_at", { ascending: false }).limit(60).then((r) => r, () => ({ data: null } as any)),
+        ]);
+        // 最後の操作から、灯光・和风灯・空调の ON/OFF (分からないものは出さない)
+        const last: { light?: 0 | 1; wafu?: 0 | 1; ac?: 0 | 1 } = {};
+        const setIf = (k: "light" | "wafu" | "ac", v: 0 | 1) => { if (last[k] === undefined) last[k] = v; };
+        for (const row of ((lg as any)?.data ?? []) as { action: string }[]) {
+          const a = String(row.action || "");
+          if (a === "light_on" || a === "normal") setIf("light", 1);
+          else if (a === "light_off") setIf("light", 0);
+          else if (a === "wafu_off") setIf("wafu", 0);
+          else if (/^wafu_|^hana_mode$/.test(a)) setIf("wafu", 1);
+          else if (a === "ac_on" || a === "ac_comfort") setIf("ac", 1);
+          else if (a === "ac_off") setIf("ac", 0);
+          else if (a === "welcome") { setIf("light", 1); setIf("ac", 1); }
+          else if (a === "welcome_cozy" || a === "welcome_hana") { setIf("light", 0); setIf("wafu", 1); setIf("ac", 1); }
+          else if (a === "dream_fade") { setIf("light", 0); setIf("wafu", 1); }
+          else if (a === "good_night") { setIf("light", 0); setIf("wafu", 0); }
+          else if (a === "away") { setIf("light", 0); setIf("wafu", 0); setIf("ac", 0); }
+          if (last.light !== undefined && last.wafu !== undefined && last.ac !== undefined) break;
+        }
+        const a0 = (al as any)?.data;
+        const gx = room.galaxy_auto_off_at && Date.parse(room.galaxy_auto_off_at) > Date.now() ? String(room.galaxy_auto_off_at) : null;
+        const df = room.dream_fade_started_at && Date.parse(room.dream_fade_started_at) > Date.now() - 30 * 60e3 ? String(room.dream_fade_started_at) : null;
+        out.ctl = {
+          slug: String(room.slug), wafu: !!room.switchbot_wafu_device_id, galaxy: !!room.switchbot_galaxy_device_id, gxOff: gx, df,
+          alarm: a0?.fire_at ? { at: String(a0.fire_at), mode: a0.wake_mode ?? null } : null, last,
+        };
+      } catch { /* 無くても出す */ }
     }
     // 出発の日 (今日・明日チェックアウト) → 送迎予約の行き先で空港の案内
     const leave = airportRid ? findAirportReservation(mine, airportRid, String(hit.raw.id), now) : mine.find((r) => jstDay(r.checkOut) === today || jstDay(r.checkOut) === tomorrow);
