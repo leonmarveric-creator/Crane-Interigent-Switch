@@ -4,7 +4,7 @@
  *   出発の日 (チェックアウトが今日・明日) の予約があって、Crane Nest の送迎予約が りんくう / 空港 なら、空港までの行き方を出す
  */
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { toCabinRoom } from "@/lib/cabinData";
+import { toCabinRoom, guestWifi } from "@/lib/cabinData";
 import { loadReservations } from "@/lib/driverData";
 import { loadCraneNestDrops, checkinLinkFor } from "@/lib/craneNest";
 import { hasRoomLock, LOCK_T } from "@/lib/cabinLock";
@@ -42,6 +42,10 @@ export interface NfcData {
   airportGuide: GuestAirportGuide | null;
   /** ホーム画面のアイコン (春・夏・秋・冬の部屋はその季節、ほかは今の季節) と名前 */
   home: { icon: string; title: string };
+  /** 新しいコンシェルジュ (v2) 用: 滞在の日付 (日本時間 m/d)・泊数・人数 */
+  stay?: { in: string; out: string; nights: number; pax: number } | null;
+  /** 新しいコンシェルジュ (v2) 用: ゲスト Wi-Fi (お父さんのスマホで変えたもの) */
+  wifi?: { ssid: string; pass: string } | null;
 }
 
 type Season = "spring" | "summer" | "autumn" | "winter";
@@ -95,6 +99,14 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
     // 今いる予約 → その予約のチェックインページ
     const cur = findCurrentReservation(mine, airportRid, now);
     if (cur && tokens[cur.id]) out.ck = checkinLinkFor(tokens[cur.id]);
+    // v2: 滞在の日付 (本人確認済みのゲストだけ)
+    if (rid && cur) {
+      try {
+        const md = (iso: string) => { const t = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
+        const nights = Math.max(1, Math.round((Date.parse(jstDay(Date.parse(cur.checkOut)) + "T00:00:00Z") - Date.parse(jstDay(Date.parse(cur.checkIn)) + "T00:00:00Z")) / 86400e3));
+        out.stay = { in: md(cur.checkIn), out: md(cur.checkOut), nights, pax: 0 };
+      } catch { /* 無くても出す */ }
+    }
     const dropCache = new Map<string, Awaited<ReturnType<typeof loadCraneNestDrops>>>();
     const getDrops = async (r: (typeof mine)[number]) => {
       let drops = dropCache.get(r.id);
@@ -113,6 +125,7 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
         const { data: trs } = await supabaseAdmin.from("cabin_trips").select("done").eq("reservation_id", cur.id).then((r) => r, () => ({ data: null } as any));
         const car = ((trs ?? []) as any[]).some((t) => !!t?.done?.wc);
         out.wc = { nm: String(d.names[0]).slice(0, 60), cc: toCountryCode(d.nationality ?? null), np: Math.max(Number(d.pax) || 0, d.names.length), car };
+        if (out.stay) out.stay.pax = out.wc.np;
       }
     }
     // 出発の日 (今日・明日チェックアウト) → 送迎予約の行き先で空港の案内
@@ -142,6 +155,7 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
       out.airportGuide = airportGuideFromStartedTrip(trips?.[0], airportRid, now);
     }
   } catch { /* 読めなくてもページは出す */ }
+  if (codes) out.wifi = await guestWifi().catch(() => null);
   return out;
 }
 
