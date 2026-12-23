@@ -38,7 +38,8 @@ export function nfcHtml2(d: NfcData): string {
     "@@CO@@": clean(d.co?.time || "10:00"),
     "@@RK@@": kanji, "@@RE@@": en, "@@REU@@": en.toUpperCase(),
     "@@POSTER@@": `/rooms/poster-room-${POSTER[kanji] || "spring"}.jpg`,
-    "@@ICON@@": clean(d.icon || `/rooms/room-${POSTER[kanji] || "spring"}.jpg`),
+    // 松・竹・林・梅・荷の部屋の絵は動画 (.mp4) なので、イラストが無ければポスターの画像を使う
+    "@@ICON@@": clean(d.icon || (["春", "夏", "秋", "冬"].includes(kanji) ? `/rooms/room-${POSTER[kanji]}.jpg` : `/rooms/poster-room-${POSTER[kanji] || "spring"}.jpg`)),
     "@@WS@@": clean(d.wifi?.ssid || ""), "@@WP@@": clean(d.wifi?.pass || ""),
   };
   let html = NFC2_HTML.replace(/@@[A-Z]+@@/g, (m) => map[m] ?? "");
