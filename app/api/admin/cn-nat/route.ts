@@ -29,5 +29,16 @@ export async function GET() {
     const r = await c.from(tb).select("*").order("created_at", { ascending: false }).limit(3).then((x) => x, (e) => ({ data: null, error: e }));
     out[tb] = (r as any).error ? `ERR ${(r as any).error.message ?? ""}`.slice(0, 80) : ((r as any).data ?? []).map(shape);
   }
+  // データベースの全部の表と列 (列の名前だけ)。国籍らしい列がどこにあるか
+  try {
+    const spec: any = await fetch(url.replace(/\/$/, "") + "/rest/v1/", { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store" }).then((r) => r.json());
+    const defs = spec?.definitions ?? {};
+    out.tables = Object.fromEntries(Object.entries(defs).map(([t, d]: [string, any]) => [t, Object.keys(d?.properties ?? {})]));
+  } catch (e: any) { out.tables = "ERR " + String(e?.message ?? e).slice(0, 80); }
+  // 送迎予約の行 (国らしい列の値だけ)
+  for (const tb of ["transfer_requests", "transfer_request_guests"]) {
+    const r = await c.from(tb).select("*").order("created_at", { ascending: false }).limit(3).then((x) => x, (e) => ({ data: null, error: e }));
+    out[tb] = (r as any).error ? `ERR ${(r as any).error.message ?? ""}`.slice(0, 80) : ((r as any).data ?? []).map(shape);
+  }
   return NextResponse.json({ ok: true, out }, { headers: { "cache-control": "no-store" } });
 }
