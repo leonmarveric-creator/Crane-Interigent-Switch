@@ -86,6 +86,12 @@ async function applyWafuWarm(creds: SwitchBotCreds, deviceId: string): Promise<b
  *  ③ どちらも無ければ setAll (エアコンとして登録した場合)。デバイス未設定なら true。 */
 async function sceneAcComfort(creds: SwitchBotCreds, room: any, force?: "cool" | "heat"): Promise<boolean> {
   if (!room.switchbot_ac_device_id) return true;
+  // つける・消すだけのエアコン (自分で冷房・暖房を決める新しいエアコン): 電源を入れるだけ。冷房用・暖房用の機器やボタンは使わない
+  if (acPowerOnly(room)) {
+    let r = await acTurnOn(creds, room.switchbot_ac_device_id);
+    if (!r.ok) r = await deviceTurnOn(creds, room.switchbot_ac_device_id);
+    return r.ok;
+  }
   const mode = force ?? (await acModeFor(room)).mode;
   const dev = String((mode === "cool" ? room.ac_cool_device_id : room.ac_heat_device_id) ?? "").trim();
   if (dev) {
@@ -111,12 +117,19 @@ export async function acStartMode(room: any, mode: "cool" | "heat"): Promise<boo
   return sceneAcComfort(creds, room, mode).catch(() => false);
 }
 
+/** つける・消すだけのエアコンか (部屋の設定「つけ方」= power。冬・Crane Nest 2 の新しいエアコンなど) */
+const acPowerOnly = (room: any) => room?.ac_policy === "power";
+
 /** 冷房・暖房を分けて登録しているか (ON をシーン扱いにする) */
 const acSplit = (room: any) => !!(room.ac_cool_device_id || room.ac_heat_device_id || room.ac_cool_cmd || room.ac_heat_cmd);
 
 /** エアコンを消す。DIY の「停止」ボタン名があればそれを押す (別のボタンなので 2 回押しても点かない → 取りこぼし対策で少し空けてもう 1 回) */
 async function acOff(creds: SwitchBotCreds, room: any): Promise<boolean> {
   if (!room.switchbot_ac_device_id) return true;
+  if (acPowerOnly(room)) {
+    const r = await acTurnOff(creds, room.switchbot_ac_device_id);
+    return r.ok || (await deviceTurnOff(creds, room.switchbot_ac_device_id)).ok;
+  }
   const off = String(room.ac_off_cmd ?? "").trim();
   if (!off) return (await acTurnOff(creds, room.switchbot_ac_device_id)).ok;
   const r = await irCustomButton(creds, room.switchbot_ac_device_id, off);
@@ -247,7 +260,7 @@ export async function executeDeviceAction(
       if (!room.switchbot_ac_device_id) return { ok: false, error: "NO_AC" };
       // ON: DIY の「冷房」「暖房」ボタンが登録されていれば、季節 + 気温で選んだ方を押す (無ければ今までどおり電源 ON)
       const r = action === "ac_on"
-        ? (acSplit(room) ? { ok: await sceneAcComfort(sbCreds, room) } : await acTurnOn(sbCreds, room.switchbot_ac_device_id))
+        ? (acSplit(room) || acPowerOnly(room) ? { ok: await sceneAcComfort(sbCreds, room) } : await acTurnOn(sbCreds, room.switchbot_ac_device_id))
         : { ok: await acOff(sbCreds, room) };
       return { ok: r.ok };
     }
