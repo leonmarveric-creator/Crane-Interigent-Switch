@@ -19,8 +19,13 @@ function withParams(req: NextRequest, path: string, k?: string | null) {
   return u;
 }
 
-/** 新しいコンシェルジュ (v2) は ?v=2 のときだけ (切り替えるまでの試し) */
-const pageOf = (req: NextRequest) => (req.nextUrl.searchParams.get("v") === "2" ? nfcHtml2 : nfcHtml);
+/** 新しいコンシェルジュ (v2) が標準。?v=1 で今までのコンシェルジュ (旧版)。
+ *  部屋が決まっていないページ (ラウンジなど) は、まだ旧版のまま (?v=2 で新しい方) */
+type Data = Awaited<ReturnType<typeof nfcData>>;
+const render = (req: NextRequest, d: Data) => {
+  const v = req.nextUrl.searchParams.get("v");
+  return v === "1" ? nfcHtml(d) : v === "2" || d.room ? nfcHtml2(d) : nfcHtml(d);
+};
 
 export async function GET(req: NextRequest, { params }: { params: { room: string } }) {
   // 1) ホーム画面の URL (?k=…) で開いた
@@ -40,7 +45,7 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
     const a = await guideAccessByKey(params.room, k);
     if (a && !a.ok) return NextResponse.redirect(withParams(req, a.redirect, k), { status: 302, headers: noStore });
     if (a && a.ok) {
-      const res = new NextResponse(pageOf(req)(await nfcData(a.roomSlug, a.codes, a.co, a.co?.done ? null : a.rid, a.rid)), { headers: H });
+      const res = new NextResponse(render(req, await nfcData(a.roomSlug, a.codes, a.co, a.co?.done ? null : a.rid, a.rid)), { headers: H });
       for (const c of a.cookies) res.cookies.set(c.name, c.value, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires: c.expires });
       return res;
     }
@@ -55,6 +60,6 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
   }
   // 確認済みのゲスト → ホーム画面に追加できる URL (?k=…) へ
   if (acc.guest) return NextResponse.redirect(withParams(req, `/g/${encodeURIComponent(acc.guest.roomSlug)}`, guideKeyFor(acc.guest)), { status: 302, headers: noStore });
-  const html = pageOf(req)(await nfcData(params.room, acc.codes, acc.co ?? null));
+  const html = render(req, await nfcData(params.room, acc.codes, acc.co ?? null));
   return new NextResponse(html, { headers: H });
 }
