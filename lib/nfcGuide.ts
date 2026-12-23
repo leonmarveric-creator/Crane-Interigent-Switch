@@ -46,6 +46,8 @@ export interface NfcData {
   stay?: { in: string; out: string; nights: number; pax: number } | null;
   /** 新しいコンシェルジュ (v2) 用: ゲスト Wi-Fi (お父さんのスマホで変えたもの) */
   wifi?: { ssid: string; pass: string } | null;
+  /** 新しいコンシェルジュ (v2) 用: お迎えの送迎で今まさに乗っている (場面「送迎中」) */
+  riding?: boolean;
 }
 
 type Season = "spring" | "summer" | "autumn" | "winter";
@@ -127,6 +129,11 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
         out.wc = { nm: String(d.names[0]).slice(0, 60), cc: toCountryCode(d.nationality ?? null), np: Math.max(Number(d.pax) || 0, d.names.length), car };
         if (out.stay) out.stay.pax = out.wc.np;
       }
+    }
+    // v2: お迎えの送迎中か (今動いている乗車)
+    if (rid && cur && cur.id === rid) {
+      const { data: act } = await supabaseAdmin.from("cabin_trips").select("id").eq("reservation_id", cur.id).neq("direction", "out").eq("status", "active").limit(1).then((r) => r, () => ({ data: null } as any));
+      out.riding = !!(act ?? []).length;
     }
     // 出発の日 (今日・明日チェックアウト) → 送迎予約の行き先で空港の案内
     const leave = airportRid ? findAirportReservation(mine, airportRid, String(hit.raw.id), now) : mine.find((r) => jstDay(r.checkOut) === today || jstDay(r.checkOut) === tomorrow);
