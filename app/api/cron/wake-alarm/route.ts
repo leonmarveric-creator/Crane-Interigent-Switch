@@ -17,6 +17,9 @@ import { runCheckoutAutoOff } from "@/lib/checkoutAutoOff";
 
 export const runtime = "nodejs";
 
+/** 照明が動かなかったときに、毎分やり直す長さ (予定の時刻から) */
+const RETRY_LIMIT_MS = 30 * 60 * 1000;
+
 /**
  * 光目覚まし Cron (1〜5分毎推奨)。
  *  fire_at を過ぎ、まだ triggered_at が無い有効アラームを取得し、
@@ -103,12 +106,16 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // 失敗したら次の回にやり直すが、予定から 30 分を過ぎたらもうやらない
+  // (照明がオフラインのまま何時間も毎分送り続けたり、昼に突然点いたりしないように)
+  const retryFromIso = new Date(nowMs - RETRY_LIMIT_MS).toISOString();
   const { data: due } = await supabaseAdmin
     .from("alarms")
     .select("id, room_id, source")
     .eq("is_enabled", true)
     .is("triggered_at", null)
-    .lte("fire_at", nowIso);
+    .lte("fire_at", nowIso)
+    .gte("fire_at", retryFromIso);
 
   let fired = 0;
   for (const alarm of due ?? []) {
@@ -165,7 +172,8 @@ export async function GET(req: NextRequest) {
     .eq("wake_mode", "horizon_rise")
     .not("triggered_at", "is", null)
     .is("wafu_auto_off_completed_at", null)
-    .lte("wafu_auto_off_at", nowIso);
+    .lte("wafu_auto_off_at", nowIso)
+    .gte("wafu_auto_off_at", retryFromIso);
 
   let wafuAutoOff = 0;
   for (const alarm of autoOffDue ?? []) {
