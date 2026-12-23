@@ -133,10 +133,12 @@ export default function PinGate({
       {/* セキュリティ端末パネル (角カット + 周回光) */}
       <motion.div
         key={shake} // エラーごとにシェイクを再生
-        initial={{ opacity: 0, scale: 0.94, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-        className={`clip-bevel relative z-10 w-full max-w-sm ${shake > 0 && err ? "anim-shake" : ""}`}
+        // 出てくる動きは CSS で (JS の読み込みを待たずに、HTML が届いた時点で表示する。遅いスマホで画面が出ない対策)
+        initial={false}
+        className={`clip-bevel relative z-10 w-full max-w-sm ${shake > 0 && err ? "anim-shake" : "pg-in"}`}
         style={err ? { filter: "drop-shadow(0 0 26px rgba(244,63,94,0.55))" }
           : { filter: "drop-shadow(0 0 26px rgba(34,211,238,0.35))" }}>
+        <style>{`@keyframes pgIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}.pg-in{animation:pgIn .45s cubic-bezier(.2,.8,.2,1) both}`}</style>
         {/* エッジ */}
         <span className="clip-bevel pointer-events-none absolute inset-0"
           style={{ background: tone === "rose" ? "rgba(244,63,94,0.35)" : tone === "amber" ? "rgba(251,191,36,0.3)" : "rgba(34,211,238,0.25)" }} />
