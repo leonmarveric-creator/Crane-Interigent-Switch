@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { ADMIN_COOKIE } from "@/lib/adminAuth";
+import { countryFromAddress } from "@/lib/countryCode";
 
 /**
  * 管理者だけ・調べる用: Crane Nest のシステム (パスポート登録) で、国籍がどの列に入っているか。
@@ -20,7 +21,11 @@ export async function GET() {
   const shape = (row: any) => Object.fromEntries(Object.entries(row ?? {}).map(([k, v]) => [k,
     PEEK.test(k) ? (typeof v === "string" ? v.slice(0, 40) : v && typeof v === "object" ? Object.keys(v).join(",") : v) : v == null ? null : typeof v === "string" ? `str(${v.length})` : typeof v]));
   const out: Record<string, unknown> = {};
-  for (const tb of ["guests", "passports", "guest_passports", "passport_scans", "checkins", "registrations"]) {
+  // 住所・電話の形だけ (中身は返さない): 住所で国が読めたか・文字の種類・電話の頭 3 文字
+  const g = await c.from("guests").select("address, phone_number, created_at").order("created_at", { ascending: false }).limit(25).then((x) => x, () => ({ data: null } as any));
+  out.hints = (((g as any).data ?? []) as any[]).map((r) => { const a = String(r.address ?? ""), ph = String(r.phone_number ?? "");
+    return { addrCC: a ? countryFromAddress(a) : null, len: a.length, han: /[\u4e00-\u9fff]/.test(a), hangul: /[\uac00-\ud7af]/.test(a), kana: /[\u3040-\u30ff]/.test(a), latin: /[A-Za-z]/.test(a), comma: /[,，]/.test(a), ph3: ph.slice(0, 3), phLen: ph.length }; });
+  for (const tb of ["guests"]) {
     const r = await c.from(tb).select("*").order("created_at", { ascending: false }).limit(3).then((x) => x, (e) => ({ data: null, error: e }));
     out[tb] = (r as any).error ? `ERR ${(r as any).error.message ?? ""}`.slice(0, 80) : ((r as any).data ?? []).map(shape);
   }
