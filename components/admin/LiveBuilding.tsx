@@ -27,6 +27,23 @@ const TX: Record<AdminLang, Record<string, string>> = {
   en: { title: "LIVE · Building now", hide: "Hide", show: "Show", ceil: "Ceiling", wa: "Wa light", ac: "AC", galaxy: "Galaxy", nest: "NEST", stay: "Staying", soon: "Arriving", vacant: "Vacant", alert: "On in a vacant room", off: "All off", none: "No record", hookOn: "SwitchBot updates: receiving", hookOff: "Register SwitchBot updates", hookSql: "Run the SQL (migration_device_state.sql)", hookOther: "Another URL is already registered for this account (not overwritten)", hookDone: "Registered", hookFail: "Could not register", tank: "Tank", tankDays: "~{d} days to alert", note: "Ceiling and AC are IR remotes, so this is the last command sent. Wa light etc. come from SwitchBot updates, including wall-switch and app changes.", cool: "Cool", heat: "Heat", on: "ON", ago: "ago" },
   zh: { title: "LIVE · 建筑当前状态", hide: "收起", show: "展开", ceil: "顶灯", wa: "和风灯", ac: "空调", galaxy: "星空灯", nest: "NEST", stay: "入住中", soon: "即将到达", vacant: "空房", alert: "空房但设备开着", off: "全部关闭", none: "无记录", hookOn: "SwitchBot 通知：接收中", hookOff: "登记 SwitchBot 通知", hookSql: "请执行 SQL（migration_device_state.sql）", hookOther: "该账号已登记其他 URL（不覆盖）", hookDone: "已登记", hookFail: "登记失败", tank: "便槽", tankDays: "约 {d} 天到警戒", note: "顶灯和空调是红外遥控，显示的是最后发送的操作。和风灯等来自 SwitchBot 通知，墙上开关或 App 的变更也会反映。", cool: "制冷", heat: "制热", on: "开", ago: "前" },
 };
+/** 光目覚まし (これから鳴るもの): 札と一覧の言葉 */
+const WKX: Record<AdminLang, { head: string; today: string; tmr: string; auto: string; edited: string; guest: string; dep: string }> = {
+  ja: { head: "WAKE LIGHT · これからの光目覚まし", today: "今日", tmr: "明朝", auto: "自動", edited: "自動・時間変更", guest: "ゲスト", dep: "送迎 {t} 出発" },
+  en: { head: "WAKE LIGHT · upcoming", today: "Today", tmr: "Tomorrow", auto: "auto", edited: "auto · changed", guest: "guest", dep: "pickup {t}" },
+  zh: { head: "WAKE LIGHT · 即将响起的光唤醒", today: "今天", tmr: "明早", auto: "自动", edited: "自动 · 已改时间", guest: "客人", dep: "接送 {t} 出发" },
+};
+const jstHm = (iso: string) => new Date(iso).toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" });
+const jstYmd = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+/** 「明朝 06:10」「今日 22:00」「12/27 07:00」 */
+export function wakeWhen(iso: string, w: { today: string; tmr: string }): string {
+  const t = Date.parse(iso), d = jstYmd(t);
+  if (d === jstYmd(Date.now())) return `${w.today} ${jstHm(iso)}`;
+  if (d === jstYmd(Date.now() + 86400e3)) return `${w.tmr} ${jstHm(iso)}`;
+  return `${new Date(t + 9 * 3600e3).getUTCMonth() + 1}/${new Date(t + 9 * 3600e3).getUTCDate()} ${jstHm(iso)}`;
+}
+const wakeMode = (m: string | null) => (m === "flame_on" ? "Flame On" : "Horizon Rise");
+
 const BY: Record<AdminLang, Record<string, string>> = { ja: { guest: "ゲスト", admin: "管理", cron: "自動" }, en: { guest: "guest", admin: "admin", cron: "auto" }, zh: { guest: "客人", admin: "管理", cron: "自动" } };
 const ago = (ms: number, x: Record<string, string>) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? `${m}m ${x.ago}` : m < 1440 ? `${Math.round(m / 60)}h ${x.ago}` : `${Math.round(m / 1440)}d ${x.ago}`; };
 
@@ -135,11 +152,36 @@ export default function LiveBuilding({ lang }: { lang: AdminLang }) {
         </div>
       )}
       <div className="flex flex-col gap-1.5 px-3 py-2.5">
+        {(() => {
+          // これから鳴る光目覚まし (両方の棟)。自動 (早朝便) も含む
+          const wk = WKX[lang] ?? WKX.ja, list = (data?.rooms ?? []).filter((r) => r.wake && r.occ !== "vacant").sort((a, b) => Date.parse(a.wake!.at) - Date.parse(b.wake!.at));
+          if (!list.length) return null;
+          return (
+            <div className="mb-1 rounded-md border border-orange-400/30 bg-orange-400/[0.06] px-2.5 py-2">
+              <p className="font-mono text-[9.5px] tracking-[0.2em] text-orange-300/90">☀ {wk.head}</p>
+              {list.map((r) => (
+                <div key={r.id} className="mt-1 flex items-center justify-between gap-2 text-[11.5px] text-white/85">
+                  <span className="truncate">{r.name}{r.guest?.names?.[0] ? ` · ${String(r.guest.names[0]).toUpperCase().split(/[\s,]+/)[0]}` : r.stay?.name ? ` · ${r.stay.name}` : ""}</span>
+                  <span className="shrink-0">{wakeWhen(r.wake!.at, wk)} · {wakeMode(r.wake!.mode)} <em className="not-italic text-white/50">{r.wake!.src === "auto" ? wk.auto : r.wake!.src === "auto_edited" ? wk.edited : wk.guest}</em></span>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
         {data?.rooms.filter((r) => (r.bld ?? 1) === bld).map((r) => (
           <div key={r.id} className={`flex flex-wrap items-center gap-1.5 rounded px-1.5 py-1 ${r.alert ? "bg-rose-500/10 ring-1 ring-rose-400/50" : ""}`}>
             <b className="min-w-[2.2em] text-sm text-white">{r.name}</b>
             <span className={`text-[10.5px] ${r.occ === "stay" ? "text-emerald-300" : r.occ === "soon" ? "text-amber-300" : "text-white/40"}`}>{x[r.occ]}</span>
-            {r.guest && r.occ !== "vacant" && <GuestBadge g={r.guest} stay={r.stay} room={r.name} occ={r.occ} />}
+            {r.guest && r.occ !== "vacant" && <GuestBadge g={r.guest} stay={r.stay} room={r.name} occ={r.occ} wake={r.wake ?? null} />}
+            {r.wake && r.occ !== "vacant" && (() => {
+              const wk = WKX[lang] ?? WKX.ja, auto = r.wake.src !== "guest", dep = r.guest?.tr?.departAt;
+              return (
+                <span className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-semibold ring-1 ring-inset ${auto ? "bg-orange-400/20 text-orange-100 ring-orange-400/45" : "bg-violet-400/20 text-violet-100 ring-violet-400/45"}`}>
+                  ☀ {wakeWhen(r.wake.at, wk)}
+                  <small className="font-normal opacity-75">{r.wake.src === "auto" ? wk.auto : r.wake.src === "auto_edited" ? wk.edited : wk.guest}{auto && dep ? ` · ${wk.dep.replace("{t}", /^\d\d:\d\d/.test(dep) ? dep.slice(0, 5) : jstHm(dep))}` : !auto ? ` · ${wakeMode(r.wake.mode)}` : ""}</small>
+                </span>
+              );
+            })()}
             {(["ceil", "wa", "ac", "galaxy", "nest"] as Part[]).map((p) => part(r, p))}
             {r.alert && <span className="text-[10.5px] font-semibold text-rose-300">⚠ {x.alert}</span>}
           </div>

@@ -26,7 +26,7 @@ function left(out: string): string {
 /** 残りの泊数 (今夜を含む) */
 function nightsLeft(out: string): number { const a = Date.parse(jstDate(new Date().toISOString())), b = Date.parse(jstDate(out)); return Math.max(0, Math.round((b - a) / 86400e3)); }
 
-export default function GuestBadge({ g, stay, room, occ }: { g: G; stay?: RoomLive["stay"]; room: string; occ: RoomLive["occ"] }) {
+export default function GuestBadge({ g, stay, room, occ, wake }: { g: G; stay?: RoomLive["stay"]; room: string; occ: RoomLive["occ"]; wake?: RoomLive["wake"] }) {
   const [open, setOpen] = useState(false);
   const sur = g.names[0] ? surname(g.names[0], g.cc) : stay?.name ?? "—";
   const nl = stay ? nightsLeft(stay.out) : null;
@@ -55,6 +55,16 @@ export default function GuestBadge({ g, stay, room, occ }: { g: G; stay?: RoomLi
               </div>
             </div>
             <div className="space-y-3 px-4 py-3 text-[13px]">
+              {wake && (
+                <div>
+                  <p className="font-mono text-[9.5px] tracking-[0.24em] text-white/40">WAKE LIGHT · 光目覚まし</p>
+                  <p className={`mt-1 ${wake.src === "guest" ? "text-violet-200" : "text-orange-200"}`}>{day(wake.at)} {hm(wake.at)} · {wake.mode === "flame_on" ? "Flame On" : "Horizon Rise"}</p>
+                  <p className="text-[11px] text-white/50">
+                    {wake.src === "auto" ? `自動（早朝の送迎${g.tr?.departAt ? ` ${/^\d\d:\d\d/.test(g.tr.departAt) ? g.tr.departAt.slice(0, 5) : hm(g.tr.departAt)} 出発` : ""}に合わせて）` : wake.src === "auto_edited" ? "自動（ゲストが時間を変更）" : "ゲストが設定"}
+                    {wake.mode !== "flame_on" ? ` · ${hm(new Date(Date.parse(wake.at) - 10 * 60e3).toISOString())} から和風灯がゆっくり明るく` : " · 時刻に主灯がつく"}
+                  </p>
+                </div>
+              )}
               <div>
                 <p className="font-mono text-[9.5px] tracking-[0.24em] text-white/40">GUESTS · パスポート登録 {g.names.length}/{g.pax}</p>
                 <ul className="mt-1 space-y-0.5">
