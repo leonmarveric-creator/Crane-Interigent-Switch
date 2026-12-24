@@ -66,6 +66,8 @@ export function fxLogNote(k: string, x?: string) { add({ k: k.slice(0, 40), t: D
 export function fxLogCrash(k: string, at: number, x?: string) { add({ k: k.slice(0, 40), t: at, s: 0, fps: 0, min: 0, slow: 0, cap: 60, end: "crash", ...(x ? { x: x.slice(0, 60) } : {}) }); }
 function add(x: FxRec) {
   try { (window.top as any)?.__BB?.(`${x.end === "crash" ? "💥" : x.s ? "■" : "•"} ${x.k}${x.s ? ` ${x.s}s ${x.fps}fps` : ""}${x.x ? " " + x.x : ""}`); } catch { /* ブラックボックスへ */ }
+  // 画質: 超軽量（シネマ版）は中身が最軽量 (xs) と同じなので、記録では「cine」と分けて残す。落ちた記録は、落ちたときの画質 (前に開いていたときのもの)
+  try { const W = window as any; if (x.end === "crash") { if (!x.q && W.__CAB_PREVQ) x.q = String(W.__CAB_PREVQ); } else if (W.__CAB_CINE && (!x.q || x.q === "xs")) x.q = "cine"; else if (!x.q && W.__CAB_HQ && x.s) x.q = String(W.__CAB_HQ); } catch { /* */ }
   const a = rd(); a.push({ ...x, dev: dev(), trip: trip || undefined, v: APP_VER } as FxRec); wr(a);
   // 送ったあとに、それより前の時刻の記録が足されることがある (演出の記録は「始まった時刻」で残すため)。送り漏れないように印を戻す (サーバーは同じものを 2 回入れない)
   try { const sent = Number(localStorage.getItem(SENT) || 0); if (sent && x.t <= sent) localStorage.setItem(SENT, String(x.t - 1)); } catch { /* */ }
