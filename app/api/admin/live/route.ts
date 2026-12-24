@@ -59,6 +59,19 @@ export async function GET() {
       ?? list.filter((x) => Date.parse(x.check_in) > now && Date.parse(x.check_in) - now < 6 * 3600e3).sort((a, b) => Date.parse(a.check_in) - Date.parse(b.check_in))[0] ?? null;
   };
   const cur = new Map<string, any>(); for (const r of rooms) { const c = curOf(r.id); if (c) cur.set(r.id, c); }
+  // これから鳴る光目覚まし (今の予約の分・自動も含む)。失敗しても LIVE は出す
+  const wakeOf = new Map<string, { at: string; mode: string | null; src: "auto" | "auto_edited" | "guest" }>();
+  try {
+    const rids = [...cur.values()].map((c) => c.id);
+    if (rids.length) {
+      const { data: al } = await supabaseAdmin.from("alarms").select("*").in("reservation_id", rids).is("triggered_at", null)
+        .gt("fire_at", new Date(now).toISOString()).order("fire_at", { ascending: true });
+      for (const a of (al ?? []) as any[]) {
+        if (a.is_enabled === false || wakeOf.has(a.reservation_id)) continue;
+        wakeOf.set(a.reservation_id, { at: String(a.fire_at), mode: a.wake_mode ?? null, src: a.source === "auto" ? "auto" : a.source === "auto_edited" ? "auto_edited" : "guest" });
+      }
+    }
+  } catch { /* 無くても出す */ }
   const gs = await guestsOf(rooms.filter((r) => cur.has(r.id)).map((r) => { const c = cur.get(r.id); return { id: c.id, roomKanji: toCabinRoom(r).kanji, checkOut: c.late_checkout_at || c.check_out, token: c.guest_token ?? null }; }));
   const out: RoomLive[] = rooms.map((r) => {
     const c = toCabinRoom(r);
@@ -70,7 +83,8 @@ export async function GET() {
     const occ = occupancy(resv.filter((x) => (x.assigned_room_id || x.room_id) === r.id), now);
     const cr = cur.get(r.id);
     return { id: r.id, slug: String(r.slug), name: c.kanji && /[㐀-鿿]/.test(c.kanji) ? c.kanji : String(r.display_name || r.slug), holo: holoRoomOf(c), bld: /2/.test(String(r.building || "")) ? 2 : 1, holo2: /2/.test(String(r.building || "")) ? String(r.slug).replace(/^room-/, "") : null, occ, parts, has, alert: needsAlert(occ, parts), guest: cr ? gs[cr.id] ?? null : null,
-      stay: cr ? { in: cr.check_in, out: cr.late_checkout_at || cr.check_out, name: (cr.guest_name || cr.entrance_name || null) as string | null } : null };
+      stay: cr ? { in: cr.check_in, out: cr.late_checkout_at || cr.check_out, name: (cr.guest_name || cr.entrance_name || null) as string | null } : null,
+      wake: cr ? wakeOf.get(cr.id) ?? null : null };
   });
   out.sort((a, b) => (a.holo ? ["haru", "natsu", "aki", "fuyu"].indexOf(a.holo) : 9) - (b.holo ? ["haru", "natsu", "aki", "fuyu"].indexOf(b.holo) : 9) || a.slug.localeCompare(b.slug));
   // 直近 15 分の「自動 ON / 自動 OFF」(画面で演出する。もう見たものは画面の方で覚えておく)
