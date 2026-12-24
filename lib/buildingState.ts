@@ -25,6 +25,8 @@ export interface RoomLive {
   } | null;
   /** 今の予約 (宿泊中 / 到着予定) のチェックイン・チェックアウト */
   stay?: { in: string; out: string; name: string | null } | null;
+  /** これから鳴る光目覚まし (今の予約の分)。src: auto = 早朝便で自動 / auto_edited = 自動をゲストが時間変更 / guest = ゲストが設定 */
+  wake?: { at: string; mode: string | null; src: "auto" | "auto_edited" | "guest" } | null;
 }
 
 /** ① 操作 → それぞれの機器がどうなるか (lib/deviceControl.ts の場面と同じ。null = 変えない) */
