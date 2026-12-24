@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { ADMIN_COOKIE } from "@/lib/adminAuth";
 import { countryFromAddress, guessCountry } from "@/lib/countryCode";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /**
  * 管理者だけ・調べる用: Crane Nest のシステム (パスポート登録) で、国籍がどの列に入っているか。
@@ -21,6 +22,13 @@ export async function GET() {
   const shape = (row: any) => Object.fromEntries(Object.entries(row ?? {}).map(([k, v]) => [k,
     PEEK.test(k) ? (typeof v === "string" ? v.slice(0, 40) : v && typeof v === "object" ? Object.keys(v).join(",") : v) : v == null ? null : typeof v === "string" ? `str(${v.length})` : typeof v]));
   const out: Record<string, unknown> = {};
+  // データベースまでの往復時間 (サーバーから測る): Switch と Crane Nest、それぞれ 3 回
+  const ping = async (f: () => PromiseLike<unknown>) => { const r: number[] = []; for (let i = 0; i < 3; i++) { const t0 = Date.now(); await f(); r.push(Date.now() - t0); } return r; };
+  out.ms = {
+    region: process.env.VERCEL_REGION ?? null,
+    switchDb: await ping(() => supabaseAdmin.from("rooms").select("id").limit(1).then((x) => x, () => null)),
+    craneNestDb: await ping(() => c.from("rooms").select("id").limit(1).then((x) => x, () => null)),
+  };
   // 住所・電話の形だけ (中身は返さない): 住所で国が読めたか・文字の種類・電話の頭 3 文字
   const g = await c.from("guests").select("address, phone_number, created_at").order("created_at", { ascending: false }).limit(25).then((x) => x, () => ({ data: null } as any));
   out.hints = (((g as any).data ?? []) as any[]).map((r) => { const a = String(r.address ?? ""), ph = String(r.phone_number ?? "");
