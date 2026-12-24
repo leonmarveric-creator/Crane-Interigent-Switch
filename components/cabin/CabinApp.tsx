@@ -70,7 +70,19 @@ const TEST = typeof window !== "undefined" ? (location.search.match(/[?&]test=(k
 /* 確認用: テスト走行に &theme=bloom を付けると ✿ ブルームで走る (本番は予約の ✿ スペシャルで自動) */
 const TEST_BLOOM = !!TEST && typeof window !== "undefined" && /[?&]theme=bloom/.test(location.search);
 if (PHONE && !/[?&]lite=0/.test(location.search)) {
-  const W = window as any; W.__CAB_LITE = 1; { const m = location.search.match(/[?&]hq=(std|lite|ul|xs|off|cine)/); W.__CAB_HQ = m ? m[1] : "xs"; if (W.__CAB_HQ === "cine") { W.__CAB_HQ = "xs"; W.__CAB_CINE = 1; document.documentElement.classList.add("cine"); } } /* 超軽量（シネマ版）: 演出は最軽量と同じ・地図だけホログラム地図 (cabinHoloMap) */ document.documentElement.classList.add("lite");
+  const W = window as any; W.__CAB_LITE = 1; { const m = location.search.match(/[?&]hq=(std|lite|ul|xs|off|cine)/); W.__CAB_HQ = m ? m[1] : "xs"; if (W.__CAB_HQ === "cine") { W.__CAB_HQ = "xs"; W.__CAB_CINE = 1; document.documentElement.classList.add("cine"); } }
+  /* 落ちたあとの「軽い起動」: 送迎中に画面が見えたまま落ちて開き直されたとき (cabinSafe の生きている印が残っている = 5 分以内・ふつうに閉じていない)
+     → この画面のあいだは、地図を画像を使わないホログラム地図 (シネマ版と同じ) にして、60 秒は 3D の演出を始めない。開き直してすぐまた落ちるのを止める */
+  try {
+    const q0 = W.__CAB_CINE ? "cine" : W.__CAB_HQ;
+    W.__CAB_PREVQ = localStorage.getItem("cabQ") || null; localStorage.setItem("cabQ", q0);
+    const a = JSON.parse(localStorage.getItem("cabAlive") || "null");
+    if (a && typeof a.t === "number" && !a.c && !a.h && Date.now() - a.t < 5 * 60e3) {
+      W.__CAB_RECOVER = 1; W.__CAB_COOL = Math.max(Number(W.__CAB_COOL) || 0, Date.now() + 60000);
+      if (!W.__CAB_CINE) { W.__CAB_CINE = 1; document.documentElement.classList.add("cine"); }
+      setTimeout(() => { try { fxLogNote(`recover: light boot (was ${W.__CAB_PREVQ || "?"})`); } catch { /* */ } }, 3000);
+    }
+  } catch { /* 印が読めなくても送迎は続ける */ } /* 超軽量（シネマ版）: 演出は最軽量と同じ・地図だけホログラム地図 (cabinHoloMap) */ document.documentElement.classList.add("lite");
   window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && typeof e.data.cabBg === "boolean") { W.__CAB_BGP = e.data.cabBg; W.__CAB_BG = e.data.cabBg || !!W.__CAB_FX || !!W.__CAB_RFX || !!W.__CAB_TRNV; document.documentElement.classList.toggle("bg", e.data.cabBg); }
     // お父さんのスマホで「お部屋の自動オン/オフ」の演出が出ている間は、車内画面の走行画面 (3D) と地図を止める (重ねると iPhone がカクつく・落ちる)
     if (e.origin === location.origin && e.data && e.data.cab === 1 && typeof e.data.roomFx === "boolean") { W.__CAB_RFX = e.data.roomFx; if (!e.data.roomFx) W.__CAB_RFXEND = Date.now(); if (e.data.roomFx) W.__CAB_BG = true; else W.__CAB_BG = !!W.__CAB_BGP || !!W.__CAB_FX || !!W.__CAB_TRNV; } });
