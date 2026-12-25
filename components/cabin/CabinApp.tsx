@@ -94,7 +94,7 @@ if (PHONE && !/[?&]lite=0/.test(location.search)) {
       if (t - t0 < 1000) return;
       const fps = (n * 1000) / (t - t0); n = 0; t0 = t;
       if (document.hidden || W.__CAB_BG || W.__CAB_FX) { low = 0; return; }
-      if (fps < 10) { if (++low >= 4) { low = 0; if (Date.now() > (Number(W.__CAB_COOL) || 0)) fxLogNote(`cool: slow ${Math.round(fps)}fps`); W.__CAB_COOL = Math.max(Number(W.__CAB_COOL) || 0, Date.now() + 45000); } } else low = 0;
+      if (fps < 10) { if (++low >= 4) { low = 0; if (Date.now() > (Number(W.__CAB_COOL) || 0)) fxLogNote(`cool: slow ${Math.round(fps)}fps`); W.__CAB_COOL = Math.max(Number(W.__CAB_COOL) || 0, Date.now() + (W.__CAB_CINE ? 20000 : 45000)); } } else low = 0;
     };
     requestAnimationFrame(f);
   } catch { /* 見張れなくても送迎は続ける */ }
@@ -108,9 +108,10 @@ function guardTrip(id: string) {
   try {
     aliveTrip(id);
     const W = window as any; if (!W.__CAB_LITE) return;
-    const n = crashesIn(id);
+    // シネマ版 (地図が軽い): 1 回落ちても控えめにしない。2 回で控えめ (安全モード + 20 秒あける)、3 回で 3D を止める
+    const n0 = crashesIn(id), n = W.__CAB_CINE ? (n0 >= 3 ? 2 : n0 === 2 ? 1 : 0) : n0;
     if (n >= 2) { if (W.__CAB_HQ !== "off") { W.__CAB_HQ0 = W.__CAB_HQ; W.__CAB_HQ = "off"; } }
-    else { if (W.__CAB_HQ0) { W.__CAB_HQ = W.__CAB_HQ0; W.__CAB_HQ0 = null; } W.__CAB_SAFEALL = n === 1; if (n === 1 && !W.__CAB_COOL) W.__CAB_COOL = Date.now() + 45000; }
+    else { if (W.__CAB_HQ0) { W.__CAB_HQ = W.__CAB_HQ0; W.__CAB_HQ0 = null; } W.__CAB_SAFEALL = n === 1; if (n === 1 && !W.__CAB_COOL) W.__CAB_COOL = Date.now() + (W.__CAB_CINE ? 20000 : 45000); }
     if (n && guardNoted !== `${id}:${n}`) { guardNoted = `${id}:${n}`; fxLogNote(n >= 2 ? `guard x${n}: 3D off` : "guard x1: safe all"); }
   } catch { /* ignore */ }
 }

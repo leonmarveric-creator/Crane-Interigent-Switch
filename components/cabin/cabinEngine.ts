@@ -931,7 +931,9 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
      続けて落ちた (12/7・12/10: 読み直しの 10〜90 秒後に部屋紹介でもう一度) → 開いてから 20 秒は 3D を始めない。この送迎で 1 回落ちたあとは 45 秒あける (__CAB_COOL) */
   const pageAt = Date.now();
   // スマホだけ: 3D の演出のあいだは 30 秒あける (iPhone がメモリを片づける時間)。乗車してから 45 秒は、乗車の演出のほかに 3D を出さない (乗車の直後に落ちていた)
-  const gapOk = () => { const W = window as any; return !W.__CAB_LITE || (Date.now() - holoEndAt > 30000 && air.since() > 30000 && Date.now() - pageAt > 20000 && Date.now() - startedAt > 45000 && Date.now() > (Number(W.__CAB_COOL) || 0)); };
+  /* シネマ版 (地図が軽い) は演出と演出の間を 15 秒に (ほかは 30 秒) */
+  const fxGap = () => ((window as any).__CAB_CINE ? 15000 : 30000);
+  const gapOk = () => { const W = window as any; return !W.__CAB_LITE || (Date.now() - holoEndAt > fxGap() && air.since() > fxGap() && Date.now() - pageAt > 20000 && Date.now() - startedAt > 45000 && Date.now() > (Number(W.__CAB_COOL) || 0)); };
   const holo = createHolo({ host: () => ((window as any).__CAB_LITE ? stage : $("map")), /* スマホ: 部屋紹介は全画面 */ say: (k) => void say(k), sfx: (k) => sfx(k), beforeStart: () => { if ((window as any).__CAB_LITE) drive.suspend(); }, onEnd: () => {
     if (disposed) return;
     $("map").classList.remove("holo-on");
