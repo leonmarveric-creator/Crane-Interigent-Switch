@@ -49,6 +49,8 @@ export interface NfcData {
   /** 新しいコンシェルジュ (v2) 用: お迎えの送迎で今まさに乗っている (場面「送迎中」) */
   riding?: boolean;
   /** 新しいコンシェルジュ (v2) 用: お部屋の操作 (本人確認済み・宿泊中だけ)。銀河の自動 OFF 時刻・Dream Fade の開始・光目覚まし・最後に操作した状態 */
+  /** 鍵のシート (タッチで開く・コンシェルジュの「エントランス」)。lib/tapKey.ts */
+  key?: import("@/lib/tapKey").TapKeyInfo | null;
   ctl?: { slug: string; wafu: boolean; galaxy: boolean; gxOff: string | null; df: string | null; alarm: { at: string; mode: string | null } | null; last: { light?: 0 | 1; wafu?: 0 | 1; ac?: 0 | 1 } } | null;
 }
 

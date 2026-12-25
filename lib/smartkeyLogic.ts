@@ -111,6 +111,9 @@ export interface SmartKeySettings {
   show_keypad_code: boolean;
   show_wifi: boolean;
   show_support: boolean;
+  /** NFC シールにタッチして開いたとき、自動で開くまでの秒数 (0 = すぐ開く)。エントランス / お部屋 */
+  tap_ent_sec: number;
+  tap_room_sec: number;
 }
 
 export const DEFAULT_SMARTKEY_SETTINGS: SmartKeySettings = {
@@ -123,6 +126,8 @@ export const DEFAULT_SMARTKEY_SETTINGS: SmartKeySettings = {
   show_keypad_code: true,
   show_wifi: true,
   show_support: true,
+  tap_ent_sec: 3,
+  tap_room_sec: 0,
 };
 
 export function sanitizeSettings(v: Partial<SmartKeySettings> | null | undefined): SmartKeySettings {
@@ -142,6 +147,8 @@ export function sanitizeSettings(v: Partial<SmartKeySettings> | null | undefined
     show_keypad_code: bool(v?.show_keypad_code, d.show_keypad_code),
     show_wifi: bool(v?.show_wifi, d.show_wifi),
     show_support: bool(v?.show_support, d.show_support),
+    tap_ent_sec: num(v?.tap_ent_sec, 0, 10, d.tap_ent_sec),
+    tap_room_sec: num(v?.tap_room_sec, 0, 10, d.tap_room_sec),
   };
 }
 
