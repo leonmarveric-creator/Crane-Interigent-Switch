@@ -616,7 +616,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             <div>{lang === "zh" ? "将重新设置音频。其他应用的声音可能会暂时暂停。" : "音声を再設定します。ほかのアプリの音が一時停止する場合があります。"}</div>
             <div aria-live="polite">{audioCheck === "scheduled" ? (lang === "zh" ? "请确认是否听到提示音。听不到时，请检查静音模式、音量和车载音频连接。此检查不验证 iPad 的声音传送。" : "確認音が聞こえるか確かめてください。聞こえない場合はマナーモード、音量、車との接続を確認してください。iPad からの音声連携は別途確認が必要です。") : audioCheck === "unavailable" ? (lang === "zh" ? "无法播放确认音。请检查手机声音设置。" : "確認音を準備できませんでした。iPhone の音声設定を確認してください。") : ""}</div>
           </div>
-          {(() => { const me = phReady ? phoneId() : null; const o = me ? (data.cabin.trips ?? []).filter((x) => x.done?.ph && x.done.ph !== me) : []; return o.length ? <div className="sg-dev on"><i />🚗 {t("ほかに送迎中")}: {o.map((x) => `${x.done?.wn || t("名前なし")}（${x.dir === "in" ? t("お迎え") : t("お見送り")}）`).join("・")}</div> : null; })()}
+          {(() => { const me = phReady ? phoneId() : null; const o = me ? (data.cabin.trips ?? []).filter((x) => x.done?.ph !== me) : []; return o.length ? <div className="sg-dev on"><i />🚗 {t("ほかに送迎中")}: {o.map((x) => `${x.done?.wn || t("名前なし")}（${x.dir === "in" ? t("お迎え") : t("お見送り")}）`).join("・")}</div> : null; })()}
           {cab.mode === "phone" && !cab.trip && <div className="sg-save"><PhoneSave t={t} toast={toast} mus={music} /><HoloQPick t={t} /></div>}
           {cab.mode === "ipad" && <div className={`sg-dev ${ipad ? "on" : ""}`}><i />{ipad ? t("車内iPad 接続中") : t("車内iPad が見つかりません（iPad の画面を開いてください）")}</div>}
           {cab.mode === "ipad" && data.cabin.devices.length > 1 && (() => {
