@@ -245,7 +245,8 @@ export async function cabinStart(v: {
     // 同時に何台も送迎に出る: 終わりにするのは「このスマホの前の送迎」と「同じ iPad の前の送迎」だけ (ほかの人の送迎は止めない)
     const { data: acts, error: ea } = await supabaseAdmin.from("cabin_trips").select("id, device_id, done").eq("status", "active");
     if (ea) return fail(/cabin_trips/.test(ea.message) ? "SETUP" : ea.message);
-    const ids = ((acts ?? []) as any[]).filter((t) => !(t.done && t.done.ph) || t.done.ph === ph || (dev && t.device_id === dev)) // 印の無い送迎 (前の版の残り) も終わりにする.map((t) => t.id);
+    // 印の無い送迎 (前の版のスマホで始めたもの) は、ほかの人が今まさに走っている送迎かもしれないので止めない
+    const ids = ((acts ?? []) as any[]).filter((t) => (t.done && t.done.ph === ph) || (dev && t.device_id === dev)).map((t) => String(t.id));
     if (ids.length) { const e1 = await supabaseAdmin.from("cabin_trips").update({ status: "ended", ended_at: now }).in("id", ids); if (e1.error) return fail(e1.error.message); }
   } else {
     let end = supabaseAdmin.from("cabin_trips").update({ status: "ended", ended_at: now }).eq("status", "active");
