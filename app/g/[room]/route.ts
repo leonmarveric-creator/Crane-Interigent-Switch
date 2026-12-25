@@ -3,6 +3,7 @@ import { nfcData, nfcHtml } from "@/lib/nfcGuide";
 import { nfcHtml2 } from "@/lib/nfcGuide2";
 import { guideAccess, guideAccessByKey, guideKeyFor, guideRidFromKey, gateHtml } from "@/lib/nfcGate";
 import { departState } from "@/lib/departMode";
+import { tapKeyInfo, verifyTap } from "@/lib/tapKey";
 
 /** NFC シール / QR から開くゲスト用ガイド (コンシェルジュ)。例: /g/haru · /g/haru?s=wc (トイレの画面から) · /g/lounge?s=gacha
  *  ゲストの 4 桁 (エントランスの鍵と同じ) で確認してから見られる。確認できたら /g/[自分の部屋]?k=… に移す。
@@ -45,7 +46,18 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
     const a = await guideAccessByKey(params.room, k);
     if (a && !a.ok) return NextResponse.redirect(withParams(req, a.redirect, k), { status: 302, headers: noStore });
     if (a && a.ok) {
-      const res = new NextResponse(render(req, await nfcData(a.roomSlug, a.codes, a.co, a.co?.done ? null : a.rid, a.rid)), { headers: H });
+      const d = await nfcData(a.roomSlug, a.codes, a.co, a.co?.done ? null : a.rid, a.rid);
+      // 鍵のシート (タッチで開く・コンシェルジュの「エントランス」)。宿泊中だけ。失敗してもいつものコンシェルジュ
+      if (d.room && !a.co?.done) {
+        const key = await tapKeyInfo(a.rid);
+        if (key) {
+          const t = verifyTap(req.nextUrl.searchParams.get("tap"));
+          const w = (req.nextUrl.searchParams.get("tapw") || "").replace(/[<>&"'\/]/g, "").slice(0, 8);
+          key.tap = t && t.rid === a.rid ? { door: t.door } : w ? { door: "wrong", w } : null;
+          d.key = key;
+        }
+      }
+      const res = new NextResponse(render(req, d), { headers: H });
       for (const c of a.cookies) res.cookies.set(c.name, c.value, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires: c.expires });
       return res;
     }
