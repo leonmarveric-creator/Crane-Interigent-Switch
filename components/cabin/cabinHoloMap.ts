@@ -60,7 +60,8 @@ export function createHoloMap(host: HTMLElement, opt: { anchor?: Element | null;
 
   function size(): boolean {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return false;
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    // スマホ (運転手のスマホの中で動かすとき) は画素を 1 倍に (描く量が 1/4 になる。線の地図なので見た目はほぼ同じ)
+    DPR = (window as any).__CAB_LITE ? 1 : Math.min(2, window.devicePixelRatio || 1);
     if (w !== CW || h !== CH || cv.width !== Math.round(w * DPR)) { CW = w; CH = h; cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); bl.width = cv.width >> 2; bl.height = cv.height >> 2; }
     return true;
   }
@@ -69,7 +70,8 @@ export function createHoloMap(host: HTMLElement, opt: { anchor?: Element | null;
     raf = requestAnimationFrame(frame);
     const W = window as any; if (dead || W.__CAB_BG || document.hidden) return;
     const idle = (opt.idle && opt.idle()) || (moveAt && now - moveAt > 30000);
-    if (now - last < (idle ? 1000 : 33)) return; last = now;
+    // スマホは 1 秒 15 コマ (前は 30)。重くて「カクついたので演出を休む」見張りが働き、演出が出なくなるのを防ぐ
+    if (now - last < (idle ? 1000 : W.__CAB_LITE ? 66 : 33)) return; last = now;
     if (!size()) return;
     // カメラ: 車について行く・進む向きを上に・速いときは少し引く
     const tgt = car ?? (RT.length ? RT[0] : mk.home ? toM(mk.home) : [0, 0]);
@@ -100,7 +102,7 @@ export function createHoloMap(host: HTMLElement, opt: { anchor?: Element | null;
       ([["r2", "rgba(70,150,200,.32)", 0.9], ["r1", "rgba(95,200,255,.5)", 1.5], ["r0", "rgba(140,230,255,.75)", 2.2], ["hw", "rgba(255,170,70,.8)", 2.8]] as const).forEach(([k, col, w]) => { g.beginPath(); path(M![k], 0, false); g.strokeStyle = col; g.lineWidth = w; g.stroke(); });
       g.beginPath(); path(M.rail, 0, false); g.strokeStyle = "rgba(220,235,255,.45)"; g.lineWidth = 1.2; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]);
       // 建物 (高さのある光の枠。近いものだけ)
-      const NB = 1100 * zf; g.beginPath(); const tops = new Path2D();
+      const NB = ((window as any).__CAB_LITE ? 700 : 1100) * zf; /* 建物はスマホでは近くだけ */ g.beginPath(); const tops = new Path2D();
       for (const B of M.blds) { const b = B.b; if (b[2] < cam.x - NB || b[0] > cam.x + NB || b[3] < cam.y - NB || b[1] > cam.y + NB) continue; const a = B.a; let ok = true, pen = false;
         for (let j = 0; j < a.length; j += 2) { const p0 = PJ(a[j], a[j + 1], 0), p1 = PJ(a[j], a[j + 1], B.h); if (!p0 || !p1) { ok = false; break; } g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); if (pen) tops.lineTo(p1[0], p1[1]); else tops.moveTo(p1[0], p1[1]); pen = true; }
         if (ok && pen) tops.closePath(); }
