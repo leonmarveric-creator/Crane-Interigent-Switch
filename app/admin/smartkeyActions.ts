@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireAdmin } from "@/lib/adminAuth";
 import { logEntrance } from "@/lib/smartkey";
-import { sanitizeSettings, type SmartKeySettings } from "@/lib/smartkeyLogic";
+import { sanitizeSettings, DEFAULT_SMARTKEY_SETTINGS, type SmartKeySettings } from "@/lib/smartkeyLogic";
 import { assignEntranceLock } from "./sesameActions";
 
 const slugify = (v: string) =>
@@ -94,7 +94,14 @@ export async function saveSmartKeySettings(input: Partial<SmartKeySettings>): Pr
     updated_at: new Date().toISOString(),
   });
   if (error) return { ok: false, error: error.message };
+  // タッチで開く (NFC シール) の秒数。列がまだ無い (SQL 前) ときは、ほかの設定だけ保存して知らせる
+  const t = await supabaseAdmin.from("smartkey_settings").update({ tap_ent_sec: s.tap_ent_sec, tap_room_sec: s.tap_room_sec }).eq("id", 1);
   revalidatePath("/admin");
+  if (t.error) {
+    const touched = s.tap_ent_sec !== DEFAULT_SMARTKEY_SETTINGS.tap_ent_sec || s.tap_room_sec !== DEFAULT_SMARTKEY_SETTINGS.tap_room_sec;
+    if (t.error.code === "42703" || /column/i.test(t.error.message)) return touched ? { ok: false, error: "「タッチで開く」の秒数は、先に supabase/migration_tap_key.sql を実行してください（ほかの設定は保存しました）" } : { ok: true };
+    return { ok: false, error: t.error.message };
+  }
   return { ok: true };
 }
 

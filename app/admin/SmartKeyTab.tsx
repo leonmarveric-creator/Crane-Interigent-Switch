@@ -91,6 +91,19 @@ const L_JA = {
     openPreview: "ゲスト画面のプレビュー・実機テスト（ツール → テスト）", previewTitle: "スマートキー：ゲスト画面プレビュー",
 };
 type LT = { [K in keyof typeof L_JA]: string };
+/** タッチで開く (NFC シール) の文言 */
+const TAP_T: Record<string, { title: string; desc: string; ent: string; room: string; now: string; sec: (n: number) => string; urls: string; urlsDesc: string; entKey: string; roomKey: string; copy: string; copied: string }> = {
+  ja: { title: "タッチで開く（NFC シール）", desc: "シールにタッチしてコンシェルジュが開いたとき、下から鍵の画面が出て自動で開きます。カウントダウン中はゲストがキャンセルできます。",
+    ent: "エントランス", room: "お部屋", now: "すぐ開く", sec: (n) => `${n}秒後`, urls: "NFC シールに書き込む URL", urlsDesc: "NFC Tools で各シールに書き込みます。お部屋のシールは、その部屋のゲストのスマホでだけ開きます。",
+    entKey: "エントランス", roomKey: "お部屋", copy: "コピー", copied: "✓" },
+  en: { title: "Tap to open (NFC sticker)", desc: "When a guest taps the sticker, the concierge opens with a key sheet that unlocks automatically. Guests can cancel during the countdown.",
+    ent: "Entrance", room: "Room", now: "Instantly", sec: (n) => `${n}s`, urls: "URLs to write on the NFC stickers", urlsDesc: "Write each with NFC Tools. A room sticker only opens for that room's guest.",
+    entKey: "Entrance", roomKey: "Room", copy: "Copy", copied: "✓" },
+  zh: { title: "触碰开门（NFC 贴纸）", desc: "客人触碰贴纸后打开礼宾页面，从下方弹出钥匙并自动开门。倒计时中客人可以取消。",
+    ent: "大门", room: "房间", now: "立即", sec: (n) => `${n}秒后`, urls: "写入 NFC 贴纸的网址", urlsDesc: "用 NFC Tools 写入每张贴纸。房间贴纸只对该房间的客人开门。",
+    entKey: "大门", roomKey: "房间", copy: "复制", copied: "✓" },
+};
+const tapT = (lang: AdminLang) => TAP_T[lang] ?? TAP_T.ja;
 const L: Record<AdminLang, LT> = {
   ja: L_JA,
   en: {
@@ -219,7 +232,7 @@ export default function SmartKeyTab({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-6">
-          <SettingsCard saved={settings} draft={draft} setDraft={setDraft} t={t} />
+          <SettingsCard saved={settings} draft={draft} setDraft={setDraft} t={t} lang={lang} />
           {onOpenPreview && (
             <button onClick={onOpenPreview}
               className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/40 bg-violet-500/10 py-3 text-sm font-semibold text-violet-100">
@@ -473,6 +486,8 @@ function EntranceCard({
         <RealLockControls target={{ kind: "entrance", id: e.id }} disabled={!ready} t={t} />
       </div>
 
+      <NfcUrls e={e} rooms={rooms} lang={lang} />
+
       {/* 使える予約 */}
       <div className="border-t border-white/10 px-4 py-3">
         <p className="mb-1.5 text-[11px] text-white/45">{t.todayGuests}</p>
@@ -506,6 +521,44 @@ function EntranceCard({
             <p className="mt-3 font-semibold">{e.display_name}</p>
             <p className="mt-1 break-all font-mono text-xs text-slate-500">{e.url}</p>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** NFC シールに書き込む URL (エントランス + この棟のお部屋) */
+function NfcUrls({ e, rooms, lang }: { e: AdminEntrance; rooms: Room[]; lang: AdminLang }) {
+  const tt = tapT(lang);
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  let origin = "";
+  try { origin = new URL(e.url).origin; } catch { /* noop */ }
+  const list: { k: string; label: string; url: string }[] = [
+    { k: "ent", label: `${tt.entKey} · ${e.display_name}`, url: `${origin}/t/${encodeURIComponent(e.slug)}` },
+    ...rooms.filter((r) => r.is_active && (r.building || "Crane Nest") === e.building)
+      .map((r) => ({ k: r.id, label: `${tt.roomKey} · ${r.display_name}${r.has_lock === false ? " (no lock)" : ""}`, url: `${origin}/t/${encodeURIComponent(r.slug)}` })),
+  ];
+  return (
+    <div className="border-t border-white/10 px-4 py-3">
+      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between text-[11px] text-cyan-200/80">
+        <span>📲 {tt.urls}</span><ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="mt-2 space-y-1.5">
+          <p className="text-[10.5px] leading-relaxed text-white/45">{tt.urlsDesc}</p>
+          {list.map((x) => (
+            <div key={x.k} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px] text-white/80">{x.label}</p>
+                <p className="truncate font-mono text-[10px] text-white/40">{x.url}</p>
+              </div>
+              <button onClick={async () => { await navigator.clipboard.writeText(x.url); setDone(x.k); setTimeout(() => setDone(null), 1500); }}
+                className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-white/60">
+                {done === x.k ? tt.copied : tt.copy}
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -596,12 +649,13 @@ function RealLockControls({ target, disabled, t }: { target: { kind: "entrance";
 
 /* ---------------- ゲスト画面の設定 ---------------- */
 function SettingsCard({
-  saved, draft, setDraft, t,
-}: { saved: SmartKeySettings; draft: SmartKeySettings; setDraft: (s: SmartKeySettings) => void; t: LT }) {
+  saved, draft, setDraft, t, lang,
+}: { saved: SmartKeySettings; draft: SmartKeySettings; setDraft: (s: SmartKeySettings) => void; t: LT; lang: AdminLang }) {
+  const tt = tapT(lang);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const keys: (keyof SmartKeySettings)[] = ["hold_ms", "entrance_lock", "room_lock", "countdown_sec", "show_lock_now", "show_keypad_code", "show_wifi", "show_support"];
+  const keys: (keyof SmartKeySettings)[] = ["hold_ms", "entrance_lock", "room_lock", "countdown_sec", "show_lock_now", "show_keypad_code", "show_wifi", "show_support", "tap_ent_sec", "tap_room_sec"];
   const dirty = keys.some((k) => draft[k] !== saved[k]);
 
   const save = async () => {
@@ -669,6 +723,25 @@ function SettingsCard({
                 after:absolute after:left-0.5 after:top-0.5 after:h-6 after:w-6 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-['']
                 peer-checked:after:translate-x-5" />
             </label>
+          ))}
+        </div>
+
+        {/* タッチで開く (NFC シール): 自動で開くまでの秒数 */}
+        <div className="space-y-3 rounded-2xl border border-cyan-400/25 bg-cyan-500/[0.06] p-3.5">
+          <p className="text-sm font-semibold text-cyan-100">📲 {tt.title}</p>
+          <p className="text-[11px] leading-relaxed text-white/55">{tt.desc}</p>
+          {([["tap_ent_sec", tt.ent], ["tap_room_sec", tt.room]] as const).map(([key, label]) => (
+            <div key={key}>
+              <p className="mb-1.5 text-[11px] text-white/50">{label}</p>
+              <div className="grid grid-cols-4 gap-1 rounded-full border border-white/10 bg-white/5 p-1 text-[11px] font-semibold">
+                {[0, 1, 3, 5].map((n) => (
+                  <button key={n} type="button" onClick={() => setDraft({ ...draft, [key]: n })}
+                    className={`rounded-full px-1 py-2 transition ${draft[key] === n ? "bg-cyan-500 text-[#04121c]" : "text-white/55"}`}>
+                    {n === 0 ? tt.now : tt.sec(n)}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
 
