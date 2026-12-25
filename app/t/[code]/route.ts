@@ -20,7 +20,8 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
     supabaseAdmin.from("entrances").select("slug, building").eq("is_active", true).order("slug"),
   ]);
   const rooms = (rs ?? []) as any[], ents = (es ?? []) as any[];
-  const room = rooms.find((r) => String(r.slug || "").toLowerCase() === code) ?? null;
+  // 部屋は slug のほか、漢字 (春) や英語の名前 (haru) でも (コンシェルジュの /g/ と同じ)
+  const room = rooms.find((r) => { const c = toCabinRoom(r); return String(r.slug || "").toLowerCase() === code || c.kanji === code || c.slug === code; }) ?? null;
   const entHit = room ? null : ents.find((e) => String(e.slug || "").toLowerCase() === code) ?? null;
   if (!room && !entHit) return NextResponse.redirect(new URL("/g/lounge", req.url), { status: 302, headers: noStore });
   const building = room ? room.building || "Crane Nest" : entHit.building || "Crane Nest";
