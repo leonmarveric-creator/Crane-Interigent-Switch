@@ -20,6 +20,7 @@ import SmartKeyTab, { SmartKeyPreview, type SmartKeyProps } from "./SmartKeyTab"
 import BootVoiceCard from "./BootVoiceCard";
 import DriverDesignCard from "./DriverDesignCard";
 import NotifyCard from "./NotifyCard";
+import DemoCard from "./DemoCard";
 import PendingCheers, { type PendingCheer } from "./PendingCheers";
 import LiveBuilding from "@/components/admin/LiveBuilding";
 import GuestBadge from "@/components/admin/GuestBadge";
@@ -220,6 +221,7 @@ export default function AdminClient({
             </div>
             {toolsView === "test" && (
               <div className="space-y-10">
+                <DemoCard lang={lang} />
                 <BootVoiceCard initial={bootVoice} lang={lang} />
                 <DriverDesignCard initial={driverDesign} lang={lang} />
                 <NotifyCard lang={lang} />
