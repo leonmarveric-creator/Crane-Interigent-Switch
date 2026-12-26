@@ -5,6 +5,7 @@
  *   中身は静的なページ public/driver/demo-transfer.html (本物の送迎・iPad・部屋には何も送らない)。日本語 / 中文
  */
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Clapperboard, ExternalLink, X } from "lucide-react";
 
 const TX = {
@@ -28,14 +29,14 @@ export default function DemoCard({ lang }: { lang: string }) {
           <ExternalLink className="h-4 w-4" /> {x.tab}
         </a>
       </div>
-      {open && (
-        <div className="fixed inset-0 z-[80] bg-[#050a14]">
+      {open && createPortal(
+        <div className="fixed inset-0 z-[200] bg-[#050a14]">
           <iframe src={src} title="demo" className="h-full w-full border-0" />
           <button onClick={() => setOpen(false)} aria-label={x.close}
             className="absolute bottom-[calc(14px+env(safe-area-inset-bottom))] right-4 flex items-center gap-1 rounded-full border border-white/20 bg-black/70 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur">
             <X className="h-4 w-4" /> {x.close}
           </button>
-        </div>
+        </div>, document.body
       )}
     </section>
   );
