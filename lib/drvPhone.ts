@@ -13,6 +13,13 @@ export function phoneId(): string | null {
 /** このスマホの名前 (まだ決めていなければ "") */
 export function phoneName(): string { if (typeof window === "undefined") return ""; try { return (localStorage.getItem(NAME) || "").slice(0, 12); } catch { return ""; } }
 export function setPhoneName(n: string) { try { localStorage.setItem(NAME, n.trim().slice(0, 12)); } catch { /* */ } }
+/* UNIT (この端末): ホーム画面の UNIT 1〜4 を一度選べば、このスマホに覚える。送迎には UNIT と名前を付ける */
+const UNIT = "drvUnit", UNAMES = "drvUnitNames";
+export const UNIT_DEF = ["Kaku", "爸爸", "妹妹", "妈妈"];
+export function getUnit(): number | null { if (typeof window === "undefined") return null; try { const v = Number(localStorage.getItem(UNIT)); return v >= 1 && v <= 4 ? v : null; } catch { return null; } }
+export function setUnit(u: number) { try { localStorage.setItem(UNIT, String(u)); } catch { /* */ } setPhoneName(unitName(u)); }
+export function unitName(u: number): string { let a: string[] = []; try { a = JSON.parse(localStorage.getItem(UNAMES) || "[]"); } catch { /* */ } return String(a[u - 1] || UNIT_DEF[u - 1] || `UNIT ${u}`).slice(0, 12); }
+export function setUnitName(u: number, n: string) { let a: string[] = []; try { a = JSON.parse(localStorage.getItem(UNAMES) || "[]"); } catch { /* */ } a[u - 1] = n.trim().slice(0, 12); try { localStorage.setItem(UNAMES, JSON.stringify(a)); } catch { /* */ } if (getUnit() === u) setPhoneName(unitName(u)); }
 /** 送迎の一覧から、このスマホの送迎を選ぶ (自分の送迎だけ) */
 export function myTrip<T extends { done?: any }>(trips: T[] | undefined, fallback: T | null): T | null {
   const id = phoneId(); if (!trips || !id) return id ? null : fallback;
