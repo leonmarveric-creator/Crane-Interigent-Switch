@@ -87,7 +87,16 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
   const confirmSay = useCallback((key: string, room: string, msg: string) => {
     toast(msg);
     // 車内画面の声 (ASTRAEA・あいさつ)・演出が流れている間は待ってから (声を重ねない)
-    void (async () => { for (let i = 0; i < 240 && (cabVoiceOn || cabFx.current); i++) await new Promise((r) => setTimeout(r, 250)); /* スマホだけのとき: 出発の演出 (ASTRAEA の声つき) が終わるまで待つ。最大 60 秒 */ try { void mRef.current.voiceOver(`/cabin/audio/roomL/${key}-${room}.mp3`, () => {}); } catch { /* 音が出せない */ } })();
+    void (async () => {
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      // 車内画面の声 (ASTRAEA)・演出が終わるまで待つ (最大 60 秒)
+      const idle = async () => { for (let i = 0; i < 240 && (cabVoiceOn || cabFx.current); i++) await sleep(250); };
+      // 同じスマホの車内画面に「確認の声を流す」と伝える → ASTRAEA の次の声 (旅立ちモードのお知らせなど) はこの声のあとになる
+      const tell = (ms: number) => document.querySelectorAll("iframe").forEach((f) => { try { f.contentWindow?.postMessage({ cabExtV: ms }, location.origin); } catch { /* */ } });
+      await idle(); tell(9000); await sleep(700); await idle(); // 直前に始まった ASTRAEA の声が届くのを待ってから
+      try { await mRef.current.voiceOver(`/cabin/audio/roomL/${key}-${room}.mp3`, () => {}); } catch { /* 音が出せない */ }
+      tell(0);
+    })();
   }, [toast]);
   /* ---------- 自動 ON / OFF の演出 (お父さんのスマホ: 軽量の動くホログラム) ----------
      走っていてもすぐ出す (自動で動いたことが見えるように)。ほかのアプリを見ている間だけ取っておき、
