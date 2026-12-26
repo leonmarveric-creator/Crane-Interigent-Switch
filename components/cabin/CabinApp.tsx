@@ -765,6 +765,10 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
           <button className="gear" onClick={(ev) => { ev.stopPropagation(); setMenu((v) => !v); }}>⚙</button>
         </div>
         <div ref={host} style={{ display: "contents" }} suppressHydrationWarning />
+        {inTrip && !PHONE && (tripRef.current?.done?.u || tripRef.current?.done?.wn) && (
+          <div aria-hidden="true" style={{ position: "absolute", right: 16, bottom: 12, zIndex: 1500, pointerEvents: "none", padding: "4px 10px", borderRadius: 999, background: "rgba(0,0,0,.45)", color: "rgba(220,240,255,.85)", fontSize: 11, letterSpacing: ".04em" }}>
+            {tripRef.current?.done?.u ? `UNIT ${tripRef.current.done.u} · ` : ""}{tripRef.current?.done?.wn || ""}</div>
+        )}
         {inTrip && tripRef.current?.id.startsWith("demo") && (
           <button className="gear" style={{ position: "absolute", right: 18, bottom: 14, zIndex: 2000, width: 52, height: 52, borderRadius: "50%", border: "1px solid rgba(95,176,255,.35)", background: "rgba(4,10,22,.8)", color: "#8fb2d9", fontSize: 18 }}
             onClick={(ev) => { ev.stopPropagation(); void endTrip(tripRef.current!.id); }}>■</button>
