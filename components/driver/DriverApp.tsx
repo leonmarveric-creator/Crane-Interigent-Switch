@@ -14,6 +14,7 @@ import { resetPlaybackSession } from "@/lib/iosAudio";
 import { unlockRemoteVoice, playRemoteVoiceTestTone, cancelRemoteVoiceTestTone } from "@/lib/remoteVoice";
 import { boostSfxFile } from "@/lib/boostSfx";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import type { DriverData, DriverPlace } from "@/lib/driverData";
 import { todayBoard, upcomingArrivals, nextArrival, pickupBase, jstTime, jstDay, roomColor, FLIGHT_MONTHLY_FREE, aboardVoice, type DRes, type DRoom, type FlightInfo } from "@/lib/driverLogic";
@@ -666,7 +667,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
           }) : <p className="sg-none">{t("今日の送迎はありません")}</p>}
           <button className="sg-man" onClick={() => { sfx.tick(); cabS.open(null, "in"); }}>＋ {t("予約にない送迎")}</button>
           {!cab.trip && <button className="sg-man sg-demo" onClick={() => { sfx.tick(); setDemo(true); }}>🎬 {t("送迎デモ（使い方）")}</button>}
-          {demo && <div className="sg-demof"><iframe src={`/driver/demo-transfer.html${lang === "zh" ? "?lang=zh" : ""}`} title="demo" /><button onClick={() => { sfx.tick(); setDemo(false); }}>✕ {t("閉じる")}</button></div>}
+          {demo && createPortal(<div className="sg-demof"><iframe src={`/driver/demo-transfer.html${lang === "zh" ? "?lang=zh" : ""}`} title="demo" /><button onClick={() => { sfx.tick(); setDemo(false); }}>✕ {t("閉じる")}</button></div>, document.body)}
           <a className="sg-full" href="/driver">{t("いつもの画面（HIROSHI DRIVE）へ")} ›</a>
         </div>
         <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} sp0={cabS.state?.sp ?? null} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
