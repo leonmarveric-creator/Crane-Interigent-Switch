@@ -449,7 +449,7 @@ export function createAi(c: AiCtx): Ai {
     const i = kix ? 1 : c.humor() ? 2 : 0;
     lastAt = Date.now();
     try { onStart?.(); } catch { /* ignore */ }
-    return speak(aiAudio("depMode", i), AI_LINES.depMode.v[i] as AiLine, { duck: true });
+    return speak(aiAudio("depMode", i).replace("/depMode-", "/depModeL-"), AI_LINES.depMode.v[i] as AiLine, { duck: true }); // 声を大きく作り直した版 (音楽のあとで小さく聞こえたため)
   }
   function dispose() {
     if (!life.active) return;
