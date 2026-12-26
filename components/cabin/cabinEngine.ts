@@ -1322,7 +1322,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       while ((voiceN > 0 || ai.busy()) && trip?.id === id && departPending === pending && !arrived && !disposed) await new Promise((r) => setTimeout(r, 250));
       if (disposed || trip?.id !== id || departPending !== pending || arrived || air.on() || airEarly) return;
       holo.stop();
-      air.depart({ s, flight: gInfo?.flight ?? null, km: R.total / 1000, min: baseMin || null, hum: aiHumor });
+      air.depart({ s, flight: gInfo?.flight ?? null, km: R.total / 1000, min: baseMin || null, hum: aiHumor, u: trip.done?.u ?? null });
       void depAnnounce();
       return;
     }
@@ -1596,7 +1596,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (air.depMode() !== "unit01") return false;
       const s = g.place === "kix2" ? "dep_t2" : g.place === "rinku" || g.place === "r833" ? "dep_r" : g.place === "hineno" ? "dep_h" : g.place === "kix" ? "dep_t1" : null;
       if (!s) return false;
-      holo.stop(); air.depart({ s, m: "pick", flight: g.flight, gn: g.name, eta: g.eta, pt: g.pt, lang: g.lang, hum: aiHumor }); return true;
+      holo.stop(); air.depart({ s, m: "pick", flight: g.flight, gn: g.name, eta: g.eta, pt: g.pt, lang: g.lang, hum: aiHumor, u: trip?.done?.u ?? null }); return true;
     },
     bigQr: () => {
       if (!bq) return; if (bq.on()) { bq.hide(); return; }
