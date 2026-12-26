@@ -51,6 +51,8 @@ const LANGS: [string, string][] = [["zh", "中文"], ["en", "EN"], ["ja", "日�
 /* ================= 送迎中 (GPS を送る・BOOST の音楽) ================= */
 /** 車内画面の声をこのスマホで流している最中か (お父さん向けの確認の声を重ねないため) */
 let cabVoiceOn = false;
+/** 今流しているお部屋の確認の声 (出発などの演出が始まったら止める: 演出の声を優先) */
+let drvVoiceAbort: AbortController | null = null;
 export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: string) => void, t: T, voiceMode?: string) {
   useEffect(() => { if (isVoiceMode(voiceMode)) voiceModeNow = voiceMode; }, [voiceMode]);
   const [trip, setTrip] = useState<CabinTrip | null>(initial);
@@ -94,8 +96,9 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
       // 同じスマホの車内画面に「確認の声を流す」と伝える → ASTRAEA の次の声 (旅立ちモードのお知らせなど) はこの声のあとになる
       const tell = (ms: number) => document.querySelectorAll("iframe").forEach((f) => { try { f.contentWindow?.postMessage({ cabExtV: ms }, location.origin); } catch { /* */ } });
       await idle(); tell(9000); await sleep(700); await idle(); // 直前に始まった ASTRAEA の声が届くのを待ってから
-      try { await mRef.current.voiceOver(`/cabin/audio/roomL/${key}-${room}.mp3`, () => {}); } catch { /* 音が出せない */ }
-      tell(0);
+      const ac = new AbortController(); drvVoiceAbort = ac;
+      try { if (!cabFx.current) await mRef.current.voiceOver(`/cabin/audio/roomL/${key}-${room}.mp3`, () => {}, ac.signal); } catch { /* 音が出せない */ }
+      if (drvVoiceAbort === ac) drvVoiceAbort = null; tell(0);
     })();
   }, [toast]);
   /* ---------- 自動 ON / OFF の演出 (お父さんのスマホ: 軽量の動くホログラム) ----------
@@ -120,7 +123,7 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     return roomHudFx2({ ...q.o, sound: !cabVoiceOn }).finally(() => { fxLogEnd(lk); clearTimeout(safe); setTimeout(() => tell(false), 600); });
   }, []);
   useEffect(() => {
-    const f = (e: MessageEvent) => { if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || typeof e.data.fx !== "boolean") return; cabFx.current = e.data.fx; if (!e.data.fx) setTimeout(() => { void fxTry(); }, 4000); }; // 演出のあと、スマホが落ち着いてから
+    const f = (e: MessageEvent) => { if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || typeof e.data.fx !== "boolean") return; cabFx.current = e.data.fx; if (e.data.fx) drvVoiceAbort?.abort(); /* 演出 (出発など) が始まった: お部屋の声は止める (字幕は残る) */ if (!e.data.fx) setTimeout(() => { void fxTry(); }, 4000); }; // 演出のあと、スマホが落ち着いてから
     window.addEventListener("message", f); return () => window.removeEventListener("message", f);
   }, [fxTry]);
   /** 演出を出す。終わったら (取っておいたときはすぐ) 解決する。最大 9 秒で先へ (声が遅れすぎないように) */
@@ -135,8 +138,8 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
     if (!a.off) return; const { roomId, resId, room, name } = a.off;
     for (let i = 0; i < 3; i++) {
       const r = await driverAllOff(roomId, resId, true).catch(() => ({ ok: false }));
-      if (r.ok) { sfx.chord(); await roomFx("off", a.roomKey, name, ["ac", "ceil", "wa"]); confirmSay(i ? "retryOk" : "offOk", room, i ? t("✓ 2 回目でオフにできました：{r}", { r: name }) : t("✓ {r} をすべてオフにしました", { r: name })); return; }
-      if (i === 0) { sfx.error(); confirmSay("offFail", room, t("{r} が応答しません。もう一度送ります", { r: name })); }
+      if (r.ok) { if (!cabVoiceOn && !cabFx.current) sfx.chord(); await roomFx("off", a.roomKey, name, ["ac", "ceil", "wa"]); confirmSay(i ? "retryOk" : "offOk", room, i ? t("✓ 2 回目でオフにできました：{r}", { r: name }) : t("✓ {r} をすべてオフにしました", { r: name })); return; }
+      if (i === 0) { if (!cabVoiceOn && !cabFx.current) sfx.error(); confirmSay("offFail", room, t("{r} が応答しません。もう一度送ります", { r: name })); }
       await new Promise((ok) => setTimeout(ok, 6000));
     }
     sfx.error(); vib([80, 60, 80]); confirmSay("failFinal", room, t("⚠ {r} のオフを確認できませんでした（お知らせに残しました）", { r: name }));
