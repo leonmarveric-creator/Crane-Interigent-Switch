@@ -921,7 +921,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let dhCmdN: number | null = null; // 回送中に受け取った ✈ 空港の案内の指示 (同じものは 1 回だけ)
   let airTrip: string | null = null; // 回送中 (お迎え) の到着ホログラムは、エンジンの送迎の外で出すので、音楽を小さくする送迎 ID をここに
   const ai = createAi({
-    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || !!arrivalPending || holo.on() || air.on() || !!sp?.on() || phoneTransitOn() || nearArr(),
+    root, stage, ac, quiet: () => aiQuiet, humor: () => aiHumor, voiceBusy: () => voiceN > 0 || Date.now() < ((window as any).__CAB_EXTV || 0) || !!arrivalPending || holo.on() || air.on() || !!sp?.on() || phoneTransitOn() || nearArr(),
     duck: (sec) => { if (trip && !trip.id.startsWith("demo") && !remote()) hooks.onCmd?.(trip.id, "duck", sec); },
     remote, send: (url, text, signal) => viaPhone(url, text, signal),
     hasCheckin: () => !!checkinUrl, checkin: () => showCheckin(), guide: () => guide.start(),
