@@ -1069,11 +1069,13 @@ function PhoneCabin({ hidden, cab, t }: { hidden: boolean; cab: Cabin; t: T }) {
      車内画面が「いま作り直してよい」と言ってきたら、ハイテクの「同期中」の幕をかけて読み直す (送迎・音楽・声はこの画面が続けるので止まらない)。
      迎え先で待っている間 (ゲストが乗る前) に 1 回、ゲストが乗っている間は 3D を 2 つ出したあとの静かなときに (1 回の送迎で 2 回まで) */
   const [rcy, setRcy] = useState(0), [rcyOn, setRcyOn] = useState(false);
+  const [mv, setMv] = useState(false); // 📱 走っている (車内画面が知らせる) → QR ボタンを薄く
   const rcyT = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     const clr = () => { rcyT.current.forEach(clearTimeout); rcyT.current = []; };
     const f = (e: MessageEvent) => {
       if (e.origin !== location.origin || !e.data || e.data.cab !== 1 || e.source !== frR.current?.contentWindow) return;
+      if (typeof e.data.mv === "boolean") { setMv(e.data.mv); return; }
       if (e.data.recycle) { clr(); setRcyOn(true); rcyT.current.push(setTimeout(() => setRcy((n) => n + 1), 700), setTimeout(() => setRcyOn(false), 12000)); }
       else if (e.data.ready) { clr(); rcyT.current.push(setTimeout(() => setRcyOn(false), 1800)); }
     };
@@ -1089,6 +1091,7 @@ function PhoneCabin({ hidden, cab, t }: { hidden: boolean; cab: Cabin; t: T }) {
       <div className={`pcm ${dim ? "dim" : ""}`} onPointerDown={wake}>
         <button className="pcx" onClick={tap(() => cab.setPhoneHide(true))}>✕<small>{t("戻る")}</small></button>
         <button className="pct" onClick={tap(() => { if (!dim) setLst((v) => !v); })}><i>🎵</i><span>{m.track ? m.track.title : t("曲がありません")}</span></button>
+        <button className={`pcq ${mv ? "mv" : ""}`} onClick={tap(() => { try { frR.current?.contentWindow?.postMessage({ cabQr: 1 }, location.origin); } catch { /* ignore */ } })}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3M21 14v.01M14 21h7M21 17v4" /></svg><small>QR</small></button>
         <button onClick={tap(() => m.prev())}>⏮</button>
         <button className="pp" onClick={tap(() => m.toggle())}>{m.playing ? "⏸" : "▶"}</button>
         <button onClick={tap(() => m.next())}>⏭</button>
