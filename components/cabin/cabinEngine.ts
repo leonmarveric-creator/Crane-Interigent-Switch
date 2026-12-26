@@ -41,6 +41,7 @@ import { createTelemetry } from "./cabinTelemetry";
 import { createSkyRadar } from "./cabinSky";
 import { fxLogTrip, fxLogSend, fxLogNote } from "@/lib/cabinFxLog";
 import { createSpecial, type Special } from "./cabinSpecial";
+import { createBigQr, type BigQrK } from "./cabinBigQr";
 import { TINT, phoneTile } from "@/lib/cabinTint";
 
 const TILES = {
@@ -100,6 +101,10 @@ export interface Engine {
   dhAirport(cmd: { c: string; n: number } | null, tripId: string, l?: GLang): void;
   /** 待機中に ⚙ から手動でガイドを流す (トイレの前・ドアの前で)。送迎中は false */
   manual(k: "ent" | "room" | "toilet" | "ck" | "wifi" | "keyqr" | "conqr" | "sat" | "dep" | "depp" | "arr2" | "pick" | "home" | "boost" | "stop", room: CabinRoom | null, lang: GLang): boolean;
+  /** 📱 スマホだけ: お父さんの「QR」ボタン (大きな QR を出す / 閉じる。走っている間は出さない) */
+  bigQr(): void;
+  /** 📱 スマホだけ: いま走っているか (QR ボタンを薄くする) */
+  moving(): boolean;
   /** このお部屋で「お部屋の開け方」が使えるか */
   hasRoomGuide(room: CabinRoom | null): boolean;
   /** チェックイン QR の画像 (全員共通) */
@@ -560,7 +565,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const scene = outScene();
     if (trip.dir === "in") { $("ltI").className = ""; setText("ltE", T.ltOn); $("room").classList.add("lit"); roomTexts(); arriveS(); if (!sp?.arrive()) void say("en-arrive");
       // 📶 着いたら Wi-Fi の QR をもう一度 (家の前なら電波が届くので、その場でつながる)。✿ スペシャルの記念カードや案内を見ている間は出さない
-      T_(7000, () => { if (!trip || trip.id !== id || !arrived || sp?.on() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on")) return; showWifi(); if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 90000); }); } // ✿ スペシャル: 家紋と記念カード (声はその中で)
+      T_(7000, () => { if (bq) { bqArrive(id); return; } if (!trip || trip.id !== id || !arrived || sp?.on() || guide.on() || toilet.on() || lock.on() || $("ckp").classList.contains("on")) return; showWifi(); if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 90000); }); } // ✿ スペシャル: 家紋と記念カード (声はその中で)
     else if (scene && !trip.id.startsWith("demo") && arriveNew()) { if (!airEarly) queueArrivalScene(scene); } // 走りながら先に始めていれば、そのまま続ける
     else { byeS(); void say(byeKey); }
     $("sweep").classList.remove("on");
@@ -589,6 +594,18 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /* ---------- 到着画面: エントランスの鍵 / お部屋 の QR (ゲストが自分のスマホで読む) ---------- */
   let qrK: "key" | "room" = "key", qrTimer: ReturnType<typeof setTimeout> | null = null;
   const qrLinks = () => qrUrls(location.origin, room, lang);
+  /* 📱 スマホだけ (/cabin?phone=1): 小さい QR は読めないので、画面いっぱいの大きな QR (cabinBigQr)。走っている間は出さない */
+  const PHQ = typeof location !== "undefined" && /[?&]phone=1/.test(location.search);
+  const bq = PHQ ? createBigQr(() => ({ ck: checkinUrl || null, wifi: wifiImg, con: trip && trip.dir === "in" ? qrLinks().con : null })) : null;
+  const movingNow = () => !!lastFeed && Date.now() - lastFeed.t < 15000 && (kmhNow ?? 0) > 8;
+  function bqReq(k: BigQrK) { if (!bq) return; if (movingNow()) { bq.chip("📱 QR は止まったら大きく出せます（QR ボタン）"); return; } bq.show(k); }
+  /** 着いたら: 止まったのを確かめてから、大きな QR (チェックイン → Wi-Fi)。演出・案内の間は待つ (最大 90 秒) */
+  function bqArrive(id: string, n = 0) {
+    if (!bq || disposed || !trip || trip.id !== id || !arrived) return;
+    if ((sp?.on() || guide.on() || toilet.on() || lock.on() || movingNow()) && n < 45) { T_(2000, () => bqArrive(id, n + 1)); return; }
+    if (bq.on()) return;
+    bq.show(checkinUrl ? "ck" : "wifi", "到着しました · お客様に向けてください（チェックインのあと Wi-Fi へ）");
+  }
   async function qrShow(k: "key" | "room") {
     const u = qrLinks()[k]; if (!u) return;
     qrK = k; const M = MUSIC_T[lang] ?? MUSIC_T.en;
@@ -1104,6 +1121,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   }
   function cqShow() {
     if (!trip || trip.dir !== "in" || arrived) return;
+    if (bq) { bq.chip("📱 QR は着いたら大きく出ます"); return; }
     wqHide();
     cqOn = true; cqMiniOn = true; void cqRender();
     if (cqT) clearTimeout(cqT); cqT = setTimeout(cqHide, 600000);
@@ -1159,6 +1177,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   /** 右下のパネルに Wi-Fi の QR (ms のあいだ)。チェックインの QR が出ていれば、いったん小さいボタンに */
   function wqShow(ms: number) {
     if (!trip || arrived) return;
+    if (bq) { bq.chip("📱 Wi-Fi の QR は着いたら大きく出ます"); return; }
     if (cqOn) { cqOn = false; if (cqT) { clearTimeout(cqT); cqT = null; } void cqRender(); }
     wqOn = true; wqMiniOn = true; wqRender();
     if (wqT) clearTimeout(wqT); wqT = setTimeout(wqHide, ms);
@@ -1229,6 +1248,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   checkinPanel.addEventListener("click", onCheckinTab);
   /* エントランスの鍵 (スマートキー) の QR を、待機中でも出せるように Wi-Fi / チェックインと同じ枠で大きく出す */
   async function showKeyQr(kind: "key" | "con" = "key") {
+    if (bq && trip && kind === "con") { bqReq("con"); return; }
     const u = qrLinks()[kind]; if (!u) return; const C = CON_T[lang] ?? CON_T.en; const M = MUSIC_T[lang] ?? MUSIC_T.en, W = WIFI_T[lang] ?? WIFI_T.en, esc2 = (x: string) => x.replace(/[<&>]/g, "");
     let img: string; try { img = await QRCode.toDataURL(u, { margin: 1, width: 560, errorCorrectionLevel: "M", color: { dark: "#0a1426", light: "#ffffff" } }); } catch { return; }
     $("ckTabC").classList.remove("on"); $("ckTabW").classList.remove("on"); ($("ckTabC") as HTMLElement).style.display = checkinUrl ? "" : "none";
@@ -1239,11 +1259,12 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 180000);
   }
   function showWifi() {
+    if (bq && trip) { bqReq("wifi"); return; }
     showCk("wifi"); const p = $("ckp"); p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
     if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 180000);
   }
   function showCheckin() {
-    if (!checkinUrl) return; showCk("ck");
+    if (!checkinUrl) return; if (bq && trip) { bqReq("ck"); return; } showCk("ck");
     const p = $("ckp"); p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
     if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 120000);
   }
@@ -1389,6 +1410,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    bq?.dispose();
     clearInterval(engineTick);
     stop();
     npv.dispose(); ai.dispose(); tele.dispose(); guide.dispose(); toilet.dispose(); lock.dispose();
@@ -1573,6 +1595,12 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       if (!s) return false;
       holo.stop(); air.depart({ s, m: "pick", flight: g.flight, gn: g.name, eta: g.eta, pt: g.pt, lang: g.lang, hum: aiHumor }); return true;
     },
+    bigQr: () => {
+      if (!bq) return; if (bq.on()) { bq.hide(); return; }
+      if (trip && movingNow()) { bq.chip("走行中は出せません · 止まったら押してください"); return; }
+      if (!bq.show(trip?.dir === "out" ? "wifi" : undefined)) bq.chip("QR がまだ登録されていません");
+    },
+    moving: () => movingNow(),
     setWifi: (w) => { if (w && typeof w.ssid === "string" && w.ssid && typeof w.pass === "string") wifiMake(w); },
     setCheckin: (u) => { ckSet = u; checkinUrl = u || ckDefault; const b = root.querySelector<HTMLElement>('#aq [data-q="ck"]'); if (b) b.style.display = checkinUrl ? "" : "none"; } };
 }

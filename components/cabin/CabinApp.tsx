@@ -645,6 +645,15 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   /* ---------- この iPad に保存 (声・効果音・写真・地図の部品 → 地図) ---------- */
   // スマホの「このスマホに保存」: 進み具合をお父さんの画面へ
   useEffect(() => { if (PHONE) toParent({ prog }); }, [prog]);
+  // 📱 スマホだけ: お父さんの「QR」ボタン (HIROSHI DRIVE 側) → 大きな QR。走っているかを 2 秒ごとに知らせる (ボタンを薄くする)
+  useEffect(() => {
+    if (!PHONE) return;
+    const f = (e: MessageEvent) => { if (e.origin === location.origin && e.data && e.data.cabQr === 1) eng.current?.bigQr(); };
+    window.addEventListener("message", f);
+    let last: boolean | null = null;
+    const iv = setInterval(() => { const mv = !!eng.current?.moving(); if (mv !== last) { last = mv; toParent({ mv }); } }, 2000);
+    return () => { window.removeEventListener("message", f); clearInterval(iv); };
+  }, []);
   async function saveAll() {
     const e = eng.current; if (!e) return;
     e.unlock();
