@@ -596,7 +596,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const qrLinks = () => qrUrls(location.origin, room, lang);
   /* 📱 スマホだけ (/cabin?phone=1): 小さい QR は読めないので、画面いっぱいの大きな QR (cabinBigQr)。走っている間は出さない */
   const PHQ = typeof location !== "undefined" && /[?&]phone=1/.test(location.search);
-  const bq = PHQ ? createBigQr(() => ({ ck: checkinUrl || null, wifi: wifiImg, con: trip && trip.dir === "in" ? qrLinks().con : null })) : null;
+  const bq = PHQ ? createBigQr(() => { const q = qrLinks(), out = trip?.dir === "out";
+    return { ck: out ? null : checkinUrl || null, wifi: wifiImg, con: out ? null : q.con, key: q.key, room: q.room, dep: out && gInfo?.dep ? new URL(gInfo.dep, location.origin).toString() : null }; }) : null;
   const movingNow = () => !!lastFeed && Date.now() - lastFeed.t < 15000 && (kmhNow ?? 0) > 8;
   function bqReq(k: BigQrK) { if (!bq) return; if (movingNow()) { bq.chip("📱 QR は止まったら大きく出せます（QR ボタン）"); return; } bq.show(k); }
   /** 着いたら: 止まったのを確かめてから、大きな QR (チェックイン → Wi-Fi)。演出・案内の間は待つ (最大 90 秒) */
@@ -607,6 +608,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     bq.show(checkinUrl ? "ck" : "wifi", "到着しました · お客様に向けてください（チェックインのあと Wi-Fi へ）");
   }
   async function qrShow(k: "key" | "room") {
+    if (bq) { bqReq(k); return; }
     const u = qrLinks()[k]; if (!u) return;
     qrK = k; const M = MUSIC_T[lang] ?? MUSIC_T.en;
     try { $("qrSvg").innerHTML = await QRCode.toString(u, { type: "svg", errorCorrectionLevel: "M", margin: 4, color: { dark: "#0a1426", light: "#ffffff" } }); } catch { return; }
@@ -1103,6 +1105,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   let dqT: ReturnType<typeof setTimeout> | null = null;
   /** iPad だけ: ASTRAEA のお知らせが始まったら、右下に QR (この予約の旅立ちモード)。スマホだけの送迎では出さない */
   function depQrStart(id: string) {
+    if (bq && trip?.id === id && !arrived && gInfo?.dep) bq.chip("📱 旅立ちモードの QR は、止まったら QR ボタンで出せます", 8000);
     if (trip?.id === id && !arrived && !(window as any).__CAB_LITE && gInfo?.dep) void depQr(new URL(gInfo.dep, location.origin).toString());
   }
   const DQ_BIG_MS = 240000;
@@ -1248,7 +1251,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   checkinPanel.addEventListener("click", onCheckinTab);
   /* エントランスの鍵 (スマートキー) の QR を、待機中でも出せるように Wi-Fi / チェックインと同じ枠で大きく出す */
   async function showKeyQr(kind: "key" | "con" = "key") {
-    if (bq && trip && kind === "con") { bqReq("con"); return; }
+    if (bq) { bqReq(kind); return; }
     const u = qrLinks()[kind]; if (!u) return; const C = CON_T[lang] ?? CON_T.en; const M = MUSIC_T[lang] ?? MUSIC_T.en, W = WIFI_T[lang] ?? WIFI_T.en, esc2 = (x: string) => x.replace(/[<&>]/g, "");
     let img: string; try { img = await QRCode.toDataURL(u, { margin: 1, width: 560, errorCorrectionLevel: "M", color: { dark: "#0a1426", light: "#ffffff" } }); } catch { return; }
     $("ckTabC").classList.remove("on"); $("ckTabW").classList.remove("on"); ($("ckTabC") as HTMLElement).style.display = checkinUrl ? "" : "none";
@@ -1259,12 +1262,12 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 180000);
   }
   function showWifi() {
-    if (bq && trip) { bqReq("wifi"); return; }
+    if (bq) { bqReq("wifi"); return; }
     showCk("wifi"); const p = $("ckp"); p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
     if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 180000);
   }
   function showCheckin() {
-    if (!checkinUrl) return; if (bq && trip) { bqReq("ck"); return; } showCk("ck");
+    if (!checkinUrl) return; if (bq) { bqReq("ck"); return; } showCk("ck");
     const p = $("ckp"); p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
     if (ckT) clearTimeout(ckT); ckT = setTimeout(hideCheckin, 120000);
   }
@@ -1598,7 +1601,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     bigQr: () => {
       if (!bq) return; if (bq.on()) { bq.hide(); return; }
       if (trip && movingNow()) { bq.chip("走行中は出せません · 止まったら押してください"); return; }
-      if (!bq.show(trip?.dir === "out" ? "wifi" : undefined)) bq.chip("QR がまだ登録されていません");
+      if (!bq.show(trip?.dir === "out" ? (gInfo?.dep ? "dep" : "wifi") : undefined)) bq.chip("QR がまだ登録されていません");
     },
     moving: () => movingNow(),
     setWifi: (w) => { if (w && typeof w.ssid === "string" && w.ssid && typeof w.pass === "string") wifiMake(w); },

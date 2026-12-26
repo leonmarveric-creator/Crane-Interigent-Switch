@@ -5,8 +5,13 @@
  *   - 90 秒で自動で閉じる */
 import QRCode from "qrcode";
 
-export type BigQrK = "ck" | "wifi" | "con";
-export interface BigQrSrc { ck: string | null; wifi: string | null; con: string | null }
+export type BigQrK = "ck" | "wifi" | "con" | "key" | "room" | "dep";
+/** ck・wifi は QR の画像。ほかはページの URL (ここで QR にする)。無いものは null */
+export type BigQrSrc = Partial<Record<BigQrK, string | null>>;
+const IMG: BigQrK[] = ["ck", "wifi"];
+/** 一緒に出すタブ (押した QR によって、関係のあるものだけ) */
+const GROUP = (k: BigQrK): BigQrK[] => (k === "key" || k === "room" ? ["key", "room", "con"] : k === "dep" ? ["dep", "wifi"] : ["ck", "wifi", "con"]);
+const TAB: Record<BigQrK, string> = { ck: "チェックイン", wifi: "Wi-Fi", con: "コンシェルジュ", key: "入口の鍵", room: "お部屋", dep: "旅立ちモード" };
 export interface BigQr { show(k?: BigQrK, why?: string): boolean; hide(): void; on(): boolean; chip(msg: string, ms?: number): void; dispose(): void }
 
 const SEC = 90;
@@ -14,6 +19,9 @@ const T: Record<BigQrK, [string, string, string]> = {
   ck: ["CHECK-IN", "チェックイン", "カメラで読み取って、パスポートを登録<br>Passport check-in · 护照登记"],
   wifi: ["GUEST Wi-Fi", "Wi-Fi", "スキャンすると、そのままつながります<br>Scan to join · 扫码连接"],
   con: ["CONCIERGE", "コンシェルジュ", "お部屋の鍵・照明・周辺の案内<br>Keys, lights &amp; guide · 房间钥匙与指南"],
+  key: ["ENTRANCE KEY", "エントランスの鍵", "スキャンすると、入口の鍵が開けられます<br>Entrance key · 大门钥匙"],
+  room: ["ROOM", "お部屋", "スキャンすると、お部屋のページが開きます<br>Your room · 房间"],
+  dep: ["TRAVEL MODE", "旅立ちモード", "スキャンすると、旅立ちモードが開きます<br>Travel mode · 旅行模式"],
 };
 const CSS = `
 #bqS{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 16px 90px;opacity:0;pointer-events:none;background:rgba(2,6,14,.88);transition:opacity .35s;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-family:-apple-system,"Hiragino Sans","PingFang SC",system-ui,sans-serif}
@@ -49,21 +57,25 @@ export function createBigQr(src: () => BigQrSrc): BigQr {
   if (!document.getElementById("bqCss")) { const st = document.createElement("style"); st.id = "bqCss"; st.textContent = CSS; document.head.appendChild(st); }
   const el = document.createElement("div"); el.id = "bqS";
   el.innerHTML = `<div class="bqc"><div class="bqh"><small></small><button aria-label="close">✕</button></div><h2></h2><div class="bqd"></div>
-<div class="bqb"><img alt="QR"></div><div class="bqt"><button data-k="ck">チェックイン</button><button data-k="wifi">Wi-Fi</button><button data-k="con">コンシェルジュ</button></div>
+<div class="bqb"><img alt="QR"></div><div class="bqt"></div>
 <div class="bqf"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#e3e9f3" stroke-width="4"/><circle class="rg" cx="18" cy="18" r="15" fill="none" stroke="#3e8fff" stroke-width="4" stroke-dasharray="94.2" stroke-linecap="round"/></svg><span></span></div></div><div class="bql"></div>`;
   const chipEl = document.createElement("div"); chipEl.id = "bqChip";
   document.body.appendChild(el); document.body.appendChild(chipEl);
   const q = <E extends Element>(s: string) => el.querySelector(s) as E;
-  let left = SEC, iv: ReturnType<typeof setInterval> | null = null, cur: BigQrK = "ck", conImg = "", conUrl = "", chipT: ReturnType<typeof setTimeout> | null = null, open = false;
+  let left = SEC, iv: ReturnType<typeof setInterval> | null = null, cur: BigQrK = "ck", grp: BigQrK[] = GROUP("ck"), chipT: ReturnType<typeof setTimeout> | null = null, open = false;
   const tick = () => { (q<SVGCircleElement>(".rg")).style.strokeDashoffset = String(94.2 * (1 - left / SEC)); q<HTMLElement>(".bqf span").textContent = `${left}秒で自動で閉じます`; };
   async function img(k: BigQrK): Promise<string | null> {
-    const s = src();
-    if (k !== "con") return s[k];
-    if (!s.con) return null;
-    if (s.con !== conUrl || !conImg) { try { conImg = await QRCode.toDataURL(s.con, { margin: 1, width: 720, errorCorrectionLevel: "M", color: { dark: "#0a1426", light: "#ffffff" } }); conUrl = s.con; } catch { return null; } }
-    return conImg;
+    const u = src()[k] ?? null;
+    if (!u || IMG.includes(k)) return u;
+    const c = cache.get(u); if (c) return c;
+    try { const d = await QRCode.toDataURL(u, { margin: 1, width: 720, errorCorrectionLevel: "M", color: { dark: "#0a1426", light: "#ffffff" } }); cache.set(u, d); return d; } catch { return null; }
   }
-  function tabs() { const s = src(); el.querySelectorAll<HTMLButtonElement>(".bqt button").forEach((b) => { const k = b.dataset.k as BigQrK; b.style.display = s[k] ? "" : "none"; b.classList.toggle("on", k === cur); }); }
+  const cache = new Map<string, string>();
+  function tabs() {
+    const s = src(), ks = grp.filter((k) => s[k]), box = q<HTMLElement>(".bqt");
+    box.innerHTML = ks.length > 1 ? ks.map((k) => `<button data-k="${k}" class="${k === cur ? "on" : ""}">${TAB[k]}</button>`).join("") : "";
+    box.querySelectorAll<HTMLButtonElement>("button").forEach((b) => { b.onclick = (e) => { e.stopPropagation(); void pick(b.dataset.k as BigQrK); }; });
+  }
   async function pick(k: BigQrK) {
     cur = k; left = SEC; tick(); tabs();
     q<HTMLElement>(".bqh small").textContent = T[k][0]; q<HTMLElement>("h2").textContent = T[k][1]; q<HTMLElement>(".bqd").innerHTML = T[k][2];
@@ -72,15 +84,15 @@ export function createBigQr(src: () => BigQrSrc): BigQr {
   }
   function hide() { open = false; el.classList.remove("on"); if (iv) { clearInterval(iv); iv = null; } }
   function show(k?: BigQrK, why?: string) {
-    const s = src(); const k2: BigQrK | null = k && s[k] ? k : s.ck ? "ck" : s.wifi ? "wifi" : s.con ? "con" : null;
+    const s = src(); const k2: BigQrK | null = k && s[k] ? k : (["ck", "wifi", "con"] as BigQrK[]).find((x) => s[x]) ?? null;
     if (!k2) return false;
+    grp = GROUP(k2);
     q<HTMLElement>(".bql").textContent = why || "お父さんのスマホをお客様に向けてください";
     void pick(k2); open = true; el.classList.add("on"); chipEl.classList.remove("on");
     if (iv) clearInterval(iv);
     iv = setInterval(() => { left--; tick(); if (left <= 0) hide(); }, 1000);
     return true;
   }
-  el.querySelectorAll<HTMLButtonElement>(".bqt button").forEach((b) => { b.onclick = (e) => { e.stopPropagation(); void pick(b.dataset.k as BigQrK); }; });
   q<HTMLButtonElement>(".bqh button").onclick = (e) => { e.stopPropagation(); hide(); };
   el.onclick = (e) => { if (e.target === el) hide(); };
   return {
