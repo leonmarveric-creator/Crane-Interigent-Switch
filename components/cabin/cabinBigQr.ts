@@ -50,7 +50,7 @@ const CSS = `
  #bqS .bqb{grid-column:1;grid-row:1/6;width:min(80vh,330px);margin:0}
  #bqS .bqh,#bqS h2,#bqS .bqd,#bqS .bqt,#bqS .bqf{grid-column:2}
  #bqS .bqt{align-self:end}#bqS .bqf{justify-content:flex-start}#bqS .bql{display:none}}
-#bqChip{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:2147482999;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.6);border:1px solid rgba(140,190,255,.3);color:#d6ecff;font:500 12.5px -apple-system,"Hiragino Sans",system-ui,sans-serif;white-space:nowrap;opacity:0;transition:opacity .35s;pointer-events:none}
+#bqChip{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:2147482999;max-width:92vw;padding:12px 20px;border-radius:16px;background:rgba(0,0,0,.84);border:1px solid rgba(140,190,255,.45);color:#fff;font:700 16px -apple-system,"Hiragino Sans",system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap;opacity:0;transition:opacity .35s;pointer-events:none}
 #bqChip.on{opacity:1}`;
 
 export function createBigQr(src: () => BigQrSrc): BigQr {
