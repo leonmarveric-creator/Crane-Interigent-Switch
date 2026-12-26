@@ -232,6 +232,8 @@ export async function cabinStart(v: {
   sp?: string | null;
   /** このスマホの番号・名前 (lib/drvPhone)。同時に何台も送迎に出るとき、このスマホの送迎だけを終わらせる・見分ける */
   ph?: string | null; wn?: string | null;
+  /** この端末の UNIT (1〜4)。ホーム画面で一度選んだもの */
+  u?: number | null;
   /** スマホだけで出発 (iPad は使わない) */
   po?: boolean;
 }): Promise<R<{ trip: CabinTrip }>> {
@@ -261,7 +263,8 @@ export async function cabinStart(v: {
     phase: v.phase === "dead" ? "dead" : "guest",
   };
   // このスマホの印 (番号・名前・スマホだけ) は最初から付けて入れる (ほかの人の出発と重なっても、印の無い送迎と間違えないように)
-  if (ph) row.done = { ph, ...(v.wn ? { wn: String(v.wn).slice(0, 12) } : {}), ...(v.po ? { po: true } : {}) };
+  const un = typeof v.u === "number" && v.u >= 1 && v.u <= 4 ? Math.round(v.u) : null;
+  if (ph) row.done = { ph, ...(un ? { u: un } : {}), ...(v.wn ? { wn: String(v.wn).slice(0, 12) } : {}), ...(v.po ? { po: true } : {}) };
   let ins = await supabaseAdmin.from("cabin_trips").insert(row).select("*").single();
   // migration_cabin_voice.sql がまだなら、回送なし (今までどおり)
   if (ins.error && /phase/.test(ins.error.message)) { delete row.phase; ins = await supabaseAdmin.from("cabin_trips").insert(row).select("*").single(); }
