@@ -34,7 +34,7 @@ import { keepAwake } from "@/lib/noSleep";
 import { rtJoin, rtJoinMsg, rtKick, rtSend, CABIN_CH } from "@/lib/rtKick";
 import type { Music } from "@/components/driver/DriverMusic";
 import { CAPTAIN, matchCaptain, type CaptainCmdId } from "@/lib/cabinAiTalk";
-import { phoneId, phoneName, setPhoneName } from "@/lib/drvPhone";
+import { phoneId, phoneName, setPhoneName, getUnit } from "@/lib/drvPhone";
 
 type T = (s: string, v?: Record<string, string | number>) => string;
 const PP_KEYS = ["kix", "kix2", "rinku", "r833", "hineno"];
@@ -479,7 +479,7 @@ export function CabinSheet({ open, onClose, res, dir0, data, cab, t, roomName, u
     try { if (["ja", "en", "zh", "ko"].includes(lang)) cab.mus().startWith(dir, lang as "ja" | "en" | "zh" | "ko"); } catch { /* ignore */ } // 押した瞬間に音楽 (iPhone は指で押した流れでないと鳴らない)
     const name = wn.trim().slice(0, 12); if (name) setPhoneName(name);
     const po = cab.mode === "phone";
-    const ok = await cab.start({ ph: phoneId(), wn: name || null, po, deviceId: po ? null : dev, resId: res?.id ?? null, dir, placeKey: place, placeName: place === "other" ? other!.name : null, placeLL: place === "other" ? other!.ll : null, roomId, lang, ac, phase: dir === "in" ? "dead" : "guest", sp: dir === "in" ? sp : null });
+    const ok = await cab.start({ ph: phoneId(), u: getUnit(), wn: name || null, po, deviceId: po ? null : dev, resId: res?.id ?? null, dir, placeKey: place, placeName: place === "other" ? other!.name : null, placeLL: place === "other" ? other!.ll : null, roomId, lang, ac, phase: dir === "in" ? "dead" : "guest", sp: dir === "in" ? sp : null });
     setBusy(false); if (ok) onClose();
   };
   const others = me ? (data.cabin.trips ?? []).filter((x) => x.done?.ph && x.done.ph !== me) : [];
@@ -1085,6 +1085,7 @@ function PhoneCabin({ hidden, cab, t }: { hidden: boolean; cab: Cabin; t: T }) {
     <div className={`pcabF ${hidden ? "hide" : ""}`}>
       <iframe ref={frR} src={`/cabin?phone=1&hq=${holoQ()}${rcy ? `&rc=${rcy}` : ""}`} title="cabin" allow="autoplay; geolocation; fullscreen" />
       <div className={`pcrc ${rcyOn ? "on" : ""}`} aria-hidden="true"><b>ASTRAEA</b><span>SYSTEM SYNC</span><i /></div>
+      {(cab.trip?.done?.u || cab.trip?.done?.wn) && <div className="pcu" aria-hidden="true">{cab.trip?.done?.u ? `UNIT ${cab.trip.done.u} · ` : ""}{cab.trip?.done?.wn || ""}</div>}
       <div className={`pcm ${dim ? "dim" : ""}`} onPointerDown={wake}>
         <button className="pcx" onClick={tap(() => cab.setPhoneHide(true))}>✕<small>{t("戻る")}</small></button>
         <button className="pct" onClick={tap(() => { if (!dim) setLst((v) => !v); })}><i>🎵</i><span>{m.track ? m.track.title : t("曲がありません")}</span></button>

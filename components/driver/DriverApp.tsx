@@ -27,7 +27,7 @@ import {
 } from "@/app/driver/actions";
 import { useDriverMusic, MusicPlayer, MusicSheet, MusicAdmin, MusicFull, useMusicFull, type MLang } from "@/components/driver/DriverMusic";
 import { SP_SETS } from "@/lib/cabinSpecialLines";
-import { phoneId, myTrip } from "@/lib/drvPhone";
+import { phoneId, myTrip, getUnit, setUnit, unitName, setUnitName } from "@/lib/drvPhone";
 import { useCabin, useCabinSheet, CabinSheet, CabinBar, CabinSettings, PhoneSave, HoloQPick } from "@/components/driver/DriverCabin";
 import { PLACES, acModeFor, placeFromText, type PlaceKey } from "@/lib/cabinGeo";
 import { toCountryCode } from "@/lib/countryCode";
@@ -144,6 +144,10 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   // 同時に何台も送迎に出る: このスマホの送迎だけ (スマホの番号はこの端末に覚えてあるので、開いたあとで選ぶ)
   const [phReady, setPhReady] = useState(false);
   useEffect(() => { phoneId(); setPhReady(true); }, []);
+  /* この端末の UNIT (一度選べば覚える) */
+  const [unit, setUnitS] = useState<number | null>(null);
+  const [unitV, setUnitV] = useState(0);
+  useEffect(() => { setUnitS(getUnit()); }, []);
   const myTr = useMemo(() => (phReady ? myTrip(data.cabin.trips, data.cabin.trip) : null), [phReady, data.cabin.trips, data.cabin.trip]);
   const cab = useCabin(myTr, music, toast, t, data.cabin.voiceMode);
   audioCheckBlocked.current = !!cab.trip || music.playing;
@@ -616,7 +620,22 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             <div>{lang === "zh" ? "将重新设置音频。其他应用的声音可能会暂时暂停。" : "音声を再設定します。ほかのアプリの音が一時停止する場合があります。"}</div>
             <div aria-live="polite">{audioCheck === "scheduled" ? (lang === "zh" ? "请确认是否听到提示音。听不到时，请检查静音模式、音量和车载音频连接。此检查不验证 iPad 的声音传送。" : "確認音が聞こえるか確かめてください。聞こえない場合はマナーモード、音量、車との接続を確認してください。iPad からの音声連携は別途確認が必要です。") : audioCheck === "unavailable" ? (lang === "zh" ? "无法播放确认音。请检查手机声音设置。" : "確認音を準備できませんでした。iPhone の音声設定を確認してください。") : ""}</div>
           </div>
-          {(() => { const me = phReady ? phoneId() : null; const o = me ? (data.cabin.trips ?? []).filter((x) => x.done?.ph !== me) : []; return o.length ? <div className="sg-dev on"><i />🚗 {t("ほかに送迎中")}: {o.map((x) => `${x.done?.wn || t("名前なし")}（${x.dir === "in" ? t("お迎え") : t("お見送り")}）`).join("・")}</div> : null; })()}
+          {(() => { const me = phReady ? phoneId() : null; const all = data.cabin.trips ?? [];
+            const busy = new Set(all.filter((x) => x.done?.u && x.done?.ph !== me).map((x) => x.done!.u!));
+            return (<>
+              <div className="sg-mode sg-unit" data-v={unitV}><span>{t("この端末")}</span>
+                {[1, 2, 3, 4].map((u) => { const bz = busy.has(u) && unit !== u; return (
+                  <button key={u} className={unit === u ? "on" : bz ? "busy" : ""} onClick={() => {
+                    if (bz) { toast(t("UNIT {n} は今ほかのスマホで送迎中です", { n: u })); return; }
+                    sfx.tick(); setUnit(u); setUnitS(u); toast(t("このスマホを UNIT {n}（{nm}）として記録しました", { n: u, nm: unitName(u) }));
+                  }}><b>UNIT {u}</b><small>{bz ? t("送迎中") : unitName(u)}</small></button>); })}</div>
+              <div className="sg-unith">{unit ? <>{t("このスマホは UNIT {n}（{nm}）で記録されています。次からは選ばなくて大丈夫です。", { n: unit, nm: unitName(unit) })}
+                <button onClick={() => { const v = window.prompt(t("UNIT {n} の名前", { n: unit }), unitName(unit)); if (v && v.trim()) { setUnitName(unit, v); setUnitV((x) => x + 1); toast(t("名前を変えました")); } }}>{t("名前を変える")}</button></> : t("はじめに、このスマホの UNIT を選んでください（1回だけ）")}</div>
+              {all.length ? <div className="sg-trips">{all.map((x) => { const mine = !!me && x.done?.ph === me; return (
+                <div key={x.id} className={`sg-trip ${mine ? "me" : ""}`}><b>{x.done?.u ? <>UNIT<br />{x.done.u}</> : "—"}</b>
+                  <span><i>{x.done?.wn || t("名前なし")}</i>{x.dir === "in" ? t("お迎え") : t("お見送り")}</span>
+                  <em>{mine ? t("このスマホ") : t("ほかのスマホ")}</em></div>); })}</div> : null}
+            </>); })()}
           {cab.mode === "phone" && !cab.trip && <div className="sg-save"><PhoneSave t={t} toast={toast} mus={music} /><HoloQPick t={t} /></div>}
           {cab.mode === "ipad" && <div className={`sg-dev ${ipad ? "on" : ""}`}><i />{ipad ? t("車内iPad 接続中") : t("車内iPad が見つかりません（iPad の画面を開いてください）")}</div>}
           {cab.mode === "ipad" && data.cabin.devices.length > 1 && (() => {
