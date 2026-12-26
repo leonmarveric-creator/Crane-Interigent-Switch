@@ -114,13 +114,13 @@ export async function activeTrips(): Promise<CabinTrip[]> {
 }
 const dn = (t: CabinTrip): any => (t.done && typeof t.done === "object" ? t.done : {});
 /** 今動いている送迎 (1 つ)。
- *   ph (スマホの番号) があれば: そのスマホが始めた送迎だけ (スマホの中の車内画面)。印の無い送迎 (古い版で始めたもの) は拾わない
+ *   ph (スマホの番号) があれば: そのスマホが始めた送迎 (スマホの中の車内画面)。無ければ印の無い送迎
  *   deviceId (iPad) があれば: その iPad を選んだ送迎か、「全部の iPad」の送迎。スマホだけで始めた送迎 (po) は拾わない
  *   どちらも無ければ: いちばん新しい送迎 (今までどおり) */
 export async function activeTrip(deviceId: string | null, ph?: string | null): Promise<CabinTrip | null> {
   const all = await activeTrips();
   if (!all.length) return null;
-  if (ph) return all.find((t) => dn(t).ph === ph) ?? null; // 自分の送迎だけ (印の無い送迎 = ほかの人の古い版の送迎は拾わない)
+  if (ph) return all.find((t) => dn(t).ph === ph) ?? all.find((t) => !dn(t).ph) ?? null; // 自分の送迎。無ければ印の無い送迎 (ワンタップの出発・古い版で始めたもの)
   if (deviceId && /^[0-9a-f-]{36}$/i.test(deviceId)) return all.find((t) => t.deviceId === deviceId) ?? all.find((t) => t.deviceId === null && !dn(t).po) ?? null; // この iPad を選んだ送迎が先
   return all[0];
 }

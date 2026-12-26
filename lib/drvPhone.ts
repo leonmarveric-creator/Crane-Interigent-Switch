@@ -20,8 +20,8 @@ export function getUnit(): number | null { if (typeof window === "undefined") re
 export function setUnit(u: number) { try { localStorage.setItem(UNIT, String(u)); } catch { /* */ } setPhoneName(unitName(u)); }
 export function unitName(u: number): string { let a: string[] = []; try { a = JSON.parse(localStorage.getItem(UNAMES) || "[]"); } catch { /* */ } return String(a[u - 1] || UNIT_DEF[u - 1] || `UNIT ${u}`).slice(0, 12); }
 export function setUnitName(u: number, n: string) { let a: string[] = []; try { a = JSON.parse(localStorage.getItem(UNAMES) || "[]"); } catch { /* */ } a[u - 1] = n.trim().slice(0, 12); try { localStorage.setItem(UNAMES, JSON.stringify(a)); } catch { /* */ } if (getUnit() === u) setPhoneName(unitName(u)); }
-/** 送迎の一覧から、このスマホの送迎を選ぶ (自分の送迎だけ) */
+/** 送迎の一覧から、このスマホの送迎を選ぶ。無ければ印の無い送迎 */
 export function myTrip<T extends { done?: any }>(trips: T[] | undefined, fallback: T | null): T | null {
-  const id = phoneId(); if (!trips || !id) return id ? null : fallback;
-  return trips.find((t) => t.done?.ph === id) ?? null; // 自分の送迎だけ (印の無い送迎 = ほかの人の古い版の送迎は「ほかに送迎中」に出す)
+  const id = phoneId(); if (!trips || !id) return fallback;
+  return trips.find((t) => t.done?.ph === id) ?? trips.find((t) => !t.done?.ph) ?? null; // 無ければ印の無い送迎 (古い版で始めたもの)
 }
