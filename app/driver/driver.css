@@ -783,7 +783,13 @@ body:has(.drv) { margin:0; background:#04070d; }
 .pcabF .pcm>button{min-width:48px;min-height:48px;border-radius:13px;border:1px solid rgba(120,200,255,.3);background:#0d1a2e;color:#e8f4ff;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px}
 .pcabF .pcm>button small{font-size:10px;color:#9fc0e6}
 .pcabF .pcm .pp{background:linear-gradient(135deg,#8fe6ff,#3aa8ff);color:#02101a;border:0}
-.pcabF .pcm .pct{flex-direction:row;gap:6px;font-size:14px;max-width:38vw;justify-content:flex-start}
+.pcabF .pcm .pct{flex-direction:row;gap:6px;font-size:14px;max-width:30vw;min-width:0;flex-shrink:1;justify-content:flex-start}
+.pcabF .pcm .pcq{background:linear-gradient(135deg,#fff,#d9ecff);color:#06204a;border:0;box-shadow:0 0 16px rgba(150,210,255,.45);font-weight:800}
+.pcabF .pcm .pcq svg{width:22px;height:22px}
+.pcabF .pcm .pcq small{color:#06204a;font-weight:800}
+.pcabF .pcm .pcq.mv{background:#0d1a2e;color:#6f86a6;box-shadow:none;border:1px solid rgba(120,200,255,.2)}
+.pcabF .pcm .pcq.mv small{color:#6f86a6}
+@media (max-width:400px){.pcabF .pcm{gap:4px;padding:5px}.pcabF .pcm>button{min-width:44px;padding:0 6px}}
 .pcabF .pcm .pct span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pcabF .pcl{position:absolute;bottom:calc(100% + 8px);left:0;right:0;max-height:min(60vh,380px);overflow:auto;padding:8px;border-radius:16px;background:rgba(6,14,28,.96);border:1px solid rgba(120,200,255,.35);display:flex;flex-direction:column;gap:6px}
 .pcabF .pcls{display:flex;flex-wrap:wrap;gap:6px}
