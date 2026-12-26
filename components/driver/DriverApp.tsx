@@ -380,6 +380,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
     const s = await driverSavePickup(r.id, v); if (!s.ok) toast(t("保存できませんでした"));
   };
   const [flightEdit, setFlightEdit] = useState<string>("");
+  const [demo, setDemo] = useState(false); // 🎬 送迎デモ (お父さんへの説明。静的なページ public/driver/demo-transfer.html・本物には何も送らない)
   const [flightBusy, setFlightBusy] = useState<string>("");
   const saveFlight = async (r: DRes, v: string) => {
     const no = v.toUpperCase().replace(/[^A-Z0-9]/g, "") || null;
@@ -664,6 +665,8 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             );
           }) : <p className="sg-none">{t("今日の送迎はありません")}</p>}
           <button className="sg-man" onClick={() => { sfx.tick(); cabS.open(null, "in"); }}>＋ {t("予約にない送迎")}</button>
+          {!cab.trip && <button className="sg-man sg-demo" onClick={() => { sfx.tick(); setDemo(true); }}>🎬 {t("送迎デモ（使い方）")}</button>}
+          {demo && <div className="sg-demof"><iframe src={`/driver/demo-transfer.html${lang === "zh" ? "?lang=zh" : ""}`} title="demo" /><button onClick={() => { sfx.tick(); setDemo(false); }}>✕ {t("閉じる")}</button></div>}
           <a className="sg-full" href="/driver">{t("いつもの画面（HIROSHI DRIVE）へ")} ›</a>
         </div>
         <CabinSheet open={!!cabS.state} onClose={cabS.close} res={cabS.state?.res ?? null} dir0={cabS.state?.dir ?? "in"} sp0={cabS.state?.sp ?? null} data={data} cab={cab} t={t} roomName={(id) => roomOf(id)?.name ?? "—"} ui={lang} />
