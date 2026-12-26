@@ -27,7 +27,7 @@ import {
 } from "@/app/driver/actions";
 import { useDriverMusic, MusicPlayer, MusicSheet, MusicAdmin, MusicFull, useMusicFull, type MLang } from "@/components/driver/DriverMusic";
 import { SP_SETS } from "@/lib/cabinSpecialLines";
-import { phoneId, myTrip, getUnit, setUnit, unitName, setUnitName } from "@/lib/drvPhone";
+import { phoneId, phoneName, myTrip, getUnit, setUnit, unitName, setUnitName } from "@/lib/drvPhone";
 import { useCabin, useCabinSheet, CabinSheet, CabinBar, CabinSettings, PhoneSave, HoloQPick } from "@/components/driver/DriverCabin";
 import { PLACES, acModeFor, placeFromText, type PlaceKey } from "@/lib/cabinGeo";
 import { toCountryCode } from "@/lib/countryCode";
@@ -329,7 +329,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
     // 音楽は押した瞬間に始める (iPhone は指で押した流れの中でないと自動で鳴らせない)。お迎えは乗る前からゲストの言語のお迎え用の曲
     try { music.startWith(dir, lang); } catch { /* ignore */ }
     const ok = await cab.start(
-      { deviceId: dev, resId: r.id, dir, placeKey: pk, placeName: null, placeLL: null, roomId: r.roomId, lang, ac: acModeFor(Date.now()), phase: dir === "in" ? "dead" : "guest" },
+      { ph: phoneId(), u: getUnit(), wn: phoneName() || (getUnit() ? unitName(getUnit()!) : null), po: cab.mode === "phone", deviceId: cab.mode === "phone" ? null : dev, resId: r.id, dir, placeKey: pk, placeName: null, placeLL: null, roomId: r.roomId, lang, ac: acModeFor(Date.now()), phase: dir === "in" ? "dead" : "guest" },
       { roomId: r.roomId, roomKey: rk, roomName: room?.name ?? "", lang,
         off: dir === "out" && checkoutToday && room ? { roomId: room.id, resId: r.id, room: rk, name: room.name } : null,
         pick: dir === "in" ? { ll: PLACES[pk as Exclude<PlaceKey, "other">].ll, kix: pk === "kix" || pk === "kix2" } : null },
