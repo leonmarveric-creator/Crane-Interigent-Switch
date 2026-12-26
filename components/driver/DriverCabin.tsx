@@ -87,7 +87,7 @@ export function useCabin(initial: CabinTrip | null, music: Music, toast: (s: str
   const confirmSay = useCallback((key: string, room: string, msg: string) => {
     toast(msg);
     // 車内画面の声 (ASTRAEA・あいさつ)・演出が流れている間は待ってから (声を重ねない)
-    void (async () => { for (let i = 0; i < 240 && (cabVoiceOn || cabFx.current); i++) await new Promise((r) => setTimeout(r, 250)); /* スマホだけのとき: 出発の演出 (ASTRAEA の声つき) が終わるまで待つ。最大 60 秒 */ try { void mRef.current.voiceOver(`/cabin/audio/room/${key}-${room}.mp3`, () => {}); } catch { /* 音が出せない */ } })();
+    void (async () => { for (let i = 0; i < 240 && (cabVoiceOn || cabFx.current); i++) await new Promise((r) => setTimeout(r, 250)); /* スマホだけのとき: 出発の演出 (ASTRAEA の声つき) が終わるまで待つ。最大 60 秒 */ try { void mRef.current.voiceOver(`/cabin/audio/roomL/${key}-${room}.mp3`, () => {}); } catch { /* 音が出せない */ } })();
   }, [toast]);
   /* ---------- 自動 ON / OFF の演出 (お父さんのスマホ: 軽量の動くホログラム) ----------
      走っていてもすぐ出す (自動で動いたことが見えるように)。ほかのアプリを見ている間だけ取っておき、
