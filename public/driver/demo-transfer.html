@@ -1,198 +1,153 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>送迎デモ（お父さん向けの説明）</title>
+<title>送迎デモ（お父さんへの説明）</title>
+<!-- 送迎デモ: 本物の HIROSHI DRIVE (送迎 GO) と車内画面 (スマホだけ・シネマ版) を撮った画面で、送迎の流れを場面ごとに見せる。
+     画面は public/driver/demo/*.webp (お客様の名前は見本に差し替え)。本物の送迎・iPad・お部屋には何も送らない。?lang=zh で中文 -->
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:#050a14;color:#eaf3ff;font-family:-apple-system,"Hiragino Sans","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.top{position:sticky;top:0;z-index:20;background:rgba(5,10,20,.92);backdrop-filter:blur(12px);border-bottom:1px solid #15243d;padding:10px 14px 8px}
-.top h1{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:10px}
-.top h1 small{font-size:11px;letter-spacing:.2em;color:#6fb6ff;font-weight:700}
+html,body{margin:0;background:#04080f;color:#eaf3ff;font-family:-apple-system,"Hiragino Sans","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.top{position:sticky;top:0;z-index:20;background:rgba(4,8,15,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid #15243d;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.top h1{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:8px}
+.top h1 small{font-size:10.5px;letter-spacing:.2em;color:#6fb6ff;font-weight:800}
 .top h1 .lg{margin-left:auto;display:flex;border:1px solid #2a3b5c;border-radius:999px;overflow:hidden}
 .top h1 .lg button{border:0;background:transparent;color:#9fb6d6;padding:6px 12px;font-size:12.5px;font-weight:700}
 .top h1 .lg button.on{background:#e8f3ff;color:#06204a}
-.steps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.steps button{flex:none;display:flex;align-items:center;gap:7px;border:1px solid #22344f;background:#0b1528;color:#bcd3ee;border-radius:12px;padding:8px 11px;font-size:13px;font-weight:700}
-.steps button i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#18294a;font-size:11px;color:#8fc4ff}
+.steps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.steps::-webkit-scrollbar{display:none}
+.steps button{flex:none;display:flex;align-items:center;gap:6px;border:1px solid #22344f;background:#0b1528;color:#bcd3ee;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:700}
+.steps button i{font-style:normal;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:#18294a;font-size:11px;color:#8fc4ff}
 .steps button.on{background:#e8f3ff;color:#06204a;border-color:#e8f3ff}.steps button.on i{background:#3e8fff;color:#fff}
-.main{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:28px;max-width:1100px;margin:0 auto;padding:22px 18px 40px;align-items:start}
-@media (max-width:760px){.main{grid-template-columns:1fr;gap:18px}.phw{margin:0 auto}}
-/* phone */
-.phw{width:330px;position:sticky;top:110px}
-.ph{position:relative;width:330px;height:680px;border-radius:48px;background:#000;padding:12px;box-shadow:0 0 0 2px #1d2a40,0 30px 80px -20px rgba(70,150,255,.35)}
-.scr{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#060d1a}
-.ntc{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:96px;height:26px;border-radius:14px;background:#000;z-index:30}
-.sc{position:absolute;inset:0;opacity:0;transition:opacity .35s;pointer-events:none}.sc.on{opacity:1;pointer-events:auto}
-.tap{position:absolute;width:54px;height:54px;border-radius:50%;border:3px solid #ffcf5a;box-shadow:0 0 0 6px rgba(255,207,90,.25);animation:tp 1.4s ease-in-out infinite;pointer-events:none;z-index:25}
-@keyframes tp{0%,100%{transform:scale(.85);opacity:.9}50%{transform:scale(1.1);opacity:.5}}
-/* app home */
-.home{padding:46px 14px 14px;background:linear-gradient(#0a1630,#060d1a 40%);height:100%;overflow:hidden}
-.home .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.home .hd b{font-size:17px}.home .hd span{font-size:12px;color:#8fa8c6}
-.seg{display:flex;align-items:center;gap:6px;margin:8px 0;font-size:11.5px;color:#8fa8c6}.seg span{width:58px;flex:none}
-.seg button{flex:1;height:38px;border-radius:10px;border:1px solid #23395a;background:#0d1a2e;color:#cfe3ff;font-size:12px;font-weight:700;line-height:1.1}
-.seg button small{display:block;font-size:9.5px;color:#8fa8c6;font-weight:500}
-.seg button.on{background:#3aa8ff;color:#02101a;border-color:#3aa8ff}.seg button.on small{color:#04233f}
-.hint{font-size:10.5px;color:#9fd4ff;background:rgba(58,168,255,.1);border:1px solid rgba(58,168,255,.3);border-radius:10px;padding:7px 9px;margin:6px 0 10px;line-height:1.5}
-.card{border-radius:16px;background:#0d1a2e;border:1px solid #1f3352;padding:11px;margin-top:8px}
-.card .tm{display:flex;align-items:center;gap:8px}.card .tg{font-size:10.5px;padding:3px 8px;border-radius:999px;background:rgba(95,227,255,.15);color:#5fe3ff;font-weight:800}
-.card .tm b{font:700 20px ui-monospace,Menlo,monospace}
-.card .nm{font-size:14px;font-weight:700;margin:4px 0 2px}.card .nm em{font-style:normal;color:#8fa8c6;font-size:11.5px;margin-left:6px}
-.card .fl{font-size:11px;color:#9fc0e6;margin-bottom:8px}
-.pl{display:flex;gap:5px}.pl button{flex:1;height:32px;border-radius:9px;border:1px solid #23395a;background:#0a1424;color:#cfe3ff;font-size:11.5px;font-weight:700}.pl button.on{background:#e8f3ff;color:#06204a}
-.go{margin-top:8px;height:48px;border-radius:14px;background:linear-gradient(135deg,#5fe3ff,#2f86ff);color:#02101a;display:grid;place-items:center;font-weight:900;font-size:15px}
-.go.dis{background:#16263f;color:#7f93b3}
-.qn{font-size:10.5px;color:#8fa8c6;margin-top:6px;text-align:center}
-/* deadhead */
-.dh{height:100%;padding:46px 14px 14px;background:radial-gradient(120% 60% at 50% 0%,#1b2e4f,#060d1a 70%)}
-.dh .k{font-size:10px;letter-spacing:.24em;color:#ffb347;font-weight:800}
-.dh h3{margin:4px 0 2px;font-size:20px}.dh .s{font-size:12px;color:#9fb6d6}
-.dh .eta{margin:16px 0;display:flex;gap:8px}.dh .eta div{flex:1;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid #20344f;padding:10px;text-align:center}
-.dh .eta b{display:block;font:700 24px ui-monospace,Menlo,monospace}.dh .eta small{font-size:10px;color:#8fa8c6}
-.chk{border-radius:14px;background:rgba(255,255,255,.03);border:1px solid #20344f;padding:4px 10px}
-.chk div{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;border-bottom:1px solid #16243b}.chk div:last-child{border:0}.chk em{font-style:normal;color:#5fe3a0;font-weight:700}
-.bar2{position:absolute;left:10px;right:10px;bottom:14px;display:flex;gap:6px}
-.bar2 div{flex:1;height:52px;border-radius:13px;background:#0d1a2e;border:1px solid #23395a;display:grid;place-items:center;font-size:18px;line-height:1}
-.bar2 div small{display:block;font-size:9px;color:#9fc0e6;margin-top:2px}
-.bar2 .bd{background:linear-gradient(135deg,#ffd27a,#ff9f3a);color:#2a1300;border:0;flex:1.4}.bar2 .bd small{color:#3a1c00}
-.bar2 .en{background:#2a0e14;border-color:#5a2030;color:#ff9aa8}
-/* cinema */
-.cine{height:100%;background:radial-gradient(120% 70% at 50% 35%,#16305a,#060d1a 70%)}
-.cine svg.rd{position:absolute;inset:0;width:100%;height:100%;opacity:.7}
-.cine .car{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(95,227,255,.35),0 0 20px #5fe3ff;left:44%;top:52%;animation:cm 6s linear infinite}
-@keyframes cm{0%{left:20%;top:88%}50%{left:52%;top:52%}100%{left:85%;top:12%}}
-.cine.stop .car,.cine.arr .car{animation:none;left:52%;top:52%}
-.cine .eta{position:absolute;left:12px;top:44px;padding:8px 12px;border-radius:14px;border:1px solid rgba(140,190,255,.25);background:rgba(4,10,20,.6)}
-.cine .eta b{font:700 24px ui-monospace,Menlo,monospace}.cine .eta small{display:block;font-size:10.5px;color:#8ccaff}
-.cine .spd{position:absolute;right:12px;top:44px;text-align:center;padding:6px 10px;border-radius:14px;border:1px solid rgba(140,190,255,.25);background:rgba(4,10,20,.6);font:700 22px ui-monospace,Menlo,monospace}
-.cine .spd small{display:block;font:600 9px system-ui;color:#8ccaff;letter-spacing:.1em}
-.cine .lg{position:absolute;left:0;right:0;top:38%;text-align:center;font:300 24px system-ui;letter-spacing:.4em;color:rgba(255,255,255,.75)}
-.cine .unit{position:absolute;left:50%;transform:translateX(-50%);top:46px;font-size:9.5px;letter-spacing:.12em;color:#9fd4ff;padding:3px 8px;border-radius:999px;border:1px solid rgba(140,190,255,.3);background:rgba(0,0,0,.35);white-space:nowrap;display:none}
-.chip{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.6);border:1px solid rgba(140,190,255,.3);font-size:11px;color:#d6ecff;white-space:nowrap}
-.pbar{position:absolute;left:8px;right:8px;bottom:12px;display:flex;gap:5px;padding:5px;border-radius:16px;background:rgba(4,12,26,.86);border:1px solid rgba(120,200,255,.35)}
-.pbar div{min-width:42px;height:44px;border-radius:11px;border:1px solid rgba(120,200,255,.3);background:#0d1a2e;display:grid;place-items:center;font-size:16px;line-height:1}
-.pbar div small{display:block;font-size:8.5px;color:#9fc0e6}
-.pbar .t{flex:1;font-size:11px;padding:0 8px;justify-items:start;white-space:nowrap;overflow:hidden}
-.pbar .q{background:linear-gradient(135deg,#fff,#d9ecff);color:#06204a;border:0;font-weight:800;box-shadow:0 0 14px rgba(150,210,255,.45)}.pbar .q small{color:#06204a;font-weight:800}
-.pbar .q.mv{background:#0d1a2e;color:#6f86a6;box-shadow:none;border:1px solid rgba(120,200,255,.2)}.pbar .q.mv small{color:#6f86a6}
-.pbar .q svg{width:18px;height:18px}
-.pbar .pp{background:linear-gradient(135deg,#8fe6ff,#3aa8ff);color:#02101a;border:0}
-.fx{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(60% 40% at 50% 45%,rgba(255,190,110,.25),transparent 70%)}
-.fx div{text-align:center}.fx b{display:block;font-size:13px;letter-spacing:.3em;color:#ffd9a8}.fx span{display:block;font-size:30px;margin:8px 0}.fx small{font-size:11px;color:#ffe6c4}
-/* big qr */
-.bq{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 12px 70px;background:rgba(2,6,14,.88)}
-.bq .c{width:100%;border-radius:26px;background:#fff;color:#0a1426;padding:12px 13px 10px;text-align:center}
-.bq .h{display:flex;justify-content:space-between;align-items:center}.bq .h small{font-size:9px;letter-spacing:.22em;font-weight:800;color:#3e6bd1}.bq .h i{font-style:normal;width:26px;height:26px;border-radius:50%;background:#eef2f8;display:grid;place-items:center;font-size:12px;color:#3a4a66}
-.bq h4{margin:2px 0;font-size:18px}.bq .d{font-size:10.5px;color:#55627a;line-height:1.45}
-.bq .qb{width:210px;height:210px;margin:8px auto;padding:6px;border-radius:14px;box-shadow:inset 0 0 0 1px #e3e9f3}.bq .qb svg{width:100%;height:100%}
-.bq .tb{display:flex;gap:4px}.bq .tb span{flex:1;height:34px;border-radius:10px;border:1px solid #dde5f1;background:#f5f8fc;font-size:10.5px;font-weight:800;display:grid;place-items:center;color:#33425e}.bq .tb span.on{background:#0a1426;color:#fff}
-.bq .f{font-size:10px;color:#7a869d;margin-top:6px}
-.bq .l{margin-top:8px;font-size:10.5px;color:rgba(255,255,255,.75);text-align:center}
-/* standby */
-.sb{height:100%;display:grid;place-items:center;background:#03070f;text-align:center}
-.sb b{display:block;font:300 22px system-ui;letter-spacing:.4em;color:rgba(255,255,255,.7)}.sb span{display:block;font:200 52px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.6);margin-top:6px}
-/* right panel */
+.main{max-width:1180px;margin:0 auto;padding:16px 14px calc(96px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);gap:26px;align-items:start}
+@media (max-width:820px){.main{grid-template-columns:1fr;gap:16px}}
+/* 本物の画面 */
+.stage{display:flex;flex-direction:column;align-items:center;gap:8px}
+.dev{position:relative;border-radius:30px;background:#000;padding:10px;box-shadow:0 0 0 1.5px #22324c,0 24px 60px -24px rgba(70,150,255,.4)}
+.dev.p{width:min(76vw,360px)}
+.dev.l{width:100%;max-width:760px;border-radius:26px}
+.scr{position:relative;overflow:hidden;border-radius:22px;background:#000;container-type:inline-size}
+.dev.l .scr{border-radius:16px}
+.scr img{display:block;width:100%;height:auto}
+.dev.p .scr img{aspect-ratio:390/800;object-fit:cover}
+.dev.l .scr img{aspect-ratio:16/9;object-fit:cover}
+.cap{font-size:12px;color:#7f93b3;text-align:center;line-height:1.5}
+.tap{position:absolute;border-radius:14px;border:3px solid #ffcf5a;box-shadow:0 0 0 5px rgba(255,207,90,.25),0 0 22px rgba(255,207,90,.6);animation:tp 1.3s ease-in-out infinite;pointer-events:none}
+.tap b{position:absolute;left:50%;top:100%;transform:translate(-50%,6px);white-space:nowrap;background:#ffcf5a;color:#2a1a00;font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px}
+@keyframes tp{0%,100%{opacity:1}50%{opacity:.45}}
+/* HIROSHI DRIVE の下のバー (本物と同じ形: 横向きは右下) */
+.pcm{position:absolute;right:1.4cqw;bottom:1.6cqw;display:flex;align-items:center;gap:.8cqw;padding:.8cqw;border-radius:2.4cqw;background:rgba(4,12,26,.86);border:1px solid rgba(120,200,255,.35);box-shadow:0 .8cqw 3cqw rgba(0,0,0,.5);font-family:-apple-system,"Hiragino Sans",sans-serif;transition:opacity .4s}
+.pcm.dim{opacity:.32}
+.pcm>span{min-width:6.2cqw;height:6.2cqw;border-radius:1.7cqw;border:1px solid rgba(120,200,255,.3);background:#0d1a2e;color:#e8f4ff;font-size:2.5cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 1cqw;line-height:1}
+.pcm>span small{font-size:1.25cqw;color:#9fc0e6;margin-top:.3cqw}
+.pcm .pct{flex-direction:row;gap:.8cqw;font-size:1.8cqw;max-width:20cqw;justify-content:flex-start;overflow:hidden;white-space:nowrap}
+.pcm .pp{background:linear-gradient(135deg,#8fe6ff,#3aa8ff);color:#02101a;border:0}
+.pcm .q{background:linear-gradient(135deg,#fff,#d9ecff);color:#06204a;border:0;box-shadow:0 0 2cqw rgba(150,210,255,.45);font-weight:800}
+.pcm .q small{color:#06204a;font-weight:800}.pcm .q svg{width:2.9cqw;height:2.9cqw}
+.pcm .q.mv{background:#0d1a2e;color:#6f86a6;box-shadow:none;border:1px solid rgba(120,200,255,.2)}.pcm .q.mv small{color:#6f86a6}
+.pcm .q.hl{box-shadow:0 0 0 .5cqw #ffcf5a,0 0 3.5cqw rgba(255,207,90,.8);animation:hl 1.3s ease-in-out infinite}
+@keyframes hl{0%,100%{box-shadow:0 0 0 .5cqw #ffcf5a,0 0 3.5cqw rgba(255,207,90,.8)}50%{box-shadow:0 0 0 .5cqw rgba(255,207,90,.35),0 0 1cqw rgba(255,207,90,.2)}}
+/* 説明 */
 .info .no{font-size:11px;letter-spacing:.24em;color:#6fb6ff;font-weight:800}
-.info h2{margin:6px 0 4px;font-size:26px;line-height:1.3}
-.info .lead{font-size:15px;color:#bcd3ee;line-height:1.7;margin:0 0 18px}
-.box{border-radius:18px;padding:16px 18px;margin-bottom:12px;border:1px solid #1d2f4c;background:#0a1426}
-.box h3{margin:0 0 8px;font-size:13px;letter-spacing:.08em;display:flex;align-items:center;gap:8px}
-.box.dad{border-color:rgba(255,207,90,.5);background:linear-gradient(135deg,rgba(255,207,90,.12),rgba(255,207,90,.03))}
-.box.dad h3{color:#ffd77a}.box.app h3{color:#8fd0ff}.box.warn{border-color:rgba(255,120,140,.4);background:rgba(255,120,140,.06)}.box.warn h3{color:#ff9aa8}
+.info h2{margin:6px 0 6px;font-size:24px;line-height:1.35}
+.info .lead{font-size:15.5px;color:#c4d8ef;line-height:1.75;margin:0 0 14px}
+.box{border-radius:16px;padding:14px 16px;margin-bottom:10px;border:1px solid #1d2f4c;background:#0a1426}
+.box h3{margin:0 0 6px;font-size:13px;letter-spacing:.06em}
+.box.dad{border-color:rgba(255,207,90,.55);background:linear-gradient(135deg,rgba(255,207,90,.13),rgba(255,207,90,.03))}
+.box.dad h3{color:#ffd77a}.box.app h3{color:#8fd0ff}.box.warn{border-color:rgba(255,120,140,.45);background:rgba(255,120,140,.07)}.box.warn h3{color:#ff9aa8}
 .box ul{margin:0;padding-left:20px}.box li{font-size:15.5px;line-height:1.7;margin:2px 0}
 .box.dad li{font-size:17px;font-weight:700}
-.nav{display:flex;gap:10px;margin-top:18px}
-.nav button{flex:1;height:52px;border-radius:14px;border:1px solid #2a3b5c;background:#0f1a30;color:#cfe3ff;font-size:15px;font-weight:800}
-.nav button.nx{background:#e8f3ff;color:#06204a;border:0}
+/* 前へ / 次へ (下に固定) */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(4,8,15,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid #15243d}
+.nav button{flex:1;height:50px;border-radius:14px;border:1px solid #2a3b5c;background:#0f1a30;color:#cfe3ff;font-size:15px;font-weight:800;max-width:560px}
+.nav .nx{background:#e8f3ff;color:#06204a;border:0}
 .nav button:disabled{opacity:.3}
+.nav .sp{flex:0 0 auto;align-self:center;font:700 13px ui-monospace,Menlo,monospace;color:#7f93b3;min-width:46px;text-align:center}
+@media (min-width:821px){.nav{justify-content:center}}
 </style></head><body>
-<div class="top"><h1><small>DEMO</small>送迎の流れ<span class="lg"><button data-l="ja" class="on">日本語</button><button data-l="zh">中文</button></span></h1><div class="steps" id="steps"></div></div>
-<div class="main">
- <div class="phw"><div class="ph"><div class="scr"><div class="ntc"></div>
-  <!-- 1 準備 -->
-  <div class="sc" data-s="0"><div class="home"><div class="hd"><b data-t="今日の送迎|今天的接送">今日の送迎</b><span>12/26</span></div>
-   <div class="seg"><span data-t="車内の画面|车内屏幕">車内の画面</span><button>📟 iPad</button><button class="on">📱 <x data-t="スマホだけ|只用手机">スマホだけ</x></button></div>
-   <div class="seg"><span data-t="この端末|这台手机">この端末</span><button><b>UNIT 1</b><small>Kaku</small></button><button class="on"><b>UNIT 2</b><small>爸爸</small></button><button><b>UNIT 3</b><small>妹妹</small></button><button><b>UNIT 4</b><small>妈妈</small></button></div>
-   <div class="hint" data-t="このスマホは UNIT 2（爸爸）で記録されています。次からは選ばなくて大丈夫です。|这台手机已记录为 UNIT 2（爸爸）。下次不用再选。">このスマホは UNIT 2（爸爸）で記録されています。次からは選ばなくて大丈夫です。</div>
-   <div class="card"><div class="tm"><span class="tg" data-t="お迎え|接机">お迎え</span><b>14:30</b></div><div class="nm">Wang Fang <x data-t="様|">様</x><em>夏</em></div><div class="fl">✈ CI152 · T1</div></div>
-  </div><span class="tap" style="left:131px;top:112px"></span></div>
-  <!-- 2 出発 -->
-  <div class="sc" data-s="1"><div class="home"><div class="hd"><b data-t="今日の送迎|今天的接送">今日の送迎</b><span>12/26</span></div>
-   <div class="card"><div class="tm"><span class="tg" data-t="お迎え|接机">お迎え</span><b>14:30</b></div><div class="nm">Wang Fang <x data-t="様|">様</x><em>夏</em></div><div class="fl">✈ CI152 · T1 · 📍 <x data-t="今どこ|现在在哪">今どこ</x></div>
-    <div class="pl"><button class="on">T1</button><button>T2</button><button data-t="りんくう|临空">りんくう</button><button data-t="日根野|日根野">日根野</button></div>
-    <div class="go">→ <x data-t="迎えに行く|去接人">迎えに行く</x></div>
-    <div class="qn" data-t="関西空港 T1 · 連絡橋に入ったら自動で乗車|关西机场 T1 · 上联络桥后自动切换为乘车">関西空港 T1 · 連絡橋に入ったら自動で乗車</div></div>
-  </div><span class="tap" style="left:126px;top:268px"></span></div>
-  <!-- 3 回送 -->
-  <div class="sc" data-s="2"><div class="dh"><div class="k" data-t="回送 · ゲストなし|空车 · 无乘客">回送 · ゲストなし</div><h3 data-t="お宿 → 関西空港 T1|民宿 → 关西机场 T1">お宿 → 関西空港 T1</h3><div class="s">Wang Fang · CI152</div>
-   <div class="eta"><div><b>14</b><small data-t="分で到着|分钟到达">分で到着</small></div><div><b>14:18</b><small data-t="着陸|降落">着陸</small></div></div>
-   <div class="chk"><div><span data-t="チェックイン QR|入住二维码">チェックイン QR</span><em>✓</em></div><div><span>Wi-Fi</span><em>✓</em></div><div><span data-t="お部屋（夏）|房间（夏）">お部屋（夏）</span><em data-t="乗車で自動準備|乘车时自动准备">乗車で自動準備</em></div></div>
-   <div class="bar2"><div class="bd">🧳<small data-t="ゲスト乗車|乘客上车">ゲスト乗車</small></div><div>🎙<small>ASTRAEA</small></div><div>✈<small data-t="空港|机场">空港</small></div><div class="en">■<small data-t="終了|结束">終了</small></div></div></div></div>
-  <!-- 4 乗車 -->
-  <div class="sc" data-s="3"><div class="cine"><svg class="rd" viewBox="0 0 306 656" preserveAspectRatio="none"><path d="M40 656 C110 500 130 450 180 345 S250 150 290 30" stroke="rgba(95,227,255,.5)" stroke-width="4" fill="none"/></svg>
-   <div class="fx"><div><b>WELCOME</b><span>🏮 ❄</span><small data-t="お部屋「夏」の準備を始めました|已开始准备「夏」房间">お部屋「夏」の準備を始めました</small></div></div>
-   <div class="unit" style="display:block">UNIT 2 · 爸爸</div></div></div>
-  <!-- 5 走行中 -->
-  <div class="sc" data-s="4"><div class="cine" id="c5"><svg class="rd" viewBox="0 0 306 656" preserveAspectRatio="none"><path d="M40 656 C110 500 130 450 180 345 S250 150 290 30" stroke="rgba(95,227,255,.5)" stroke-width="4" fill="none"/><path d="M40 656 C110 500 130 450 180 345 S250 150 290 30" stroke="rgba(95,227,255,.14)" stroke-width="16" fill="none"/></svg><span class="car"></span>
-   <div class="eta"><b>16<x data-t="分|分钟">分</x></b><small data-t="関空 → Crane Nest|关西机场 → Crane Nest">関空 → Crane Nest</small></div><div class="spd">48<small>KM/H</small></div><div class="lg">CRANE NEST</div>
-   <div class="chip" data-t="📱 QR は着いたら大きく出ます|📱 二维码到达后会大大显示">📱 QR は着いたら大きく出ます</div>
-   <div class="pbar"><div>✕<small data-t="戻る|返回">戻る</small></div><div class="t">🎵 Heal the World</div><div class="q mv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7M21 17v4"/></svg><small>QR</small></div><div class="pp">⏸</div><div>⏭</div></div></div></div>
-  <!-- 6 停車 -->
-  <div class="sc" data-s="5"><div class="cine stop"><svg class="rd" viewBox="0 0 306 656" preserveAspectRatio="none"><path d="M40 656 C110 500 130 450 180 345 S250 150 290 30" stroke="rgba(95,227,255,.5)" stroke-width="4" fill="none"/></svg><span class="car"></span>
-   <div class="eta"><b>9<x data-t="分|分钟">分</x></b><small data-t="🚦 停車中|🚦 停车中">🚦 停車中</small></div><div class="spd">0<small>KM/H</small></div>
-   <div class="bq"><div class="c"><div class="h"><small>CHECK-IN</small><i>✕</i></div><h4 data-t="チェックイン|入住登记">チェックイン</h4><div class="d">Passport check-in · 护照登记</div><div class="qb"><svg viewBox="0 0 31 31" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM20 1h1v1h-1zM23 1h1v1h-1zM24 1h1v1h-1zM25 1h1v1h-1zM26 1h1v1h-1zM27 1h1v1h-1zM28 1h1v1h-1zM29 1h1v1h-1zM1 2h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM17 2h1v1h-1zM21 2h1v1h-1zM23 2h1v1h-1zM29 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM10 3h1v1h-1zM17 3h1v1h-1zM21 3h1v1h-1zM23 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM27 3h1v1h-1zM29 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM12 4h1v1h-1zM15 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM20 4h1v1h-1zM23 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM27 4h1v1h-1zM29 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM17 5h1v1h-1zM20 5h1v1h-1zM23 5h1v1h-1zM25 5h1v1h-1zM26 5h1v1h-1zM27 5h1v1h-1zM29 5h1v1h-1zM1 6h1v1h-1zM7 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM17 6h1v1h-1zM18 6h1v1h-1zM19 6h1v1h-1zM20 6h1v1h-1zM21 6h1v1h-1zM23 6h1v1h-1zM29 6h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM9 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM17 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM23 7h1v1h-1zM24 7h1v1h-1zM25 7h1v1h-1zM26 7h1v1h-1zM27 7h1v1h-1zM28 7h1v1h-1zM29 7h1v1h-1zM9 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM18 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM23 9h1v1h-1zM26 9h1v1h-1zM28 9h1v1h-1zM29 9h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM20 10h1v1h-1zM21 10h1v1h-1zM22 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM25 10h1v1h-1zM29 10h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM12 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM19 11h1v1h-1zM22 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM27 11h1v1h-1zM28 11h1v1h-1zM1 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM17 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM24 12h1v1h-1zM25 12h1v1h-1zM29 12h1v1h-1zM1 13h1v1h-1zM4 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM15 13h1v1h-1zM16 13h1v1h-1zM17 13h1v1h-1zM18 13h1v1h-1zM22 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM1 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM20 14h1v1h-1zM23 14h1v1h-1zM27 14h1v1h-1zM28 14h1v1h-1zM29 14h1v1h-1zM2 15h1v1h-1zM6 15h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM14 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM24 15h1v1h-1zM27 15h1v1h-1zM28 15h1v1h-1zM29 15h1v1h-1zM1 16h1v1h-1zM3 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM21 16h1v1h-1zM25 16h1v1h-1zM28 16h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM6 17h1v1h-1zM7 17h1v1h-1zM8 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM15 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM24 17h1v1h-1zM25 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM3 18h1v1h-1zM4 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM12 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM19 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM27 18h1v1h-1zM28 18h1v1h-1zM1 19h1v1h-1zM4 19h1v1h-1zM7 19h1v1h-1zM8 19h1v1h-1zM13 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM17 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM23 19h1v1h-1zM27 19h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM11 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM18 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM27 20h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM4 21h1v1h-1zM5 21h1v1h-1zM7 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM18 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM21 21h1v1h-1zM22 21h1v1h-1zM23 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM9 22h1v1h-1zM11 22h1v1h-1zM17 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM21 22h1v1h-1zM25 22h1v1h-1zM26 22h1v1h-1zM27 22h1v1h-1zM28 22h1v1h-1zM29 22h1v1h-1zM1 23h1v1h-1zM2 23h1v1h-1zM3 23h1v1h-1zM4 23h1v1h-1zM5 23h1v1h-1zM6 23h1v1h-1zM7 23h1v1h-1zM9 23h1v1h-1zM10 23h1v1h-1zM11 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM20 23h1v1h-1zM21 23h1v1h-1zM23 23h1v1h-1zM25 23h1v1h-1zM26 23h1v1h-1zM28 23h1v1h-1zM1 24h1v1h-1zM7 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM21 24h1v1h-1zM25 24h1v1h-1zM26 24h1v1h-1zM1 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM5 25h1v1h-1zM7 25h1v1h-1zM10 25h1v1h-1zM12 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM22 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM25 25h1v1h-1zM27 25h1v1h-1zM28 25h1v1h-1zM1 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM5 26h1v1h-1zM7 26h1v1h-1zM9 26h1v1h-1zM10 26h1v1h-1zM11 26h1v1h-1zM12 26h1v1h-1zM16 26h1v1h-1zM18 26h1v1h-1zM20 26h1v1h-1zM22 26h1v1h-1zM25 26h1v1h-1zM26 26h1v1h-1zM29 26h1v1h-1zM1 27h1v1h-1zM3 27h1v1h-1zM4 27h1v1h-1zM5 27h1v1h-1zM7 27h1v1h-1zM9 27h1v1h-1zM10 27h1v1h-1zM14 27h1v1h-1zM15 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM20 27h1v1h-1zM24 27h1v1h-1zM27 27h1v1h-1zM29 27h1v1h-1zM1 28h1v1h-1zM7 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM17 28h1v1h-1zM20 28h1v1h-1zM21 28h1v1h-1zM24 28h1v1h-1zM26 28h1v1h-1zM28 28h1v1h-1zM1 29h1v1h-1zM2 29h1v1h-1zM3 29h1v1h-1zM4 29h1v1h-1zM5 29h1v1h-1zM6 29h1v1h-1zM7 29h1v1h-1zM9 29h1v1h-1zM10 29h1v1h-1zM11 29h1v1h-1zM13 29h1v1h-1zM15 29h1v1h-1zM16 29h1v1h-1zM19 29h1v1h-1zM20 29h1v1h-1zM21 29h1v1h-1zM22 29h1v1h-1zM24 29h1v1h-1zM28 29h1v1h-1z" fill="#0a1426"/></svg></div><div class="tb"><span class="on" data-t="チェックイン|入住">チェックイン</span><span>Wi-Fi</span><span data-t="コンシェルジュ|礼宾">コンシェルジュ</span></div><div class="f" data-t="90秒で自動で閉じます|90 秒后自动关闭">90秒で自動で閉じます</div></div><div class="l" data-t="お客様に向けてください|请把手机对着客人">お客様に向けてください</div></div>
-   <div class="pbar" style="z-index:21"><div>✕<small data-t="戻る|返回">戻る</small></div><div class="t">🎵 Heal the World</div><div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7M21 17v4"/></svg><small>QR</small></div><div class="pp">⏸</div><div>⏭</div></div></div>
-   <span class="tap" style="left:176px;top:604px"></span></div>
-  <!-- 7 到着 -->
-  <div class="sc" data-s="6"><div class="cine arr"><div class="lg" style="top:20%">WELCOME</div>
-   <div class="bq"><div class="c"><div class="h"><small>GUEST Wi-Fi</small><i>✕</i></div><h4>Wi-Fi</h4><div class="d">Scan to join · 扫码连接</div><div class="qb"><svg viewBox="0 0 35 35" shape-rendering="crispEdges"><path d="M1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM20 1h1v1h-1zM21 1h1v1h-1zM27 1h1v1h-1zM28 1h1v1h-1zM29 1h1v1h-1zM30 1h1v1h-1zM31 1h1v1h-1zM32 1h1v1h-1zM33 1h1v1h-1zM1 2h1v1h-1zM7 2h1v1h-1zM10 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM17 2h1v1h-1zM18 2h1v1h-1zM21 2h1v1h-1zM23 2h1v1h-1zM25 2h1v1h-1zM27 2h1v1h-1zM33 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM9 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM18 3h1v1h-1zM19 3h1v1h-1zM20 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM27 3h1v1h-1zM29 3h1v1h-1zM30 3h1v1h-1zM31 3h1v1h-1zM33 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM15 4h1v1h-1zM17 4h1v1h-1zM21 4h1v1h-1zM22 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM27 4h1v1h-1zM29 4h1v1h-1zM30 4h1v1h-1zM31 4h1v1h-1zM33 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM9 5h1v1h-1zM16 5h1v1h-1zM19 5h1v1h-1zM22 5h1v1h-1zM25 5h1v1h-1zM27 5h1v1h-1zM29 5h1v1h-1zM30 5h1v1h-1zM31 5h1v1h-1zM33 5h1v1h-1zM1 6h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM10 6h1v1h-1zM16 6h1v1h-1zM17 6h1v1h-1zM21 6h1v1h-1zM27 6h1v1h-1zM33 6h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM9 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM17 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM23 7h1v1h-1zM25 7h1v1h-1zM27 7h1v1h-1zM28 7h1v1h-1zM29 7h1v1h-1zM30 7h1v1h-1zM31 7h1v1h-1zM32 7h1v1h-1zM33 7h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM13 8h1v1h-1zM16 8h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM25 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM21 9h1v1h-1zM23 9h1v1h-1zM24 9h1v1h-1zM27 9h1v1h-1zM28 9h1v1h-1zM29 9h1v1h-1zM30 9h1v1h-1zM31 9h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM15 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM21 10h1v1h-1zM22 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM25 10h1v1h-1zM26 10h1v1h-1zM33 10h1v1h-1zM1 11h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM16 11h1v1h-1zM19 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM28 11h1v1h-1zM29 11h1v1h-1zM30 11h1v1h-1zM31 11h1v1h-1zM32 11h1v1h-1zM1 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM24 12h1v1h-1zM25 12h1v1h-1zM28 12h1v1h-1zM29 12h1v1h-1zM30 12h1v1h-1zM31 12h1v1h-1zM32 12h1v1h-1zM2 13h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1zM8 13h1v1h-1zM9 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM16 13h1v1h-1zM19 13h1v1h-1zM22 13h1v1h-1zM26 13h1v1h-1zM29 13h1v1h-1zM31 13h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM21 14h1v1h-1zM22 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM27 14h1v1h-1zM30 14h1v1h-1zM4 15h1v1h-1zM7 15h1v1h-1zM8 15h1v1h-1zM10 15h1v1h-1zM13 15h1v1h-1zM20 15h1v1h-1zM26 15h1v1h-1zM30 15h1v1h-1zM31 15h1v1h-1zM32 15h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM4 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM17 16h1v1h-1zM20 16h1v1h-1zM21 16h1v1h-1zM22 16h1v1h-1zM24 16h1v1h-1zM25 16h1v1h-1zM26 16h1v1h-1zM27 16h1v1h-1zM29 16h1v1h-1zM30 16h1v1h-1zM31 16h1v1h-1zM32 16h1v1h-1zM33 16h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1zM5 17h1v1h-1zM7 17h1v1h-1zM10 17h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM17 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM29 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM4 18h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM11 18h1v1h-1zM15 18h1v1h-1zM17 18h1v1h-1zM18 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM26 18h1v1h-1zM28 18h1v1h-1zM30 18h1v1h-1zM31 18h1v1h-1zM33 18h1v1h-1zM1 19h1v1h-1zM4 19h1v1h-1zM6 19h1v1h-1zM7 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM16 19h1v1h-1zM17 19h1v1h-1zM18 19h1v1h-1zM23 19h1v1h-1zM28 19h1v1h-1zM32 19h1v1h-1zM1 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM18 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM26 20h1v1h-1zM30 20h1v1h-1zM31 20h1v1h-1zM32 20h1v1h-1zM33 20h1v1h-1zM1 21h1v1h-1zM2 21h1v1h-1zM4 21h1v1h-1zM6 21h1v1h-1zM7 21h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM12 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM16 21h1v1h-1zM17 21h1v1h-1zM20 21h1v1h-1zM21 21h1v1h-1zM22 21h1v1h-1zM23 21h1v1h-1zM24 21h1v1h-1zM26 21h1v1h-1zM28 21h1v1h-1zM29 21h1v1h-1zM31 21h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM19 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM26 22h1v1h-1zM27 22h1v1h-1zM28 22h1v1h-1zM31 22h1v1h-1zM32 22h1v1h-1zM1 23h1v1h-1zM3 23h1v1h-1zM4 23h1v1h-1zM7 23h1v1h-1zM8 23h1v1h-1zM9 23h1v1h-1zM11 23h1v1h-1zM16 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM21 23h1v1h-1zM22 23h1v1h-1zM31 23h1v1h-1zM32 23h1v1h-1zM1 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM16 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM30 24h1v1h-1zM31 24h1v1h-1zM1 25h1v1h-1zM4 25h1v1h-1zM7 25h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM17 25h1v1h-1zM18 25h1v1h-1zM23 25h1v1h-1zM25 25h1v1h-1zM26 25h1v1h-1zM27 25h1v1h-1zM28 25h1v1h-1zM29 25h1v1h-1zM32 25h1v1h-1zM33 25h1v1h-1zM9 26h1v1h-1zM11 26h1v1h-1zM12 26h1v1h-1zM14 26h1v1h-1zM15 26h1v1h-1zM17 26h1v1h-1zM21 26h1v1h-1zM22 26h1v1h-1zM24 26h1v1h-1zM25 26h1v1h-1zM29 26h1v1h-1zM32 26h1v1h-1zM33 26h1v1h-1zM1 27h1v1h-1zM2 27h1v1h-1zM3 27h1v1h-1zM4 27h1v1h-1zM5 27h1v1h-1zM6 27h1v1h-1zM7 27h1v1h-1zM12 27h1v1h-1zM14 27h1v1h-1zM15 27h1v1h-1zM16 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM22 27h1v1h-1zM24 27h1v1h-1zM25 27h1v1h-1zM27 27h1v1h-1zM29 27h1v1h-1zM30 27h1v1h-1zM31 27h1v1h-1zM32 27h1v1h-1zM1 28h1v1h-1zM7 28h1v1h-1zM9 28h1v1h-1zM11 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM17 28h1v1h-1zM21 28h1v1h-1zM22 28h1v1h-1zM23 28h1v1h-1zM25 28h1v1h-1zM29 28h1v1h-1zM31 28h1v1h-1zM33 28h1v1h-1zM1 29h1v1h-1zM3 29h1v1h-1zM4 29h1v1h-1zM5 29h1v1h-1zM7 29h1v1h-1zM9 29h1v1h-1zM10 29h1v1h-1zM11 29h1v1h-1zM13 29h1v1h-1zM14 29h1v1h-1zM16 29h1v1h-1zM19 29h1v1h-1zM22 29h1v1h-1zM25 29h1v1h-1zM26 29h1v1h-1zM27 29h1v1h-1zM28 29h1v1h-1zM29 29h1v1h-1zM30 29h1v1h-1zM33 29h1v1h-1zM1 30h1v1h-1zM3 30h1v1h-1zM4 30h1v1h-1zM5 30h1v1h-1zM7 30h1v1h-1zM9 30h1v1h-1zM10 30h1v1h-1zM11 30h1v1h-1zM15 30h1v1h-1zM16 30h1v1h-1zM17 30h1v1h-1zM21 30h1v1h-1zM23 30h1v1h-1zM24 30h1v1h-1zM25 30h1v1h-1zM26 30h1v1h-1zM30 30h1v1h-1zM33 30h1v1h-1zM1 31h1v1h-1zM3 31h1v1h-1zM4 31h1v1h-1zM5 31h1v1h-1zM7 31h1v1h-1zM9 31h1v1h-1zM13 31h1v1h-1zM14 31h1v1h-1zM15 31h1v1h-1zM20 31h1v1h-1zM23 31h1v1h-1zM25 31h1v1h-1zM31 31h1v1h-1zM1 32h1v1h-1zM7 32h1v1h-1zM13 32h1v1h-1zM14 32h1v1h-1zM15 32h1v1h-1zM17 32h1v1h-1zM20 32h1v1h-1zM21 32h1v1h-1zM22 32h1v1h-1zM24 32h1v1h-1zM28 32h1v1h-1zM29 32h1v1h-1zM30 32h1v1h-1zM31 32h1v1h-1zM1 33h1v1h-1zM2 33h1v1h-1zM3 33h1v1h-1zM4 33h1v1h-1zM5 33h1v1h-1zM6 33h1v1h-1zM7 33h1v1h-1zM9 33h1v1h-1zM11 33h1v1h-1zM12 33h1v1h-1zM13 33h1v1h-1zM18 33h1v1h-1zM20 33h1v1h-1zM23 33h1v1h-1zM24 33h1v1h-1zM25 33h1v1h-1zM26 33h1v1h-1zM27 33h1v1h-1zM28 33h1v1h-1zM29 33h1v1h-1zM32 33h1v1h-1z" fill="#0a1426"/></svg></div><div class="tb"><span data-t="チェックイン|入住">チェックイン</span><span class="on">Wi-Fi</span><span data-t="コンシェルジュ|礼宾">コンシェルジュ</span></div><div class="f" data-t="74秒で自動で閉じます|74 秒后自动关闭">74秒で自動で閉じます</div></div><div class="l" data-t="到着しました · お客様に向けてください|已到达 · 请把手机对着客人">到着しました · お客様に向けてください</div></div></div>
-   <span class="tap" style="left:136px;top:452px"></span></div>
-  <!-- 8 終了 -->
-  <div class="sc" data-s="7"><div class="sb"><div><b>CRANE NEST</b><span>14:58</span></div></div></div>
- </div></div></div>
- <div class="info" id="info"></div>
-</div>
+<div class="top"><h1><small>DEMO</small><span id="ttl">送迎の流れ</span><span class="lg"><button data-l="ja" class="on">日本語</button><button data-l="zh">中文</button></span></h1><div class="steps" id="steps"></div></div>
+<div class="main"><div class="stage" id="stage"></div><div class="info" id="info"></div></div>
+<div class="nav"><button id="pv"></button><span class="sp" id="sp"></span><button class="nx" id="nx"></button></div>
 <script>
+/* 画面の写真: p = 縦 (390×800 の画面), l = 横 (車内画面)。tap = 押すところ [x, y, 幅, 高さ] (縦の画面の px) */
+const QRI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7M21 17v4"/></svg>';
 const S=[
- {n:["準備","准备"],t:["最初に 1 回だけ","第一次只要一次"],l:["HIROSHI DRIVE を開いて、車内の画面とこのスマホの UNIT を選びます。","打开 HIROSHI DRIVE，选好车内屏幕和这台手机的 UNIT。"],
-  dad:[["「📱 スマホだけ」を押す","按「📱 只用手机」"],["「UNIT 2（爸爸）」を押す（最初の 1 回だけ）","按「UNIT 2（爸爸）」（只在第一次）"]],
-  app:[["UNIT はスマホが覚えています。次からは選ばなくて大丈夫","手机会记住 UNIT，下次不用再选"],["ほかの人が送迎中の UNIT は押せません（送迎がぶつからない）","别人正在接送的 UNIT 按不了（不会冲突）"]]},
- {n:["出発","出发"],t:["ボタンひとつで出発","一个按钮出发"],l:["今日の送迎のカードで、迎え先を確かめてから「→ 迎えに行く」を押します。","在今天的接送卡片上确认接人地点，然后按「→ 去接人」。"],
-  dad:[["迎え先（T1 / T2 / りんくう / 日根野）を確かめる","确认接人地点（T1 / T2 / 临空 / 日根野）"],["「→ 迎えに行く」を押す","按「→ 去接人」"]],
-  app:[["便名があれば、飛行機が今どこかも見られます（📍 今どこ）","有航班号的话，可以看飞机现在在哪（📍 现在在哪）"],["このスマホの UNIT と名前が、送迎に記録されます","这台手机的 UNIT 和名字会记录到接送里"]]},
- {n:["迎えに行く","去接人"],t:["回送中（ゲストなし）","空车中（没有乘客）"],l:["迎え先に向かう間は、お父さん向けの画面です。音楽と案内の声が流れます。","去接人的路上是给爸爸看的画面。会放音乐和语音提示。"],
-  dad:[["そのまま運転するだけ","只要正常开车"],["画面の確認：チェックイン QR・Wi-Fi が ✓ になっている","确认画面：入住二维码、Wi-Fi 都是 ✓"]],
-  app:[["到着までの時間と、飛行機の着陸時間が出ます","会显示到达时间和飞机降落时间"],["お部屋（夏）は、ゲストが乗ったときに自動で準備します","房间（夏）会在客人上车时自动准备"]]},
- {n:["乗車","上车"],t:["ゲストが乗る → 自動で切り替わる","客人上车 → 自动切换"],l:["迎え先を離れると、自動で「ゲスト乗車」になります。関空は連絡橋に入ったとき、ほかは 500 m 離れたとき。","离开接人地点后，会自动变成「乘客上车」。关西机场是上联络桥时，其他地方是离开 500 米时。"],
-  dad:[["何もしなくて大丈夫","什么都不用做"],["急ぐときは「🧳 ゲスト乗車」を押してもいい","着急的话也可以按「🧳 乘客上车」"]],
-  app:[["お部屋の和風ライトとエアコンが自動で ON","房间的和风灯和空调自动打开"],["画面がゲスト用のシネマ（地図・音楽・演出）に変わります","画面变成给客人看的影院模式（地图・音乐・特效）"]]},
- {n:["走行中","行驶中"],t:["運転中は QR を出さない","开车时不显示二维码"],l:["走っている間は、地図と到着時間だけ。QR は小さく出さず、着いたら大きく出ます。","行驶中只显示地图和到达时间。二维码不会小小地显示，到达后会大大显示。"],
+ {n:["準備","准备"],img:{ja:"ja-top",zh:"zh-top"},o:"p",tap:{ja:[[234,369,142,40,1],[150,525,71,52,2]],zh:[[228,369,148,40,1],[150,506,71,52,2]]},
+  cap:["本物の画面：HIROSHI DRIVE「送迎 GO」","真实画面：HIROSHI DRIVE「接送 GO」"],
+  t:["最初に 1 回だけ選ぶ","第一次只要选一次"],l:["送迎 GO を開いたら、車内の画面を「スマホだけ」、この端末を「UNIT 2（爸爸）」にします。","打开接送 GO，车内画面选「只用手机」，这部手机选「UNIT 2（爸爸）」。"],
+  dad:[["① 「📱 スマホだけ」を押す","① 按「📱 只用手机」"],["② 「UNIT 2（爸爸）」を押す（最初の 1 回だけ）","② 按「UNIT 2（爸爸）」（只在第一次）"]],
+  app:[["UNIT はスマホが覚えるので、次からは選ばなくて大丈夫","手机会记住 UNIT，下次不用再选"],["ほかの人が送迎中の UNIT は押せません（送迎がぶつからない）","别人正在接送的 UNIT 按不了（不会冲突）"]]},
+ {n:["出発","出发"],img:{ja:"ja-card",zh:"zh-card"},o:"p",tap:{ja:[[23,314,344,75,0]],zh:[[23,314,344,75,0]]},
+  cap:["本物の画面：今日の送迎のカード（お客様の名前は見本）","真实画面：今天的接送卡片（客人名字是示例）"],
+  t:["ボタンひとつで出発","一个按钮出发"],l:["今日の送迎のカードで迎え先（T1 / T2 / りんくう / 日根野）を確かめて、大きなボタンを押します。","在今天的接送卡片上确认接客地点（T1 / T2 / 临空城 / 日根野），然后按大按钮。"],
+  dad:[["迎え先を確かめる（違っていたら押して直す）","确认接客地点（不对的话按一下改）"],["「→ 迎えに行く」を押す","按「→ 去接客」"]],
+  app:[["便名があれば「📍 今どこ」で飛行機の位置も見られます","有航班号的话，按「📍 现在在哪」能看飞机位置"],["このスマホの UNIT と名前が、送迎に記録されます","这部手机的 UNIT 和名字会记录到接送里"]]},
+ {n:["迎えに行く","去接客"],img:"mission",o:"l",bar:"dim",
+  cap:["本物の画面：迎えに行くときの出発の演出（UNIT 02）","真实画面：去接客时的出发演出（UNIT 02）"],
+  t:["出発の演出が流れる","播放出发演出"],l:["画面が車内画面に変わり、UNIT 02 の出発シーケンス（約 40 秒）が流れます。ASTRAEA が「こんにちは、キャプテン」とあいさつします。","画面切换到车内画面，播放 UNIT 02 的出发程序（约 40 秒）。ASTRAEA 会说「你好，机长」。"],
+  dad:[["そのまま運転するだけ","正常开车就好"]],
+  app:[["お客様の名前・便名・着陸時間・迎え先を表示","显示客人名字、航班、降落时间、接客地点"],["迎え先に着くまで、案内と音楽が流れます","到接客地点之前，会有提示和音乐"]]},
+ {n:["乗車","上车"],img:"map",o:"l",bar:"dim",
+  cap:["本物の画面：お客様が乗ったあとの車内画面（シネマ版）","真实画面：客人上车后的车内画面（影院版）"],
+  t:["お客様が乗る → 自動で切り替わる","客人上车 → 自动切换"],l:["迎え先を離れると、自動で「ゲスト乗車」になります。関空は連絡橋に入ったとき、ほかは迎え先を 500 m 離れたとき。","离开接客地点后，会自动变成「客人已上车」。关西机场是上连络桥时，其他地方是离开 500 米时。"],
+  dad:[["何もしなくて大丈夫","什么都不用做"],["急ぐときは、画面を ✕ で閉じて「🧳 ゲスト乗車」を押してもいい","着急的话，按 ✕ 关掉画面，再按「🧳 客人上车」"]],
+  app:[["お部屋の和風ライトとエアコンが自動で ON","房间的和风灯和空调自动打开"],["到着までの時間（分・km）と地図を表示","显示到达时间（分钟・公里）和地图"]]},
+ {n:["連絡橋","连络桥"],img:"boost",o:"l",bar:"dim",
+  cap:["本物の画面：連絡橋の BOOST の演出","真实画面：连络桥的 BOOST 演出"],
+  t:["連絡橋で BOOST の演出","连络桥上的 BOOST 演出"],l:["関空の連絡橋に入ると、車の点検 → 点火 → 巡航の演出が自動で流れます。","上关西机场连络桥后，会自动播放检查 → 点火 → 巡航的演出。"],
+  dad:[["運転に集中するだけ","专心开车就好"]],
+  app:[["本物の速さとスカイゲートブリッジの案内を表示","显示真实速度和天空之门大桥的介绍"],["渡り終えると、ASTRAEA が最後のひと言","过完桥 ASTRAEA 会说最后一句"]]},
+ {n:["走行中","行驶中"],img:"drive",o:"l",bar:"mv",
+  cap:["本物の画面：走行中に QR ボタンを押したとき","真实画面：行驶中按 QR 按钮时"],
+  t:["運転中は QR を出さない","开车时不显示二维码"],l:["走っている間は QR を出しません。下の「QR」ボタンは薄くなり、押しても「走行中は出せません」と出るだけです。","行驶中不显示二维码。下面的「QR」按钮变暗，按了也只会显示「行驶中不能显示」。"],
   dad:[["運転に集中する（スマホは触らない）","专心开车（不要碰手机）"]],
-  app:[["下の「QR」ボタンは薄くなって押せません","下面的「QR」按钮变暗，按不了"],["ゲストが ASTRAEA に頼んでも、走行中は「止まったら出せます」と出るだけ","客人叫 ASTRAEA 也只会显示「停车后可以显示」"]],
+  app:[["ASTRAEA が速さや景色を話します（字幕つき）","ASTRAEA 会说速度和风景（有字幕）"],["お客様に頼まれても、止まるまでは QR を出しません","客人要求也要等停车后才显示二维码"]],
   warn:[["走行中はスマホを見せない・渡さない","行驶中不要给客人看手机、不要递手机"]]},
- {n:["信号待ち","等红灯"],t:["止まったら QR ボタン","停车时按 QR 按钮"],l:["信号待ちなどで止まると「QR」ボタンが白くなります。押すと大きな QR が出ます。","等红灯等停车时「QR」按钮变白。按下去会显示大二维码。"],
+ {n:["信号待ち","等红灯"],img:"qr",o:"l",bar:"hl",
+  cap:["本物の画面：止まって QR ボタンを押したとき","真实画面：停车后按 QR 按钮时"],
+  t:["止まったら QR ボタン","停车时按 QR 按钮"],l:["信号待ちなどで止まると、下の「QR」ボタンが白くなります。押すと大きな QR が出ます。","等红灯等停车时，下面的「QR」按钮变白。按下去会显示大二维码。"],
   dad:[["止まったら白い「QR」ボタンを押す","停车后按白色的「QR」按钮"],["スマホをお客様に向ける","把手机对着客人"],["もう一度「QR」を押すと閉じる","再按一次「QR」就关闭"]],
-  app:[["下のボタンで チェックイン / Wi-Fi / コンシェルジュ を切り替え","用下面的按钮切换 入住 / Wi-Fi / 礼宾"],["90 秒たつと自動で閉じます","90 秒后自动关闭"]]},
- {n:["到着","到达"],t:["着いたら自動で大きな QR","到达后自动显示大二维码"],l:["Crane Nest に着いて車が止まると、自動で大きなチェックイン QR が出ます。","到达 Crane Nest 停车后，会自动显示大的入住二维码。"],
-  dad:[["車を止めて、スマホをお客様に向ける","停好车，把手机对着客人"],["チェックインが終わったら「Wi-Fi」を押して、もう一度向ける","入住扫完后按「Wi-Fi」，再对着客人"]],
-  app:[["チェックイン（パスポート登録）が最初に出ます","最先显示入住（护照登记）"],["90 秒で自動で閉じます。✕ ですぐ閉じることもできます","90 秒后自动关闭，按 ✕ 也能马上关闭"]]},
- {n:["終了","结束"],t:["送迎は自動で終わる","接送自动结束"],l:["着いて 2 分たつと、送迎は自動で終わって待機画面に戻ります。","到达 2 分钟后，接送自动结束，回到待机画面。"],
-  dad:[["何もしなくて大丈夫","什么都不用做"],["すぐ終わらせたいときは「■ 終了」","想马上结束的话按「■ 结束」"]],
-  app:[["送迎の記録（UNIT・名前・時間）は管理画面に残ります","接送记录（UNIT・名字・时间）会留在管理画面"],["次の送迎は、また「→ 迎えに行く」から","下一次接送再从「→ 去接人」开始"]]}
+  app:[["チェックイン / Wi-Fi / コンシェルジュ をタブで切り替え","用按钮切换 入住 / Wi-Fi / 礼宾"],["90 秒たつと自動で閉じます","90 秒后自动关闭"]]},
+ {n:["到着前","快到了"],img:"holo",o:"l",bar:"dim",
+  cap:["本物の画面：Crane Nest に近づいたときのホログラム","真实画面：快到 Crane Nest 时的全息"],
+  t:["お部屋のホログラム","房间全息"],l:["Crane Nest に近づくと、建物のホログラムでお客様のお部屋の場所を案内します。","快到 Crane Nest 时，用建筑全息介绍客人的房间位置。"],
+  dad:[["何もしなくて大丈夫","什么都不用做"]],
+  app:[["お部屋・階・エアコン・鍵の状態を表示","显示房间、楼层、空调和门锁状态"],["ASTRAEA がお部屋を案内します","ASTRAEA 会介绍房间"]]},
+ {n:["到着","到达"],img:"qr",o:"l",bar:"dim",
+  cap:["本物の画面：着いて止まると自動で出る QR","真实画面：到达停车后自动显示的二维码"],
+  t:["着いたら自動で大きな QR","到达后自动显示大二维码"],l:["Crane Nest に着いて車が止まると、自動で大きなチェックイン QR が出ます。","到达 Crane Nest 停车后，会自动显示大的入住二维码。"],
+  dad:[["車を止めて、スマホをお客様に向ける","停好车，把手机对着客人"],["チェックインが終わったら「Wi-Fi」を押して、もう一度向ける","扫完入住后按「Wi-Fi」，再对着客人"]],
+  app:[["チェックイン（パスポート登録）が最初に出ます","最先显示入住（护照登记）"],["90 秒で自動で閉じます。✕ ですぐ閉じることもできます","90 秒后自动关闭，按 ✕ 也能马上关"]]},
+ {n:["お部屋の案内","房间介绍"],img:"welcome",o:"l",bar:"dim",
+  cap:["本物の画面：到着画面（お部屋 秋の例）","真实画面：到达画面（以「秋」房间为例）"],
+  t:["到着画面で案内","在到达画面介绍"],l:["QR を閉じると到着画面です。ボタンを押すと、コンシェルジュ・入口の鍵・お部屋・Wi-Fi・チェックインなどが大きく出ます。","关掉二维码后是到达画面。按按钮会大大显示礼宾、入口钥匙、房间、Wi-Fi、入住等。"],
+  dad:[["必要なボタンを押して、お客様に見せる","按需要的按钮，给客人看"]],
+  app:[["照明・エアコン・Wi-Fi の準備ができていることを表示","显示照明、空调、Wi-Fi 已准备好"]]},
+ {n:["終了","结束"],img:"standby",o:"l",bar:"dim",
+  cap:["本物の画面：送迎が終わったあとの待機画面","真实画面：接送结束后的待机画面"],
+  t:["送迎は自動で終わる","接送自动结束"],l:["着いて 2 分たつと、送迎は自動で終わり、待機画面に戻ります。","到达 2 分钟后，接送自动结束，回到待机画面。"],
+  dad:[["何もしなくて大丈夫","什么都不用做"],["すぐ終わらせたいときは、✕ で画面を閉じて「■ 終了」","想马上结束的话，按 ✕ 关掉画面，再按「■ 结束」"]],
+  app:[["送迎の記録（UNIT・名前・時間）が残ります","接送记录（UNIT・名字・时间）会保存"],["次の送迎は、また「→ 迎えに行く」から","下次接送再从「→ 去接客」开始"]]}
 ];
-let L=0,cur=0;const $=i=>document.getElementById(i);
-const esc=s=>s.replace(/[<&>]/g,c=>({'<':'&lt;','&':'&amp;','>':'&gt;'}[c]));
-function steps(){ $('steps').innerHTML=S.map((s,i)=>`<button class="${i===cur?'on':''}" data-i="${i}"><i>${i+1}</i>${s.n[L]}</button>`).join(''); $('steps').querySelectorAll('button').forEach(b=>b.onclick=()=>go(+b.dataset.i)); $('steps').querySelector('.on')?.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'}); }
-function info(){ const s=S[cur],li=a=>`<ul>${a.map(x=>`<li>${esc(x[L])}</li>`).join('')}</ul>`;
- $('info').innerHTML=`<div class="no">STEP ${cur+1} / ${S.length}</div><h2>${esc(s.t[L])}</h2><p class="lead">${esc(s.l[L])}</p>
- <div class="box dad"><h3>👆 ${L?'爸爸要做的事':'お父さんがすること'}</h3>${li(s.dad)}</div>
- <div class="box app"><h3>📱 ${L?'手机会自动做的事':'アプリが自動ですること'}</h3>${li(s.app)}</div>
- ${s.warn?`<div class="box warn"><h3>⚠ ${L?'注意':'注意'}</h3>${li(s.warn)}</div>`:''}
- <div class="nav"><button id="pv" ${cur?'':'disabled'}>← ${L?'上一步':'前へ'}</button><button class="nx" id="nx" ${cur<S.length-1?'':'disabled'}>${L?'下一步':'次へ'} →</button></div>`;
- $('pv').onclick=()=>go(cur-1); $('nx').onclick=()=>go(cur+1); }
-function tr(){ document.querySelectorAll('[data-t]').forEach(e=>{const p=e.dataset.t.split('|');e.textContent=p[L]??p[0]}); }
-function go(i){ cur=Math.max(0,Math.min(S.length-1,i)); document.querySelectorAll('.sc').forEach(e=>e.classList.toggle('on',+e.dataset.s===cur)); steps(); info(); }
-document.querySelectorAll('.lg button').forEach(b=>b.onclick=()=>{L=b.dataset.l==='zh'?1:0;document.querySelectorAll('.lg button').forEach(x=>x.classList.toggle('on',x===b));document.title=L?'接送演示（给爸爸的说明）':'送迎デモ（お父さん向けの説明）';tr();go(cur)});
-document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
-go(0);
-if(/[?&]lang=zh/.test(location.search))document.querySelector('.lg button[data-l=zh]').click();
+const UI={pv:["← 前へ","← 上一步"],nx:["次へ →","下一步 →"],ttl:["送迎の流れ","接送流程"],dad:["👆 お父さんがすること","👆 爸爸要做的事"],app:["📱 アプリが自動ですること","📱 手机会自动做的事"],warn:["⚠ 注意","⚠ 注意"],
+ back:["戻る","返回"],song:["🎵 Heal the World","🎵 Heal the World"]};
+let L=/[?&]lang=zh/.test(location.search)?1:0,cur=0;const $=i=>document.getElementById(i);const LK=()=>L?"zh":"ja";
+const esc=s=>String(s).replace(/[<&>]/g,c=>({"<":"&lt;","&":"&amp;",">":"&gt;"}[c]));
+function bar(m){if(!m)return"";return `<div class="pcm ${m==="dim"?"dim":""}"><span>✕<small>${UI.back[L]}</small></span><span class="pct">${UI.song[L]}</span><span class="q ${m==="mv"?"mv":""} ${m==="hl"?"hl":""}">${QRI}<small>QR</small></span><span>⏮</span><span class="pp">⏸</span><span>⏭</span></div>`}
+function stage(){const s=S[cur],img=typeof s.img==="string"?s.img:s.img[LK()];
+ const taps=(s.tap?s.tap[LK()]:[]).map(([x,y,w,h,n])=>`<span class="tap" style="left:${x/390*100}%;top:${y/800*100}%;width:${w/390*100}%;height:${h/800*100}%">${n?`<b>${n}</b>`:""}</span>`).join("");
+ $("stage").innerHTML=`<div class="dev ${s.o}"><div class="scr"><img src="/driver/demo/${img}.webp" alt="">${taps}${s.o==="l"?bar(s.bar):""}</div></div><div class="cap">${esc(s.cap[L])}</div>`;}
+function info(){const s=S[cur],li=a=>`<ul>${a.map(x=>`<li>${esc(x[L])}</li>`).join("")}</ul>`;
+ $("info").innerHTML=`<div class="no">STEP ${cur+1} / ${S.length}</div><h2>${esc(s.t[L])}</h2><p class="lead">${esc(s.l[L])}</p>
+ <div class="box dad"><h3>${UI.dad[L]}</h3>${li(s.dad)}</div><div class="box app"><h3>${UI.app[L]}</h3>${li(s.app)}</div>${s.warn?`<div class="box warn"><h3>${UI.warn[L]}</h3>${li(s.warn)}</div>`:""}`;}
+function steps(){$("steps").innerHTML=S.map((s,i)=>`<button class="${i===cur?"on":""}" data-i="${i}"><i>${i+1}</i>${esc(s.n[L])}</button>`).join("");
+ $("steps").querySelectorAll("button").forEach(b=>b.onclick=()=>go(+b.dataset.i));const on=$("steps").querySelector(".on");if(on)on.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});}
+function go(i){cur=Math.max(0,Math.min(S.length-1,i));stage();info();steps();$("pv").disabled=!cur;$("nx").disabled=cur>=S.length-1;$("sp").textContent=`${cur+1}/${S.length}`;window.scrollTo({top:0,behavior:"smooth"});}
+function lang(l){L=l;document.querySelectorAll(".lg button").forEach(b=>b.classList.toggle("on",(b.dataset.l==="zh")===!!L));document.documentElement.lang=L?"zh-CN":"ja";
+ document.title=L?"接送演示（给爸爸的说明）":"送迎デモ（お父さんへの説明）";$("ttl").textContent=UI.ttl[L];$("pv").textContent=UI.pv[L];$("nx").textContent=UI.nx[L];go(cur);}
+document.querySelectorAll(".lg button").forEach(b=>b.onclick=()=>lang(b.dataset.l==="zh"?1:0));
+$("pv").onclick=()=>go(cur-1);$("nx").onclick=()=>go(cur+1);
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1)});
+/* 先に画像を読んでおく (場面を変えたときにすぐ出る) */
+setTimeout(()=>{["ja-top","ja-card","zh-top","zh-card","mission","map","boost","drive","qr","holo","welcome","standby"].forEach(k=>{const i=new Image();i.src=`/driver/demo/${k}.webp`})},600);
+lang(L);
 </script></body></html>
