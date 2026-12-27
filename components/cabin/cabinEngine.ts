@@ -604,12 +604,12 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const bqKind = (): BigQrK | undefined => trip?.dir === "out" ? (gInfo?.dep ? "dep" : "wifi") : undefined;
   function bqWait() { if (!bq) return; if (bqWaitT) clearInterval(bqWaitT); let n = 0; bqWaitT = setInterval(() => { n++; if (!bq || bq.on() || n > 90) { if (bqWaitT) clearInterval(bqWaitT); bqWaitT = null; return; } if (!movingNow()) { if (bqWaitT) clearInterval(bqWaitT); bqWaitT = null; if (!bq.show(bqKind())) bq.chip("QR がまだ登録されていません"); } }, 1000); }
   function bqReq(k: BigQrK) { if (!bq) return; if (movingNow()) { bq.chip("📱 QR は止まったら大きく出せます（QR ボタン）"); return; } bq.show(k); }
-  /** 着いたら: 止まったのを確かめてから、大きな QR (チェックイン → Wi-Fi)。演出・案内の間は待つ (最大 90 秒) */
+  /** 着いたら: 止まったのを確かめてから、大きな QR (コンシェルジュ → チェックイン単体 → Wi-Fi)。演出・案内の間は待つ (最大 90 秒) */
   function bqArrive(id: string, n = 0) {
     if (!bq || disposed || !trip || trip.id !== id || !arrived) return;
     if ((sp?.on() || guide.on() || toilet.on() || lock.on() || movingNow()) && n < 45) { T_(2000, () => bqArrive(id, n + 1)); return; }
     if (bq.on()) return;
-    bq.show(checkinUrl ? "ck" : "wifi", "到着しました · お客様に向けてください（チェックインのあと Wi-Fi へ）");
+    bq.show(undefined, "到着しました · お客様に向けてください（コンシェルジュでチェックイン → 鍵・Wi-Fi）");
   }
   async function qrShow(k: "key" | "room") {
     if (bq) { bqReq(k); return; }

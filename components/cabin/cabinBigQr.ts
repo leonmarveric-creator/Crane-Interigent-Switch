@@ -10,15 +10,17 @@ export type BigQrK = "ck" | "wifi" | "con" | "key" | "room" | "dep";
 export type BigQrSrc = Partial<Record<BigQrK, string | null>>;
 const IMG: BigQrK[] = ["ck", "wifi"];
 /** 一緒に出すタブ (押した QR によって、関係のあるものだけ) */
-const GROUP = (k: BigQrK): BigQrK[] => (k === "key" || k === "room" ? ["key", "room", "con"] : k === "dep" ? ["dep", "wifi"] : ["ck", "wifi", "con"]);
+/* お迎えの送迎は「コンシェルジュ」が先 (4 桁 → 自分の部屋 → そこでチェックイン・鍵・Wi-Fi)。チェックイン単体の QR は予備 */
+const GROUP = (k: BigQrK): BigQrK[] => (k === "key" || k === "room" ? ["key", "room", "con"] : k === "dep" ? ["dep", "wifi"] : ["con", "ck", "wifi"]);
 const TAB: Record<BigQrK, string> = { ck: "チェックイン", wifi: "Wi-Fi", con: "コンシェルジュ", key: "入口の鍵", room: "お部屋", dep: "旅立ちモード" };
 export interface BigQr { show(k?: BigQrK, why?: string): boolean; hide(): void; on(): boolean; chip(msg: string, ms?: number): void; dispose(): void }
 
 const SEC = 90;
+const STEPS = `<span><b>1</b>扫码 <i>Scan</i></span><span><b>2</b>手机后4位 <i>Last 4</i></span><span><b>3</b>办理入住 <i>Check-in</i></span>`;
 const T: Record<BigQrK, [string, string, string]> = {
   ck: ["CHECK-IN", "チェックイン", "カメラで読み取って、パスポートを登録<br>Passport check-in · 护照登记"],
   wifi: ["GUEST Wi-Fi", "Wi-Fi", "スキャンすると、そのままつながります<br>Scan to join · 扫码连接"],
-  con: ["CONCIERGE", "コンシェルジュ", "お部屋の鍵・照明・周辺の案内<br>Keys, lights &amp; guide · 房间钥匙与指南"],
+  con: ["CONCIERGE", "コンシェルジュ", "チェックイン・お部屋の鍵・Wi-Fi はここから<br>Check-in, keys &amp; Wi-Fi · 入住登记・钥匙・Wi-Fi"],
   key: ["ENTRANCE KEY", "エントランスの鍵", "スキャンすると、入口の鍵が開けられます<br>Entrance key · 大门钥匙"],
   room: ["ROOM", "お部屋", "スキャンすると、お部屋のページが開きます<br>Your room · 房间"],
   dep: ["TRAVEL MODE", "旅立ちモード", "スキャンすると、旅立ちモードが開きます<br>Travel mode · 旅行模式"],
@@ -38,6 +40,11 @@ const CSS = `
 #bqS .bqb img{width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain}
 #bqS .bqb::before,#bqS .bqb::after{content:"";position:absolute;width:32px;height:32px;border:4px solid #3e8fff;border-radius:10px}
 #bqS .bqb::before{left:-6px;top:-6px;border-right:0;border-bottom:0}#bqS .bqb::after{right:-6px;bottom:-6px;border-left:0;border-top:0}
+#bqS .bqs{display:flex;justify-content:center;gap:4px;margin:8px 0 0}
+#bqS .bqs span{display:flex;align-items:center;gap:4px;padding:4px 8px 4px 4px;border-radius:999px;background:#f1f5fb;font-size:11px;font-weight:700;color:#33425e;white-space:nowrap}
+#bqS .bqs b{width:16px;height:16px;border-radius:50%;background:#3e6bd1;color:#fff;display:grid;place-items:center;font-size:10px}
+#bqS .bqs i{font-style:normal;color:#8a95a8;font-weight:500;font-size:9.5px}
+@media (max-width:380px){#bqS .bqs i{display:none}}
 #bqS .bqt{display:flex;gap:6px}
 #bqS .bqt button{flex:1;height:46px;border-radius:14px;border:1px solid #dde5f1;background:#f5f8fc;color:#33425e;font-size:13.5px;font-weight:800;padding:0 4px}
 #bqS .bqt button.on{background:#0a1426;color:#fff;border-color:#0a1426}
@@ -48,7 +55,8 @@ const CSS = `
  #bqS{padding:10px 70px}
  #bqS .bqc{width:min(94vw,720px);display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto 1fr auto auto;column-gap:18px;text-align:left;padding:12px 16px}
  #bqS .bqb{grid-column:1;grid-row:1/6;width:min(80vh,330px);margin:0}
- #bqS .bqh,#bqS h2,#bqS .bqd,#bqS .bqt,#bqS .bqf{grid-column:2}
+ #bqS .bqh,#bqS h2,#bqS .bqd,#bqS .bqs,#bqS .bqt,#bqS .bqf{grid-column:2}
+ #bqS .bqs{justify-content:flex-start}
  #bqS .bqt{align-self:end}#bqS .bqf{justify-content:flex-start}#bqS .bql{display:none}}
 #bqChip{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:2147482999;max-width:92vw;padding:12px 20px;border-radius:16px;background:rgba(0,0,0,.84);border:1px solid rgba(140,190,255,.45);color:#fff;font:700 16px -apple-system,"Hiragino Sans",system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap;opacity:0;transition:opacity .35s;pointer-events:none}
 #bqChip.on{opacity:1}`;
@@ -56,7 +64,7 @@ const CSS = `
 export function createBigQr(src: () => BigQrSrc): BigQr {
   if (!document.getElementById("bqCss")) { const st = document.createElement("style"); st.id = "bqCss"; st.textContent = CSS; document.head.appendChild(st); }
   const el = document.createElement("div"); el.id = "bqS";
-  el.innerHTML = `<div class="bqc"><div class="bqh"><small></small><button aria-label="close">✕</button></div><h2></h2><div class="bqd"></div>
+  el.innerHTML = `<div class="bqc"><div class="bqh"><small></small><button aria-label="close">✕</button></div><h2></h2><div class="bqd"></div><div class="bqs" hidden></div>
 <div class="bqb"><img alt="QR"></div><div class="bqt"></div>
 <div class="bqf"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#e3e9f3" stroke-width="4"/><circle class="rg" cx="18" cy="18" r="15" fill="none" stroke="#3e8fff" stroke-width="4" stroke-dasharray="94.2" stroke-linecap="round"/></svg><span></span></div></div><div class="bql"></div>`;
   const chipEl = document.createElement("div"); chipEl.id = "bqChip";
@@ -79,12 +87,14 @@ export function createBigQr(src: () => BigQrSrc): BigQr {
   async function pick(k: BigQrK) {
     cur = k; left = SEC; tick(); tabs();
     q<HTMLElement>(".bqh small").textContent = T[k][0]; q<HTMLElement>("h2").textContent = T[k][1]; q<HTMLElement>(".bqd").innerHTML = T[k][2];
+    /* コンシェルジュ: お客様がすること 3 つ (読む → 電話番号の下 4 桁 → チェックイン) */
+    const st = q<HTMLElement>(".bqs"); st.hidden = k !== "con"; st.innerHTML = k === "con" ? STEPS : "";
     const u = await img(k); if (cur !== k) return;
     const im = q<HTMLImageElement>(".bqb img"); if (u) im.src = u; else im.removeAttribute("src");
   }
   function hide() { open = false; el.classList.remove("on"); if (iv) { clearInterval(iv); iv = null; } }
   function show(k?: BigQrK, why?: string) {
-    const s = src(); const k2: BigQrK | null = k && s[k] ? k : (["ck", "wifi", "con"] as BigQrK[]).find((x) => s[x]) ?? null;
+    const s = src(); const k2: BigQrK | null = k && s[k] ? k : (["con", "ck", "wifi"] as BigQrK[]).find((x) => s[x]) ?? null;
     if (!k2) return false;
     grp = GROUP(k2);
     q<HTMLElement>(".bql").textContent = why || "お父さんのスマホをお客様に向けてください";
