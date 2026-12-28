@@ -791,8 +791,7 @@ body:has(.drv) { margin:0; background:#04070d; }
 .pcabF .pcm .pcq{background:linear-gradient(135deg,#fff,#d9ecff);color:#06204a;border:0;box-shadow:0 0 16px rgba(150,210,255,.45);font-weight:800}
 .pcabF .pcm .pcq svg{width:22px;height:22px}
 .pcabF .pcm .pcq small{color:#06204a;font-weight:800}
-.pcabF .pcm .pcq.mv{background:#0d1a2e;color:#6f86a6;box-shadow:none;border:1px solid rgba(120,200,255,.2)}
-.pcabF .pcm .pcq.mv small{color:#6f86a6}
+/* 走行中も QR ボタンは押せる (暗くしない: 以前の .pcq.mv の暗い見た目はやめた) */
 @media (max-width:400px){.pcabF .pcm{gap:4px;padding:5px}.pcabF .pcm>button{min-width:44px;padding:0 6px}}
 .pcabF .pcm .pct span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pcabF .pcl{position:absolute;bottom:calc(100% + 8px);left:0;right:0;max-height:min(60vh,380px);overflow:auto;padding:8px;border-radius:16px;background:rgba(6,14,28,.96);border:1px solid rgba(120,200,255,.35);display:flex;flex-direction:column;gap:6px}
