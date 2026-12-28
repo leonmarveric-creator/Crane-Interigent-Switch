@@ -476,6 +476,7 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
   /* ---------- 3 秒ごとに「送迎は始まった？」 ---------- */
   const poll = useCallback(async () => {
     if (!dev) return;
+    if ((window as any).__CAB_ENDRCY) return; // 送迎の終わりに作り直しを頼んだところ: 古い画面で回送の画面を作らない (新しい画面が作る)
     const g = gps.current.has === null ? "" : gps.current.has ? "&gps=1" : "&gps=0";
     try {
       const r = await fetch(PHONE ? `/api/cabin/state?np=${trackRef.current?.id ?? ""}${phoneId() ? `&ph=${phoneId()}` : ""}` : `/api/cabin/state?d=${dev.id}${g}&np=${trackRef.current?.id ?? ""}`, { cache: "no-store" });
@@ -622,7 +623,18 @@ export default function CabinApp({ rooms }: { rooms: CabinRoom[] }) {
     // お見送りの到着のあとは、終わりにせず「帰り道 (回送)」へ (SQL がまだなら今までどおり終わり)
     if (!force && !id.startsWith("demo") && tripRef.current?.id === id && tripRef.current.dir === "out") {
       const r = await fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "deadhead", trip: id }) }).then((x) => x.json()).catch(() => null);
-      if (r?.ok) { rtKick(CABIN_CH); eng.current?.stop(); void poll(); return; }
+      if (r?.ok) {
+        rtKick(CABIN_CH); eng.current?.stop();
+        // 📱 スマホだけ: 3D の演出を出したあとの車内画面は、回送の画面にその場で切り替えず、ここで作り直してから回送へ
+        //   (12/29 りんくう: 到着から約 50 秒、回送に切り替わるところで iPhone が画面ごと落ちた。ゲストは降りたあとなので「同期中」の幕が出ても困らない)
+        const W = window as any;
+        if (PHONE && W.__CAB_LITE && window.parent !== window && (Number(W.__CAB_FXN) || 0) > 0) {
+          W.__CAB_ENDRCY = 1; fxLogNote(`recycle end${LOWMEM ? " lm" : ""}`); toParent({ recycle: 1 });
+          setTimeout(() => { if (W.__CAB_ENDRCY) { W.__CAB_ENDRCY = 0; void poll(); } }, 8000); // 作り直されなかったときは、今までどおりこの画面で回送へ
+          return;
+        }
+        void poll(); return;
+      }
     }
     dhRef.current?.hide();
     if (!id.startsWith("demo")) await fetch("/api/cabin/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "end", trip: id }) }).then(() => rtKick(CABIN_CH)).catch(() => {});
