@@ -599,11 +599,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   const bq = PHQ ? createBigQr(() => { const q = qrLinks(), out = trip?.dir === "out";
     return { ck: out ? null : checkinUrl || null, wifi: wifiImg, con: out ? null : q.con, key: q.key, room: q.room, dep: out && gInfo?.dep ? new URL(gInfo.dep, location.origin).toString() : null }; }) : null;
   const movingNow = () => !!lastFeed && Date.now() - lastFeed.t < 6000 && (kmhNow ?? 0) > 8;
-  /* 走行中に QR ボタン → 止まったら自動で出す (90 秒まで待つ) */
-  let bqWaitT: ReturnType<typeof setInterval> | null = null;
   const bqKind = (): BigQrK | undefined => trip?.dir === "out" ? (gInfo?.dep ? "dep" : "wifi") : undefined;
-  function bqWait() { if (!bq) return; if (bqWaitT) clearInterval(bqWaitT); let n = 0; bqWaitT = setInterval(() => { n++; if (!bq || bq.on() || n > 90) { if (bqWaitT) clearInterval(bqWaitT); bqWaitT = null; return; } if (!movingNow()) { if (bqWaitT) clearInterval(bqWaitT); bqWaitT = null; if (!bq.show(bqKind())) bq.chip("QR がまだ登録されていません"); } }, 1000); }
-  function bqReq(k: BigQrK) { if (!bq) return; if (movingNow()) { bq.chip("📱 QR は止まったら大きく出せます（QR ボタン）"); return; } bq.show(k); }
+  function bqReq(k: BigQrK) { if (!bq) return; bq.show(k); } // 走行中でも出す (GPS の遅れで止まっていても「走行中」と判定されることがあるため)
   /** 着いたら: 止まったのを確かめてから、大きな QR (コンシェルジュ → チェックイン単体 → Wi-Fi)。演出・案内の間は待つ (最大 90 秒) */
   function bqArrive(id: string, n = 0) {
     if (!bq || disposed || !trip || trip.id !== id || !arrived) return;
@@ -1604,7 +1601,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     },
     bigQr: () => {
       if (!bq) return; if (bq.on()) { bq.hide(); return; }
-      if (trip && movingNow()) { bq.chip("🚗 走行中 · 止まったら自動で QR を出します", 8000); bqWait(); return; }
+      // 走りながらでも出す (GPS が少し遅れて、止まったときに「走行中」のままになることがあるため)
       if (!bq.show(bqKind())) bq.chip("QR がまだ登録されていません（チェックイン・Wi-Fi）", 6000);
     },
     moving: () => movingNow(),
