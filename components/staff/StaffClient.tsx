@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Home, ClipboardList, CalendarDays, Sparkles, DoorOpen, Lock, Loader2, Check, Copy, Clock, LogOut,
-  Sunrise, Sunset, Undo2, AlertTriangle, X, KeyRound, BedDouble, ArrowRight, Lightbulb, LightbulbOff, PowerOff, RefreshCw, Heart, Award, ScanFace, Trash2, NotebookPen, MessageCircle, Pencil, ShoppingCart, Share2, ListChecks, Plus, MoonStar, ChevronDown,
+  Sunrise, Sunset, Undo2, AlertTriangle, X, KeyRound, BedDouble, ArrowRight, Lightbulb, LightbulbOff, PowerOff, RefreshCw, Heart, Link2, Award, ScanFace, Trash2, NotebookPen, MessageCircle, Pencil, ShoppingCart, Share2, ListChecks, Plus, MoonStar, ChevronDown,
 } from "lucide-react";
 import {
   roomState, effIn, effOut, jstDay, jstTime, addDays, weekPlan, guestMessage, todayCleaning, roomIcon, roomKanji, achievements, linenPlan, DEFAULT_GUESTS,
@@ -77,7 +77,7 @@ const S = {
     newBadge: "拿到新徽章了！", newBadgeBody: (n: number) => `今年已经清扫了 ${n} 间，太厉害了！`, great: "太好了！",
     shopTitle: "需要买的东西", shopPh: "其他东西…", add: "添加", shopEmpty: "现在没有要买的东西 👍", shopSend: "发给家人", shopSent: "已复制，可以粘贴发送",
     shopMsg: (items: string) => `【需要买的东西】\n${items}`, clearBought: "删除已买的",
-    codesTitle: "密码一览", codesHint: "点「复制」就能粘贴发给客人", codesEntrance: "大门", codesRooms: "房间", codeNone: "未设置", codeEdit: "修改",
+    linkTitle: "房间链接 · Airbnb", linkHint: "选客人的语言，点「复制」再粘贴发给客人", copyAll: "全部复制", codesTitle: "密码一览", codesHint: "点「复制」就能粘贴发给客人", codesEntrance: "大门", codesRooms: "房间", codeNone: "未设置", codeEdit: "修改",
     codeSave: "保存", codeCancel: "取消", codeSaved: "已保存 ✓", codesMissing: "还需要在 Supabase 执行 migration_room_codes.sql（才能保存房间密码）", codeNote: "修改大门密码后，客人钥匙页面上的密码也会一起改变",
     tplTitle: "发给客人的消息", tplHint: "选客人的语言，点「复制」再粘贴到 Airbnb 或 LINE", tplLang: "客人的语言", copy: "复制", send: "发送", copiedShort: "已复制",
     weather: "今天的天气", tip: (code: number, max: number, min: number, rain: number) => weatherTip("zh", code, max, min, rain),
@@ -129,7 +129,7 @@ const S = {
     newBadge: "新しいバッジをもらいました！", newBadgeBody: (n: number) => `今年はもう ${n} 部屋きれいにしました。すごい！`, great: "やったね！",
     shopTitle: "買うものリスト", shopPh: "ほかのもの…", add: "追加", shopEmpty: "いま買うものはありません 👍", shopSend: "家族に送る", shopSent: "コピーしました。貼り付けて送ってね",
     shopMsg: (items: string) => `【買うものリスト】\n${items}`, clearBought: "買ったものを消す",
-    codesTitle: "暗証番号の一覧", codesHint: "「コピー」を押して、ゲストへのメッセージに貼り付け", codesEntrance: "エントランス", codesRooms: "お部屋", codeNone: "未設定", codeEdit: "変更",
+    linkTitle: "お部屋のリンク (Airbnb)", linkHint: "ゲストの言語を選んで「コピー」→ メッセージに貼り付け", copyAll: "まとめてコピー", codesTitle: "暗証番号の一覧", codesHint: "「コピー」を押して、ゲストへのメッセージに貼り付け", codesEntrance: "エントランス", codesRooms: "お部屋", codeNone: "未設定", codeEdit: "変更",
     codeSave: "保存", codeCancel: "やめる", codeSaved: "保存しました ✓", codesMissing: "Supabase で migration_room_codes.sql の実行が必要です（お部屋の番号を保存するため）", codeNote: "エントランスの番号を変えると、ゲストの鍵画面に出る番号も変わります",
     tplTitle: "ゲストへのメッセージ", tplHint: "ゲストの言語を選んで「コピー」→ Airbnb や LINE に貼り付け", tplLang: "ゲストの言語", copy: "コピー", send: "送る", copiedShort: "コピー済み",
     weather: "今日の天気", tip: (code: number, max: number, min: number, rain: number) => weatherTip("ja", code, max, min, rain),
@@ -1249,6 +1249,7 @@ function MemoTab({ t, lang, rooms, entranceCodes, roomCodes }: {
   return (
     <div className="space-y-4 pt-5">
       <CodesCard t={t} rooms={rooms} entranceCodes={entranceCodes} roomCodes={roomCodes} />
+      <RoomLinksCard t={t} />
       <GuestTemplates t={t} lang={lang} />
       <section className={`${card} p-4`}>
         <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingCart className="h-5 w-5 text-[#e0a526]" /> {t.shopTitle}</h2>
@@ -1394,6 +1395,57 @@ function CodeRow({ t, label, code, onSave, note }: {
       )}
       {msg && <p className={`mt-1 text-sm font-semibold ${msg.ok ? "text-[#2f8a57]" : "text-[#b8372d]"}`}>{msg.text}</p>}
     </li>
+  );
+}
+
+/* Airbnb のお部屋のリンク (コピーして客人に送る)。客人の言語で Airbnb のページの言語を変える */
+const AIRBNB_ROOMS: { k: string; zh: string; ja: string; id: string; c: string }[] = [
+  { k: "春", zh: "春 · Haru", ja: "春 · はる", id: "1461512156364377375", c: "#e8879a" },
+  { k: "夏", zh: "夏 · Natsu", ja: "夏 · なつ", id: "1460669564523923799", c: "#3b9bd8" },
+  { k: "秋", zh: "秋 · Aki", ja: "秋 · あき", id: "1535922605784828241", c: "#d9822b" },
+  { k: "冬", zh: "冬 · Fuyu", ja: "冬 · ふゆ", id: "1460760787498173006", c: "#6b7fa8" },
+];
+const AIRBNB_HOST: Record<GuestLang, string> = { zh: "zh.airbnb.com", en: "www.airbnb.com", ja: "www.airbnb.jp", ko: "ko.airbnb.com" };
+function RoomLinksCard({ t }: { t: ST }) {
+  const [gl, setGl] = useState<GuestLang>("zh");
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => { const v = readLS<GuestLang | null>("staffLinkLang", null); if (v) setGl(v); }, []);
+  const pick = (v: GuestLang) => { setGl(v); writeLS("staffLinkLang", v); };
+  const url = (id: string) => `https://${AIRBNB_HOST[gl]}/rooms/${id}`;
+  const copy = async (key: string, text: string) => {
+    try { await navigator.clipboard.writeText(text); setCopied(key); vibrate([15]); setTimeout(() => setCopied(null), 2000); } catch { /* noop */ }
+  };
+  const all = AIRBNB_ROOMS.map((r) => `${r.k} ${url(r.id)}`).join("\n");
+  return (
+    <section className={`${card} p-4`}>
+      <h2 className="flex items-center gap-2 text-lg font-bold"><Link2 className="h-5 w-5 text-[#e8879a]" /> {t.linkTitle}</h2>
+      <p className="mt-1 text-sm text-[#7a6d5c]">{t.linkHint}</p>
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        {GUEST_LANGS.map((g) => (
+          <button key={g.k} onClick={() => pick(g.k)}
+            className={`rounded-xl py-2 text-[15px] font-bold ${gl === g.k ? "bg-[#3b7dd8] text-white" : "bg-[#f6efe2] text-[#3b3228]"}`}>{g.label}</button>
+        ))}
+      </div>
+      <ul className="mt-2 divide-y divide-[#f0e7d8]">
+        {AIRBNB_ROOMS.map((r) => (
+          <li key={r.id} className="flex items-center gap-3 py-2.5">
+            <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl text-[22px] font-bold text-white" style={{ background: r.c }}>{r.k}</span>
+            <a href={url(r.id)} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
+              <span className="block text-[17px] font-bold text-[#3b3228]">{t.copy === "复制" ? r.zh : r.ja}</span>
+              <span className="block truncate text-xs text-[#a2968a]">{AIRBNB_HOST[gl]}/rooms/{r.id.slice(0, 6)}…</span>
+            </a>
+            <button onClick={() => copy(r.id, url(r.id))}
+              className={`flex flex-none items-center gap-1 rounded-xl px-4 py-2.5 text-[15px] font-bold ${copied === r.id ? "bg-[#2f8a57] text-white" : "bg-[#3b7dd8] text-white"}`}>
+              {copied === r.id ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied === r.id ? t.copiedShort : t.copy}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button onClick={() => copy("all", all)}
+        className={`mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[15px] font-bold ${copied === "all" ? "bg-[#2f8a57] text-white" : "bg-[#f6efe2] text-[#3b3228]"}`}>
+        {copied === "all" ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />} {copied === "all" ? t.copiedShort : t.copyAll}
+      </button>
+    </section>
   );
 }
 
