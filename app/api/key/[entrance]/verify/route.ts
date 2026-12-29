@@ -1,3 +1,4 @@
+import { guestJourneyFor } from "@/lib/guestJourney";
 import { NextRequest, NextResponse } from "next/server";
 import { holoRoomOf, holo2RoomOf, introName, INTRO2_PAGE } from "@/lib/cabinHolo";
 import { toCabinRoom } from "@/lib/cabinData";
@@ -98,7 +99,10 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
   const h2 = !hk && room ? holo2RoomOf(room) : null;
   const iname = introName(name || r.guest_name || r.entrance_name);
   const intro = hk ? { room: hk, name: iname } : h2 ? { room: h2, name: iname, page: INTRO2_PAGE } : null;
-  const res = NextResponse.json({ ok: true, intro });
+  // パスポート登録が済んでいれば、名前と国 (4 桁が合った本人にだけ。丸窓の旅に使う)
+  const cr = room ? toCabinRoom(room) : null;
+  const guest = cr ? await guestJourneyFor(String(r.id), { kanji: cr.kanji, en: cr.en }) : null;
+  const res = NextResponse.json({ ok: true, intro, guest });
   const cookieBase = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
   res.cookies.set(entranceCookieName(entrance.slug), signScopedSession(ENTRANCE_SCOPE, r.id, keyExp), {
     ...cookieBase, expires: new Date(keyExp),
