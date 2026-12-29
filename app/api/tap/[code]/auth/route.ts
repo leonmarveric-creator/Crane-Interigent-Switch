@@ -1,3 +1,4 @@
+import { guestJourneyFor } from "@/lib/guestJourney";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { signSession, roomCookieName, signScopedSession } from "@/lib/roomSession";
@@ -76,5 +77,7 @@ export async function POST(req: NextRequest, { params }: { params: { code: strin
   await logEntrance({ entrance_id: ent.id, room_id: own.id, reservation_id: r.id, guest_name: name || null, action: "tap_verify", success: true });
   const devs = await listDevices(String(r.id));
   const count = devs ? devs.length : 0;
-  return res({ ok: true, fresh: signFresh(String(r.id)), full: count >= MAX_DEVICES, count, max: MAX_DEVICES });
+  const oc = toCabinRoom(own);
+  const guest = await guestJourneyFor(String(r.id), { kanji: oc.kanji, en: oc.en });
+  return res({ ok: true, fresh: signFresh(String(r.id)), full: count >= MAX_DEVICES, count, max: MAX_DEVICES, guest });
 }
