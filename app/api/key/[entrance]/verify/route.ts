@@ -9,20 +9,12 @@ import {
 } from "@/lib/smartkey";
 import { pickReservation, effectiveRoomId, VERIFY_EARLY_MS, SESSION_GRACE_MS } from "@/lib/smartkeyLogic";
 import { withEffectiveTimes, STAY_SHIFT_WINDOW_MS, isMissingColumn } from "@/lib/stayTimes";
+import { pinKeys, pinLocked, pinFail, pinOk, withVid, PIN_WINDOW_MIN } from "@/lib/pinGuard";
 import { signFresh, listDevices, MAX_DEVICES, verifyDevice, deviceCookieName, deviceActive } from "@/lib/roomDeviceKeys";
 
 export const runtime = "nodejs";
 
-// ブルートフォース対策 (pin_attempts を流用)
-//  - 同じ端末(IP): 10分で6回失敗 → 一時ロック
-//  - エントランス全体: 10分で40回失敗 → 一時ロック (分散攻撃対策)
-const WINDOW_MIN = 10;
-const MAX_FAILS_IP = 6;
-const MAX_FAILS_ENTRANCE = 40;
-
-function clientIp(req: NextRequest): string {
-  return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
-}
+// 4 桁の間違い対策は lib/pinGuard.ts (間違えたスマホだけロック・建物全体はロックしない)
 
 /**
  * エントランスの本人確認。電話番号の下4桁(= 予約の unlock_pin)を照合し、
@@ -32,7 +24,7 @@ function clientIp(req: NextRequest): string {
  * POST /api/key/[entrance]/verify   body: { digits, name? }
  */
 export async function POST(req: NextRequest, { params }: { params: { entrance: string } }) {
-  const body = (await req.json().catch(() => ({}))) as { name?: string; digits?: string };
+  const body = (await req.json().catch(() => ({}))) as { name?: string; digits?: string; any?: boolean };
   const name = String(body.name ?? "").trim().slice(0, 60);
   const digits = String(body.digits ?? "").replace(/\D/g, "").slice(0, 6);
   if (digits.length < 4) {
@@ -42,18 +34,16 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
   const entrance = await getEntranceBySlug(params.entrance);
   if (!entrance) return NextResponse.json({ ok: false, error: "NO_ENTRANCE" }, { status: 404 });
 
-  const ipKey = `entrance:${entrance.slug}:${clientIp(req)}`;
-  const allKey = `entrance:${entrance.slug}`;
-  const since = new Date(Date.now() - WINDOW_MIN * 60000).toISOString();
-  const [{ count: ipFails }, { count: allFails }] = await Promise.all([
-    supabaseAdmin.from("pin_attempts").select("id", { count: "exact", head: true }).eq("room_slug", ipKey).gte("created_at", since),
-    supabaseAdmin.from("pin_attempts").select("id", { count: "exact", head: true }).like("room_slug", `${allKey}:%`).gte("created_at", since),
-  ]);
-  if ((ipFails ?? 0) >= MAX_FAILS_IP || (allFails ?? 0) >= MAX_FAILS_ENTRANCE) {
-    return NextResponse.json({ ok: false, error: "LOCKED", retryAfterMin: WINDOW_MIN }, { status: 429 });
-  }
+  const pk = pinKeys(req, `entrance:${entrance.slug}`);
+  if (await pinLocked(pk)) return withVid(NextResponse.json({ ok: false, error: "LOCKED", retryAfterMin: PIN_WINDOW_MIN }, { status: 429 }), pk);
 
-  const rooms = await getBuildingRooms(entrance.building);
+  // 共用のページ (ロビー・車の中のカード) は any: どちらの棟の予約でも探す (1 回の問い合わせで。失敗の数え方は今までと同じ)
+  let ents: any[] = [entrance];
+  if (body.any === true) {
+    const { data: es } = await supabaseAdmin.from("entrances").select("*").eq("is_active", true);
+    for (const e of (es ?? []) as any[]) if (!ents.some((x) => x.slug === e.slug)) ents.push(e);
+  }
+  const rooms = (await Promise.all(Array.from(new Set(ents.map((e) => e.building))).map((b) => getBuildingRooms(b)))).flat();
   const roomIds = rooms.map((r) => r.id);
   const now = Date.now();
 
@@ -77,20 +67,22 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
 
   const picked = pickReservation(candidates, { name, digits }, roomIds, now);
   if (!picked.ok) {
-    if (picked.error === "BAD_CODE") await supabaseAdmin.from("pin_attempts").insert({ room_slug: ipKey });
+    if (picked.error === "BAD_CODE") await pinFail(pk, String(entrance.display_name || entrance.slug));
     await logEntrance({ entrance_id: entrance.id, guest_name: name || null, action: "verify_fail", success: false });
     // 名前なしで決められない → 画面で名前を聞く (名前を入れても決まらなければサポートへ)
-    return NextResponse.json({ ok: false, error: picked.error, needName: picked.error === "AMBIGUOUS" && !name }, { status: picked.error === "AMBIGUOUS" ? 409 : 401 });
+    return withVid(NextResponse.json({ ok: false, error: picked.error, needName: picked.error === "AMBIGUOUS" && !name }, { status: picked.error === "AMBIGUOUS" ? 409 : 401 }), pk);
   }
 
   const r = picked.reservation;
   const room = rooms.find((x) => x.id === effectiveRoomId(r));
-  await supabaseAdmin.from("pin_attempts").delete().eq("room_slug", ipKey);
+  // 見つかった予約の棟のエントランス (any のときは鶴屋 2 のこともある)。鍵の Cookie もそちらに出す
+  const ent = (room && ents.find((e) => e.building === room.building)) || entrance;
+  await pinOk(pk);
   // 名前を入力したとき (4桁が重なったとき) だけ保存する
   await supabaseAdmin.from("reservations")
     .update(name ? { entrance_name: name, entrance_verified_at: new Date().toISOString() } : { entrance_verified_at: new Date().toISOString() })
     .eq("id", r.id);
-  await logEntrance({ entrance_id: entrance.id, room_id: room?.id ?? null, reservation_id: r.id, guest_name: name || r.guest_name || r.entrance_name || null, action: "verify", success: true });
+  await logEntrance({ entrance_id: ent.id, room_id: room?.id ?? null, reservation_id: r.id, guest_name: name || r.guest_name || r.entrance_name || null, action: "verify", success: true });
 
   const checkOut = new Date(r.check_out).getTime();
   const keyExp = checkOut + SESSION_GRACE_MS;
@@ -116,9 +108,9 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
       }
     } catch { reg = null; }
   }
-  const res = NextResponse.json({ ok: true, intro, guest, reg });
+  const res = withVid(NextResponse.json({ ok: true, intro, guest, reg }), pk);
   const cookieBase = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
-  res.cookies.set(entranceCookieName(entrance.slug), signScopedSession(ENTRANCE_SCOPE, r.id, keyExp), {
+  res.cookies.set(entranceCookieName(ent.slug), signScopedSession(ENTRANCE_SCOPE, r.id, keyExp), {
     ...cookieBase, expires: new Date(keyExp),
   });
   // 部屋の操作パネル(/room/[slug])も PIN 入力なしで開けるよう、同じ予約の部屋セッションも発行
