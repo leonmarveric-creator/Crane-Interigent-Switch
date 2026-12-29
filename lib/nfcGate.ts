@@ -194,15 +194,21 @@ function regOffer(g){return new Promise(done=>{const t=RT[L]||RT.en,o=document.c
   try{const r=await fetch("/api/tap/"+encodeURIComponent(g.code)+"/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fresh:g.fresh,mode:"device"})});const j=await r.json().catch(()=>null);ok=!!(r.ok&&j&&j.ok&&j.registered!==false)}catch(e){}
   if(!ok){q(".cp").textContent=t.rp;q(".rk-er").textContent=t.ng;q("#rk0").disabled=false;q("#rk0 span").textContent=t.r0;return}
   o.classList.add("rk-ok");q(".ct").textContent=t.ok;q(".cp").textContent=t.oks;q("#rk1").style.display="none";q("#rk0").style.display="none";end(2600)}})}
+/* 同じ 4 桁で部屋が複数 (同じ人が 2 部屋予約など): このスマホで使うお部屋を選んでもらう */
+const RM={ja:"ご予約が複数のお部屋にあります。このスマホで使うお部屋を選んでください。",en:"Your booking has more than one room. Choose the room for this phone.",zh:"您的预订有多个房间，请选择这部手机要用的房间。",ko:"예약하신 객실이 여러 개입니다. 이 휴대폰으로 사용할 객실을 선택해 주세요."};
+function showRooms(rs){let box=$("rpick");if(!box){box=document.createElement("div");box.id="rpick";box.style.cssText="margin-top:14px;text-align:center";$("go").parentNode.insertBefore(box,$("go"))}
+ $("er").textContent="";box.innerHTML='<p style="font-size:13px;color:#7a6c5b;line-height:1.7;margin:0 0 10px"></p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"></div>';box.querySelector("p").textContent=RM[L]||RM.en;
+ const row=box.querySelector("div");rs.forEach(x=>{const b=document.createElement("button");b.type="button";b.style.cssText="min-width:86px;height:86px;border:1px solid rgba(184,146,79,.7);background:#fffdf8;font:inherit;font-family:'Hiragino Mincho ProN','Noto Serif JP','Noto Serif SC',serif;font-size:38px;font-weight:700;color:#1d1814;box-shadow:inset 0 0 0 4px #fffdf8,inset 0 0 0 4.6px rgba(184,146,79,.35)";b.textContent=String(x.k||"").slice(0,4);b.onclick=()=>{window.__room=x.code;row.querySelectorAll("button").forEach(z=>{z.disabled=true;z.style.opacity=z===b?"1":".4"});send()};row.appendChild(b)})}
 async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)return;busy=true;$("go").disabled=true;$("er").textContent="";
  const name=$("nm").value.trim();let r=null,j=null;
  /* 共用のページ (ロビー・車の中のカード) は any: 鶴屋でも鶴屋 2 でも探す (サーバーで 1 回に) */
- if(A.entranceSlug){try{r=await fetch("/api/key/"+encodeURIComponent(A.entranceSlug)+"/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({digits:pin,name,any:!!(A.alt&&A.alt.length)})});j=await r.json().catch(()=>null)}catch(e){}}
+ if(A.entranceSlug){try{r=await fetch("/api/key/"+encodeURIComponent(A.entranceSlug)+"/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({digits:pin,name,any:!!(A.alt&&A.alt.length),room:window.__room||undefined})});j=await r.json().catch(()=>null)}catch(e){}}
  else{try{r=await fetch("/api/room/"+encodeURIComponent(A.roomSlug||"")+"/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,name})});j=await r.json().catch(()=>null)}catch(e){}}
  if(r&&r.ok&&j&&j.ok){window.__pin.blur();window.__pin.ok();$("go").classList.add("ok");$("go").disabled=false;$("gt").textContent=t.ok;await new Promise(z=>setTimeout(z,900));const jy=j.guest&&window.__w2gate?await window.__w2gate(j.guest):false;if(!jy)await intro(j.intro);if(j.reg&&!j.reg.full)await regOffer(j.reg);location.reload();return}
  busy=false;$("go").disabled=false;
  if(!r){$("er").textContent=t.net;return}
  if(r.status===429){$("er").textContent=t.lock.replace("{M}",(j&&j.retryAfterMin)||10);return}
+ if(j&&j.needRoom&&j.rooms&&j.rooms.length>1){showRooms(j.rooms);return}
  if(r.status===409||(j&&j.needName)){$("nm").classList.add("on");$("er").textContent=t.need;$("nm").focus();return}
  if(r.status===403||r.status===404){$("er").textContent=t.no;return}
  $("er").textContent=t.bad;window.__pin.bad();window.__pin.clear();window.__pin.focus()}

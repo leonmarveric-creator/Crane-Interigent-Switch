@@ -54,10 +54,10 @@ export const effectiveRoomId = (r: Pick<CandidateReservation, "room_id" | "assig
  */
 export function pickReservation(
   candidates: CandidateReservation[],
-  input: { name: string; digits: string },
+  input: { name: string; digits: string; roomId?: string | null },
   buildingRoomIds: string[],
   nowMs: number
-): { ok: true; reservation: CandidateReservation } | { ok: false; error: "BAD_CODE" | "AMBIGUOUS" } {
+): { ok: true; reservation: CandidateReservation } | { ok: false; error: "BAD_CODE" | "AMBIGUOUS"; roomIds?: string[] } {
   const digits = input.digits.replace(/\D/g, "");
   const inBuilding = new Set(buildingRoomIds);
   const hits = candidates.filter((r) =>
@@ -69,6 +69,11 @@ export function pickReservation(
   );
   if (hits.length === 0) return { ok: false, error: "BAD_CODE" };
   if (hits.length === 1) return { ok: true, reservation: hits[0] };
+  // 同じ 4 桁で部屋が複数 (同じ人が 2 部屋予約など): 選んだ部屋 (またはタッチしたシールの部屋) があればそれ
+  if (input.roomId) {
+    const inRoom = hits.filter((r) => effectiveRoomId(r) === input.roomId);
+    if (inRoom.length) return { ok: true, reservation: inRoom.find((r) => new Date(r.check_in).getTime() <= nowMs) ?? inRoom[0] };
+  }
 
   const byName = hits.filter((r) => nameMatches(input.name, r.guest_name) || nameMatches(input.name, r.entrance_name));
   if (byName.length === 1) return { ok: true, reservation: byName[0] };
@@ -77,7 +82,7 @@ export function pickReservation(
   const staying = hits.filter((r) => new Date(r.check_in).getTime() <= nowMs);
   const rooms = new Set(hits.map(effectiveRoomId));
   if (rooms.size === 1) return { ok: true, reservation: (staying[0] ?? hits[0]) };
-  return { ok: false, error: "AMBIGUOUS" };
+  return { ok: false, error: "AMBIGUOUS", roomIds: Array.from(rooms) };
 }
 
 /** 画面の状態 (予約の期間と現在時刻から)。 */
