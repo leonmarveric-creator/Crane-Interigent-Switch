@@ -9,11 +9,10 @@ import { guideKeyFor } from "@/lib/nfcGate";
 import { toCabinRoom } from "@/lib/cabinData";
 import { tapRoomOf } from "@/lib/tapRoom";
 import { signFresh, listDevices, MAX_DEVICES } from "@/lib/roomDeviceKeys";
+import { pinKeys, pinLocked, pinFail, pinOk, withVid, PIN_WINDOW_MIN } from "@/lib/pinGuard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const WINDOW_MIN = 10, MAX_FAILS_IP = 6, MAX_FAILS_ENTRANCE = 40;
-const ip = (req: NextRequest) => (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
 const J = (v: any, status = 200) => NextResponse.json(v, { status, headers: { "cache-control": "no-store" } });
 
 /**
@@ -31,12 +30,8 @@ export async function POST(req: NextRequest, { params }: { params: { code: strin
   if (!hit) return J({ ok: false, error: "NO_ROOM" }, 404);
   const { room: sticker, ent } = hit;
 
-  const ipKey = `entrance:${ent.slug}:${ip(req)}`, since = new Date(Date.now() - WINDOW_MIN * 60000).toISOString();
-  const [{ count: ipFails }, { count: allFails }] = await Promise.all([
-    supabaseAdmin.from("pin_attempts").select("id", { count: "exact", head: true }).eq("room_slug", ipKey).gte("created_at", since),
-    supabaseAdmin.from("pin_attempts").select("id", { count: "exact", head: true }).like("room_slug", `entrance:${ent.slug}:%`).gte("created_at", since),
-  ]);
-  if ((ipFails ?? 0) >= MAX_FAILS_IP || (allFails ?? 0) >= MAX_FAILS_ENTRANCE) return J({ ok: false, error: "LOCKED", retryAfterMin: WINDOW_MIN }, 429);
+  const pk = pinKeys(req, `entrance:${ent.slug}`);
+  if (await pinLocked(pk)) return withVid(J({ ok: false, error: "LOCKED", retryAfterMin: PIN_WINDOW_MIN }, 429), pk);
 
   const rooms = await getBuildingRooms(ent.building);
   const roomIds = rooms.map((r) => r.id), now = Date.now();
@@ -54,16 +49,16 @@ export async function POST(req: NextRequest, { params }: { params: { code: strin
   }
   const picked = pickReservation(candidates, { name, digits }, roomIds, now);
   if (!picked.ok) {
-    if (picked.error === "BAD_CODE") await supabaseAdmin.from("pin_attempts").insert({ room_slug: ipKey });
+    if (picked.error === "BAD_CODE") await pinFail(pk, String(ent.display_name || ent.slug));
     await logEntrance({ entrance_id: ent.id, room_id: sticker.id, guest_name: name || null, action: "tap_verify_fail", success: false });
-    return J({ ok: false, error: picked.error, needName: picked.error === "AMBIGUOUS" && !name }, picked.error === "AMBIGUOUS" ? 409 : 401);
+    return withVid(J({ ok: false, error: picked.error, needName: picked.error === "AMBIGUOUS" && !name }, picked.error === "AMBIGUOUS" ? 409 : 401), pk);
   }
   const r = picked.reservation;
   const own = rooms.find((x) => x.id === effectiveRoomId(r));
-  await supabaseAdmin.from("pin_attempts").delete().eq("room_slug", ipKey);
+  await pinOk(pk);
   const checkOut = new Date(r.check_out).getTime(), keyExp = checkOut + SESSION_GRACE_MS;
   const res = (v: any, status = 200) => {
-    const out = J(v, status);
+    const out = withVid(J(v, status), pk);
     const cb = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
     out.cookies.set(entranceCookieName(ent.slug), signScopedSession(ENTRANCE_SCOPE, r.id, keyExp), { ...cb, expires: new Date(keyExp) });
     if (own) out.cookies.set(roomCookieName(own.slug), signSession(r.id, checkOut), { ...cb, expires: new Date(checkOut) });
