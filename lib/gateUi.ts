@@ -1,3 +1,4 @@
+import { GATE_WELCOME_JS } from "@/lib/gateWelcome";
 import { ROOM_MOTIF_JS } from "@/lib/gateMotif";
 /**
  * 4 桁の入力画面・お部屋の鍵の登録・他の部屋の画面 (和紙・墨・金・朱)。
@@ -95,7 +96,8 @@ async function post(u,b){try{const r=await fetch(u,{method:"POST",headers:{"cont
 async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)return;busy=true;$("go").disabled=true;$("er").textContent="";
  const {r,j}=await post("/api/tap/"+encodeURIComponent(A.code)+"/auth",{digits:pin,name:$("nm").value.trim(),lang:L});busy=false;
  if(r&&r.ok&&j&&j.ok){window.__pin.blur();window.__pin.ok();$("go").classList.add("ok");$("go").disabled=false;$("gt").textContent=t.ok;fresh=j.fresh;full=!!j.full;cnt=j.count||0;
-  setTimeout(()=>{$("sc-pin").classList.remove("on");$("sc-reg").classList.add("on");draw()},800);return}
+  await new Promise(z=>setTimeout(z,900));if(j.guest&&window.__w2gate)await window.__w2gate(j.guest);
+  $("sc-pin").classList.remove("on");$("sc-reg").classList.add("on");draw();return}
  $("go").disabled=false;
  if(j&&j.other){window.__dz=[A.kanji,j.own,j.url];deny(A.kanji,j.own,j.url);return}
  if(!r){$("er").textContent=t.net;return}
@@ -112,5 +114,5 @@ async function reg(mode){const t=T[L];$("r1").disabled=true;$("r0").disabled=tru
 $("go").onclick=send;window.__pinInput=v=>{$("er").textContent="";if(v.length===4&&!$("nm").classList.contains("on"))send()};
 $("pin-i").addEventListener("keydown",e=>{if(e.key==="Enter")send()});$("nm").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
 $("r1").onclick=()=>reg("device");$("r0").onclick=()=>reg("once");
-draw();setTimeout(()=>window.__pin.focus(),400);</script><script>${ROOM_MOTIF_JS}</script></body></html>`;
+draw();setTimeout(()=>window.__pin.focus(),400);</script><script>${ROOM_MOTIF_JS}</script><script>${GATE_WELCOME_JS}</script></body></html>`;
 }

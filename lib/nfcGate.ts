@@ -1,4 +1,5 @@
 import { ROOM_MOTIF_JS } from "@/lib/gateMotif";
+import { GATE_WELCOME_JS } from "@/lib/gateWelcome";
 /**
  * コンシェルジュ (/g/[部屋]) の入口: ゲストの 4 桁 (電話番号の下 4 桁 = エントランス・お部屋と同じ番号) で本人確認。
  *   エントランスの鍵 (/key) やお部屋 (/room) で確認済みなら、そのまま入れる (Cookie は共通・チェックアウトまで)。
@@ -173,7 +174,7 @@ async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)
  const name=$("nm").value.trim();let r=null,j=null;
  try{r=A.entranceSlug?await fetch("/api/key/"+encodeURIComponent(A.entranceSlug)+"/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({digits:pin,name})})
   :await fetch("/api/room/"+encodeURIComponent(A.roomSlug||"")+"/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,name})});j=await r.json().catch(()=>null)}catch(e){}
- if(r&&r.ok&&j&&j.ok){window.__pin.blur();window.__pin.ok();$("go").classList.add("ok");$("go").disabled=false;$("gt").textContent=t.ok;await new Promise(z=>setTimeout(z,700));await intro(j.intro);location.reload();return}
+ if(r&&r.ok&&j&&j.ok){window.__pin.blur();window.__pin.ok();$("go").classList.add("ok");$("go").disabled=false;$("gt").textContent=t.ok;await new Promise(z=>setTimeout(z,900));const jy=j.guest&&window.__w2gate?await window.__w2gate(j.guest):false;if(!jy)await intro(j.intro);location.reload();return}
  busy=false;$("go").disabled=false;
  if(!r){$("er").textContent=t.net;return}
  if(r.status===429){$("er").textContent=t.lock.replace("{M}",(j&&j.retryAfterMin)||10);return}
@@ -183,5 +184,5 @@ async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)
 $("go").onclick=send;window.__pinInput=v=>{$("er").textContent="";if(v.length===4&&!$("nm").classList.contains("on"))send()};
 $("pin-i").addEventListener("keydown",e=>{if(e.key==="Enter")send()});$("nm").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
 draw();
-</script><script>${ROOM_MOTIF_JS}</script></body></html>`;
+</script><script>${ROOM_MOTIF_JS}</script><script>${GATE_WELCOME_JS}</script></body></html>`;
 }
