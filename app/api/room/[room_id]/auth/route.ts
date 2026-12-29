@@ -4,13 +4,10 @@ import { signSession, roomCookieName, signScopedSession } from "@/lib/roomSessio
 import { ENTRANCE_SCOPE, entranceCookieName } from "@/lib/smartkey";
 import { nameMatches, SESSION_GRACE_MS } from "@/lib/smartkeyLogic";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { pinKeys, pinLocked, pinFail, pinOk, withVid, PIN_WINDOW_MIN } from "@/lib/pinGuard";
 
 export const runtime = "nodejs";
 
-// ブルートフォース対策: WINDOW_MIN分間に MAX_FAILS 回失敗したら一時ロック。
-// 4桁(1万通り)でも 8回/10分 ≒ 全探索に200時間以上かかり実質不可能。
-const WINDOW_MIN = 10;
-const MAX_FAILS = 8;
 
 /**
  * ゲストのPIN認証。固定QRから開いたページで入力したPINを照合し、
@@ -26,19 +23,9 @@ export async function POST(
   const name = String(rawName ?? "").trim().slice(0, 60);
   const slug = params.room_id;
 
-  // --- ロックアウト判定: 直近WINDOW_MIN分の失敗回数を確認 ---
-  const since = new Date(Date.now() - WINDOW_MIN * 60000).toISOString();
-  const { count: failCount } = await supabaseAdmin
-    .from("pin_attempts")
-    .select("id", { count: "exact", head: true })
-    .eq("room_slug", slug)
-    .gte("created_at", since);
-  if ((failCount ?? 0) >= MAX_FAILS) {
-    return NextResponse.json(
-      { ok: false, error: "LOCKED", retryAfterMin: WINDOW_MIN },
-      { status: 429 }
-    );
-  }
+  // 間違えたスマホだけロック (部屋のゲスト本人まで締め出さない。lib/pinGuard.ts)
+  const pk = pinKeys(req, `room:${slug}`);
+  if (await pinLocked(pk)) return withVid(NextResponse.json({ ok: false, error: "LOCKED", retryAfterMin: PIN_WINDOW_MIN }, { status: 429 }), pk);
 
   const stays = await getActiveStays(slug);
   if (!stays) {
@@ -57,12 +44,12 @@ export async function POST(
   }
   if (!match) {
     // 失敗を記録 (次回以降のロックアウト判定に使用)
-    await supabaseAdmin.from("pin_attempts").insert({ room_slug: slug });
-    return NextResponse.json({ ok: false, error: "BAD_PIN" }, { status: 401 });
+    await pinFail(pk, `部屋 ${slug}`);
+    return withVid(NextResponse.json({ ok: false, error: "BAD_PIN" }, { status: 401 }), pk);
   }
 
   // 認証成功 → その部屋の失敗履歴をクリア (ロックを解除)
-  await supabaseAdmin.from("pin_attempts").delete().eq("room_slug", slug);
+  await pinOk(pk);
 
   // 入力された名前を保存 (部屋画面・エントランス画面の「ようこそ、◯◯様」に使う)
   if (name) {
@@ -75,7 +62,7 @@ export async function POST(
   const exp = new Date(match.check_out).getTime();
   const token = signSession(match.id, exp);
 
-  const res = NextResponse.json({ ok: true });
+  const res = withVid(NextResponse.json({ ok: true }), pk);
   const cookieBase = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
   res.cookies.set(roomCookieName(params.room_id), token, { ...cookieBase, expires: new Date(exp) });
 
