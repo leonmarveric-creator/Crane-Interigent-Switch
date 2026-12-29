@@ -68,7 +68,7 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
   const acc = await guideAccess(params.room);
   if (!acc.ok) {
     if (!("entranceSlug" in acc)) return NextResponse.redirect(withParams(req, acc.redirect, null), { status: 302, headers: noStore });
-    return new NextResponse(gateHtml({ entranceSlug: acc.entranceSlug, roomSlug: acc.roomSlug, roomKanji: acc.roomKanji }), { headers: H });
+    return new NextResponse(gateHtml({ entranceSlug: acc.entranceSlug, roomSlug: acc.roomSlug, roomKanji: acc.roomKanji, alt: acc.alt }), { headers: H });
   }
   // 確認済みのゲスト → ホーム画面に追加できる URL (?k=…) へ
   if (acc.guest) return NextResponse.redirect(withParams(req, `/g/${encodeURIComponent(acc.guest.roomSlug)}`, guideKeyFor(acc.guest)), { status: 302, headers: noStore });
