@@ -25,12 +25,23 @@ export async function GET() {
     .filter((d) => d.res && d.res.status !== "cancelled" && Date.parse(d.res.check_out) + 12 * 3600e3 > now);
   const { data: wl } = await supabaseAdmin.from("entrance_logs").select("created_at, room_id, reservation_id, action")
     .in("action", ["tap_wrong_room", "room_device_add", "room_device_revoke"]).order("created_at", { ascending: false }).limit(40);
-  return J({ ok: true, missing, max: MAX_DEVICES, devices, logs: wl ?? [] });
+  // 4 桁の入力ロック: この 10 分の間違いの数と、いまロック中のスマホ・回線の数 (lib/pinGuard.ts)
+  const { data: pa } = await supabaseAdmin.from("pin_attempts").select("room_slug").gte("created_at", new Date(now - 10 * 60e3).toISOString()).limit(2000);
+  const per = new Map<string, number>();
+  ((pa ?? []) as any[]).forEach((x) => per.set(String(x.room_slug), (per.get(String(x.room_slug)) ?? 0) + 1));
+  const fails = Array.from(per.keys()).filter((k) => k.includes(":v:")).reduce((a, k) => a + (per.get(k) ?? 0), 0);
+  const locked = Array.from(per.entries()).filter(([k, n]) => (k.includes(":v:") && n >= 6) || (k.includes(":ip:") && n >= 30)).length;
+  return J({ ok: true, missing, max: MAX_DEVICES, devices, logs: wl ?? [], pin: { fails, locked } });
 }
 
 export async function POST(req: NextRequest) {
   if (!isAdmin()) return J({ ok: false, error: "UNAUTHORIZED" }, 401);
-  const b = (await req.json().catch(() => ({}))) as { id?: string; reservation_id?: string };
+  const b = (await req.json().catch(() => ({}))) as { id?: string; reservation_id?: string; resetPins?: boolean };
+  // 4 桁の入力ロックをすべて解除 (ゲストが締め出されて困っているとき)
+  if (b.resetPins === true) {
+    const { error } = await supabaseAdmin.from("pin_attempts").delete().or("room_slug.like.entrance:%,room_slug.like.room:%");
+    return J({ ok: !error });
+  }
   if (b.id) return J({ ok: await revokeDevice(String(b.id)) });
   if (b.reservation_id) {
     const { error } = await supabaseAdmin.from("room_device_keys").update({ revoked_at: new Date().toISOString() }).eq("reservation_id", b.reservation_id).is("revoked_at", null);
