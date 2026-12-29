@@ -33,7 +33,7 @@ export function esc(s: unknown): string { return String(s ?? "").replace(/[&<>"'
 export const gateHead = (title: string) => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><meta name="robots" content="noindex"><meta name="theme-color" content="#f4efe4"><style>${GATE_CSS}</style></head><body>`;
 
 const LANG_BTNS = `<div class="lg"><button data-l="en">EN</button><button data-l="zh">中文</button><button data-l="ko">한국어</button><button data-l="ja">日本語</button></div>`;
-const ICON_PHONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>`;
+export const ICON_PHONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>`;
 const ICON_ONCE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>`;
 
 /** 他の部屋の画面の文言 (サーバ側で出すときも、登録画面の中で出すときも同じ) */

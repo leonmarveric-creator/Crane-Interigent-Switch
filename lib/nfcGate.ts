@@ -15,7 +15,7 @@ import { keyStateFor, SESSION_GRACE_MS } from "@/lib/smartkeyLogic";
 import { withEffectiveTimes, isMissingColumn } from "@/lib/stayTimes";
 import { toCabinRoom } from "@/lib/cabinData";
 import { INTRO_JS, INTRO_PAGE } from "@/lib/cabinHolo";
-import { gateHead, gateFrame, ensoHtml, ENSO_JS, PIN_HTML, PIN_JS } from "@/lib/gateUi";
+import { gateHead, gateFrame, ensoHtml, ENSO_JS, PIN_HTML, PIN_JS, ICON_PHONE } from "@/lib/gateUi";
 
 export interface GuideCodes { ent: string | null; room: string | null }
 /** チェックアウトのボタン用 (このゲストの予約の、実際のチェックアウト時刻と、済んでいればその時刻) */
@@ -170,11 +170,33 @@ function intro(x){return new Promise(ok=>{let rm=false;try{rm=matchMedia("(prefe
  window.addEventListener("message",on);document.body.appendChild(f);setTimeout(()=>{if(!ready)fin()},4500);setTimeout(fin,17000)})}
 function draw(){const t=T[L];document.documentElement.lang=L==="zh"?"zh-CN":L;$("t").textContent=t.t;$("s").textContent=t.s;if(!$("go").classList.contains("ok"))$("gt").textContent=t.go;$("n").textContent=t.n;$("nm").placeholder=t.nm;document.querySelectorAll("[data-l]").forEach(b=>b.classList.toggle("on",b.dataset.l===L))}
 document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{L=b.dataset.l;draw()});
+/* 4 桁が合ったら (車の中でも)、このスマホをお部屋の鍵として登録するか聞く。登録しても、ここではドアは開けない */
+const RT={ja:{rg:"鍵の登録",rq:"このスマホを<br>「@K@」の鍵にしますか？",rp:"登録しておくと、到着したら玄関とお部屋のシールにスマホをタッチするだけで開きます。登録できるのはこのお部屋だけで、チェックアウトで自動的に消えます。",r1:"このスマホを登録",r1s:"着いたらタッチするだけで開く",r0:"あとで（お部屋の前でも登録できます）",wait:"登録しています…",ok:"登録しました",oks:"到着したら、玄関とお部屋のシールにタッチしてください。",ng:"登録できませんでした。お部屋の前でもう一度お試しください。"},
+en:{rg:"REGISTER",rq:"Use this phone as<br>the key for “@K@”?",rp:"Once registered, just tap your phone on the entrance and room stickers when you arrive. Only for this room, and it ends automatically at check-out.",r1:"Register this phone",r1s:"Just tap to open on arrival",r0:"Later (you can also register at your door)",wait:"Registering…",ok:"Registered",oks:"When you arrive, just tap the entrance and room stickers.",ng:"Could not register. Please try again at your door."},
+zh:{rg:"钥匙登记",rq:"要把这部手机设为<br>「@K@」的钥匙吗？",rp:"登记后，到达时只要用手机碰一下大门和房间的贴纸就能开门。只限这个房间，退房后自动失效。",r1:"登记这部手机",r1s:"到达后碰一下就能开门",r0:"稍后（也可以在房门前登记）",wait:"正在登记…",ok:"登记完成",oks:"到达后，用手机碰一下大门和房间的贴纸即可。",ng:"登记失败，请在房门前再试一次。"},
+ko:{rg:"열쇠 등록",rq:"이 휴대폰을<br>「@K@」의 열쇠로 할까요?",rp:"등록해 두면 도착 후 현관과 객실 스티커에 휴대폰을 대기만 해도 열립니다. 이 객실만, 체크아웃 시 자동으로 해제됩니다.",r1:"이 휴대폰 등록",r1s:"도착하면 대기만 해도 열림",r0:"나중에 (객실 앞에서도 등록 가능)",wait:"등록 중…",ok:"등록되었습니다",oks:"도착하면 현관과 객실 스티커에 대 주세요.",ng:"등록하지 못했습니다. 객실 앞에서 다시 시도해 주세요."}};
+function regOffer(g){return new Promise(done=>{const t=RT[L]||RT.en,o=document.createElement("div");
+ if(!document.getElementById("rkcss")){const st=document.createElement("style");st.id="rkcss";st.textContent=".rk-tap{position:relative;width:150px;height:150px;margin:22px auto 4px;display:grid;place-items:center}.rk-tap i{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(184,146,79,.6);animation:rkw 2.4s ease-out infinite;opacity:0}.rk-tap i:nth-child(2){animation-delay:.8s}.rk-tap i:nth-child(3){animation-delay:1.6s}@keyframes rkw{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.15);opacity:0}}.rk-ph{width:58px;height:58px;color:#1d1814;animation:rkp 2.4s ease-in-out infinite}.rk-ph svg{width:100%;height:100%}@keyframes rkp{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-6px) rotate(-8deg)}}.rk-k{position:absolute;right:4px;bottom:6px;font-size:32px;color:rgba(29,24,20,.2)}.rk-er{min-height:20px;margin-top:8px;font-size:13px;color:#a93226;text-align:center}.rk-ok .rk-ph{color:#a93226;animation:none}.rk-ok .rk-tap i{border-color:rgba(169,50,38,.5)}";document.head.appendChild(st)}
+ o.style.cssText="position:fixed;inset:0;z-index:20;overflow:auto;background:#f4efe4;opacity:0;transition:opacity .45s";
+ o.innerHTML='<div class="fr"></div><main><div class="hd mn"><span>CRANE NEST · <b>ROOM KEY</b></span><span></span></div>'+
+  '<div class="rk-tap"><i></i><i></i><i></i><span class="rk-ph">'+${JSON.stringify(ICON_PHONE)}+'</span><b class="mi rk-k"></b></div>'+
+  '<div class="cd"><div class="cs"><span></span>REGISTER</div><div class="ct mi"></div><p class="cp"></p>'+
+  '<button class="op pri" id="rk1"><span class="ic">'+${JSON.stringify(ICON_PHONE)}+'</span><span><b></b><small></small></span></button>'+
+  '<button class="op lt" id="rk0"><span></span></button><div class="rk-er"></div></div></main>';
+ const q=s=>o.querySelector(s);q(".rk-k").textContent=g.k||"";q(".cs span").textContent=t.rg;q(".ct").innerHTML=t.rq.replace("@K@",String(g.k||"").replace(/[<>&]/g,""));q(".cp").textContent=t.rp;
+ q("#rk1 b").textContent=t.r1;q("#rk1 small").textContent=t.r1s;q("#rk0 span").textContent=t.r0;
+ document.body.appendChild(o);requestAnimationFrame(()=>requestAnimationFrame(()=>{o.style.opacity=1}));
+ const end=ms=>setTimeout(()=>{o.style.opacity=0;setTimeout(done,450)},ms);
+ q("#rk0").onclick=()=>end(0);
+ q("#rk1").onclick=async()=>{q("#rk1").disabled=true;q("#rk0").disabled=true;q(".cp").textContent=t.wait;q(".rk-er").textContent="";let ok=false;
+  try{const r=await fetch("/api/tap/"+encodeURIComponent(g.code)+"/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fresh:g.fresh,mode:"device"})});const j=await r.json().catch(()=>null);ok=!!(r.ok&&j&&j.ok&&j.registered!==false)}catch(e){}
+  if(!ok){q(".cp").textContent=t.rp;q(".rk-er").textContent=t.ng;q("#rk0").disabled=false;q("#rk0 span").textContent=t.r0;return}
+  o.classList.add("rk-ok");q(".ct").textContent=t.ok;q(".cp").textContent=t.oks;q("#rk1").style.display="none";q("#rk0").style.display="none";end(2600)}})}
 async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)return;busy=true;$("go").disabled=true;$("er").textContent="";
  const name=$("nm").value.trim();let r=null,j=null;
  try{r=A.entranceSlug?await fetch("/api/key/"+encodeURIComponent(A.entranceSlug)+"/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({digits:pin,name})})
   :await fetch("/api/room/"+encodeURIComponent(A.roomSlug||"")+"/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,name})});j=await r.json().catch(()=>null)}catch(e){}
- if(r&&r.ok&&j&&j.ok){window.__pin.blur();window.__pin.ok();$("go").classList.add("ok");$("go").disabled=false;$("gt").textContent=t.ok;await new Promise(z=>setTimeout(z,900));const jy=j.guest&&window.__w2gate?await window.__w2gate(j.guest):false;if(!jy)await intro(j.intro);location.reload();return}
+ if(r&&r.ok&&j&&j.ok){window.__pin.blur();window.__pin.ok();$("go").classList.add("ok");$("go").disabled=false;$("gt").textContent=t.ok;await new Promise(z=>setTimeout(z,900));const jy=j.guest&&window.__w2gate?await window.__w2gate(j.guest):false;if(!jy)await intro(j.intro);if(j.reg&&!j.reg.full)await regOffer(j.reg);location.reload();return}
  busy=false;$("go").disabled=false;
  if(!r){$("er").textContent=t.net;return}
  if(r.status===429){$("er").textContent=t.lock.replace("{M}",(j&&j.retryAfterMin)||10);return}
