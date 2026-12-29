@@ -9,6 +9,7 @@ import {
 } from "@/lib/smartkey";
 import { pickReservation, effectiveRoomId, VERIFY_EARLY_MS, SESSION_GRACE_MS } from "@/lib/smartkeyLogic";
 import { withEffectiveTimes, STAY_SHIFT_WINDOW_MS, isMissingColumn } from "@/lib/stayTimes";
+import { signFresh, listDevices, MAX_DEVICES, verifyDevice, deviceCookieName, deviceActive } from "@/lib/roomDeviceKeys";
 
 export const runtime = "nodejs";
 
@@ -102,7 +103,20 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
   // パスポート登録が済んでいれば、名前と国 (4 桁が合った本人にだけ。丸窓の旅に使う)
   const cr = room ? toCabinRoom(room) : null;
   const guest = cr ? await guestJourneyFor(String(r.id), { kanji: cr.kanji, en: cr.en }) : null;
-  const res = NextResponse.json({ ok: true, intro, guest });
+  // このスマホをお部屋の鍵として登録するか (車の中で 4 桁を入れたときも)。登録済みなら聞かない。ここではドアは開けない
+  let reg: { code: string; k: string; fresh: string; full: boolean; count: number } | null = null;
+  if (room) {
+    try {
+      const dv = verifyDevice(req.cookies.get(deviceCookieName(String(room.slug)))?.value);
+      const has = !!dv && dv.rid === String(r.id) && (await deviceActive(String(r.id), dv.devId));
+      if (!has) {
+        const cur = await listDevices(String(r.id));
+        const count = cur ? cur.length : 0;
+        reg = { code: String(room.slug), k: cr?.kanji || String(room.display_name || ""), fresh: signFresh(String(r.id)), full: count >= MAX_DEVICES, count };
+      }
+    } catch { reg = null; }
+  }
+  const res = NextResponse.json({ ok: true, intro, guest, reg });
   const cookieBase = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
   res.cookies.set(entranceCookieName(entrance.slug), signScopedSession(ENTRANCE_SCOPE, r.id, keyExp), {
     ...cookieBase, expires: new Date(keyExp),
