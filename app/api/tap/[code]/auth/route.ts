@@ -47,10 +47,16 @@ export async function POST(req: NextRequest, { params }: { params: { code: strin
     if (isMissingColumn(res.error)) res = await q(base);
     candidates = ((res.data ?? []) as any[]).map((r) => withEffectiveTimes(r));
   }
-  const picked = pickReservation(candidates, { name, digits }, roomIds, now);
+  // 同じ 4 桁で部屋が複数 (同じ人が 2 部屋など) → タッチしたシールの部屋の予約
+  const picked = pickReservation(candidates, { name, digits, roomId: String(sticker.id) }, roomIds, now);
   if (!picked.ok) {
     if (picked.error === "BAD_CODE") await pinFail(pk, String(ent.display_name || ent.slug));
     await logEntrance({ entrance_id: ent.id, room_id: sticker.id, guest_name: name || null, action: "tap_verify_fail", success: false });
+    // 4 桁は合っているが、どれもこのシールの部屋ではない (2 部屋の予約で別の部屋のシール) → 「このお部屋の鍵ではありません」
+    if (picked.error === "AMBIGUOUS" && picked.roomIds?.length) {
+      const own = picked.roomIds.map((id) => rooms.find((x) => x.id === id)).filter(Boolean).map((x: any) => toCabinRoom(x).kanji || x.display_name).join("・");
+      return withVid(J({ ok: false, other: true, own, url: null }, 200), pk);
+    }
     return withVid(J({ ok: false, error: picked.error, needName: picked.error === "AMBIGUOUS" && !name }, picked.error === "AMBIGUOUS" ? 409 : 401), pk);
   }
   const r = picked.reservation;
