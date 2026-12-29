@@ -25,7 +25,7 @@ export interface GuideGuest { rid: string; roomSlug: string; checkOut: string }
 export type GuideAccess =
   | { ok: true; codes: GuideCodes | null; co?: GuideCheckout | null; guest?: GuideGuest | null }
   | { ok: false; redirect: string }
-  | { ok: false; redirect?: undefined; entranceSlug: string | null; roomSlug: string | null; roomKanji: string | null };
+  | { ok: false; redirect?: undefined; entranceSlug: string | null; roomSlug: string | null; roomKanji: string | null; alt?: string[] };
 
 const clean = (v: any) => { const s = String(v ?? "").trim(); return s ? s.slice(0, 16) : null; };
 
@@ -39,7 +39,9 @@ export async function guideAccess(key: string): Promise<GuideAccess> {
   const rooms = ((rs ?? []) as any[]).map((r) => ({ raw: r, c: toCabinRoom(r) }));
   const hit = rooms.find((r) => String(r.raw.slug || "").toLowerCase() === k || r.c.kanji === k || r.c.slug === k) ?? null;
   const building = hit ? (hit.raw.building || "Crane Nest") : "Crane Nest";
-  const ent = ents.find((e) => (e.building || "Crane Nest") === building) ?? ents[0] ?? null;
+  // 共用のページ (ロビー・車の中のカード) は、どちらの棟のゲストでも: 確認済みの棟があればそちら
+  const entOk = !hit ? ents.find((e) => cookies().get(entranceCookieName(e.slug))?.value) ?? null : null;
+  const ent = entOk ?? ents.find((e) => (e.building || "Crane Nest") === building) ?? ents[0] ?? null;
 
   // スタッフは確認なしで見られる (暗証番号も)
   if (isStaff()) return { ok: true, codes: { ent: clean(ent?.keypad_code), room: clean(hit?.raw.keypad_code) } };
@@ -75,7 +77,7 @@ export async function guideAccess(key: string): Promise<GuideAccess> {
       return { ok: true, codes: { ent: st && st.show_keypad_code === false ? null : clean(ent?.keypad_code), room: clean(stay.room.keypad_code) }, co, guest };
     }
   }
-  return { ok: false, entranceSlug: ent?.slug ?? null, roomSlug: hit ? String(hit.raw.slug) : null, roomKanji: hit?.c.kanji ?? null };
+  return { ok: false, entranceSlug: ent?.slug ?? null, roomSlug: hit ? String(hit.raw.slug) : null, roomKanji: hit?.c.kanji ?? null, alt: hit ? [] : ents.map((e) => String(e.slug)).filter((x) => x !== ent?.slug) };
 }
 
 /* ================= ホーム画面用の URL (?k=…) =================
@@ -139,7 +141,7 @@ export async function guideAccessByKey(key: string, k: string): Promise<GuideKey
 }
 
 /** 4 桁を入れる画面 (言語はスマホの設定 / ?lang= に合わせる) */
-export function gateHtml(a: { entranceSlug: string | null; roomSlug: string | null; roomKanji: string | null; roomEn?: string | null }): string {
+export function gateHtml(a: { entranceSlug: string | null; roomSlug: string | null; roomKanji: string | null; roomEn?: string | null; alt?: string[] }): string {
   const D = JSON.stringify(a).replace(/</g, "\\u003c");
   /* 和紙・墨・金の 4 桁の画面 (lib/gateUi.ts)。円相の中は部屋の一文字 (エントランスは「鶴」) */
   return `${gateHead("CRANE NEST · Concierge")}${gateFrame("", "")}<main>
@@ -152,10 +154,10 @@ ${PIN_HTML}<input id="nm" autocomplete="name">
 <script>${ENSO_JS}${PIN_JS}</script>
 <script>
 const A=${D};
-const T={ja:{t:"ご予約の 4 桁を入力",ok:"確認しました",s:"ご予約の電話番号の下 4 桁です。エントランスの鍵と同じ番号で、チェックアウトまでこのページを使えます。",go:"入る",nm:"お名前（ご予約のお名前）",need:"同じ番号のご予約があります。お名前も入力してください。",bad:"番号が違います。もう一度お確かめください。",lock:"しばらく入力できません。{M} 分後にもう一度お試しください。",no:"いま有効なご予約が見つかりません。",net:"通信できませんでした。もう一度お試しください。",n:"番号が分からないときは、スタッフにお尋ねください。"},
-en:{t:"Enter your 4-digit code",ok:"Verified",s:"It is the last 4 digits of the phone number on your booking — the same code as the entrance key. You can use this page until check-out.",go:"Enter",nm:"Your name (as on the booking)",need:"Another booking has the same code. Please enter your name as well.",bad:"That code is not right. Please check and try again.",lock:"Too many tries. Please try again in {M} minutes.",no:"We could not find an active booking.",net:"Connection failed. Please try again.",n:"If you do not know your code, please ask our staff."},
-zh:{t:"请输入 4 位数字",ok:"已确认",s:"即预订电话号码的后 4 位，与大门钥匙相同。退房前都可以使用此页面。",go:"进入",nm:"姓名（预订时的姓名）",need:"有相同号码的预订，请同时输入姓名。",bad:"号码不正确，请再确认一次。",lock:"暂时无法输入，请在 {M} 分钟后再试。",no:"没有找到有效的预订。",net:"连接失败，请再试一次。",n:"不知道号码时，请询问工作人员。"},
-ko:{t:"4자리 번호를 입력하세요",ok:"확인되었습니다",s:"예약하신 전화번호의 마지막 4자리입니다. 현관 열쇠와 같은 번호이며, 체크아웃까지 이 페이지를 이용할 수 있습니다.",go:"들어가기",nm:"성함 (예약하신 이름)",need:"같은 번호의 예약이 있습니다. 성함도 입력해 주세요.",bad:"번호가 맞지 않습니다. 다시 확인해 주세요.",lock:"잠시 입력할 수 없습니다. {M}분 후에 다시 시도해 주세요.",no:"유효한 예약을 찾을 수 없습니다.",net:"연결에 실패했습니다. 다시 시도해 주세요.",n:"번호를 모르시면 직원에게 문의해 주세요."}};
+const T={ja:{t:"ご予約の 4 桁を入力",ok:"確認しました",s:"ご予約の電話番号の下 4 桁です。エントランスの鍵と同じ番号で、チェックアウトまでこのページを使えます。",go:"入る",nm:"お名前（ご予約のお名前）",need:"同じ番号のご予約があります。お名前も入力してください。",bad:"番号が違います。もう一度お確かめください。",lock:"このスマホはしばらく入力できません。{M} 分後にもう一度お試しください。お急ぎのときはスタッフにお知らせください。",no:"いま有効なご予約が見つかりません。",net:"通信できませんでした。もう一度お試しください。",n:"番号が分からないときは、スタッフにお尋ねください。"},
+en:{t:"Enter your 4-digit code",ok:"Verified",s:"It is the last 4 digits of the phone number on your booking — the same code as the entrance key. You can use this page until check-out.",go:"Enter",nm:"Your name (as on the booking)",need:"Another booking has the same code. Please enter your name as well.",bad:"That code is not right. Please check and try again.",lock:"Too many tries on this phone. Please try again in {M} minutes, or contact our staff if urgent.",no:"We could not find an active booking.",net:"Connection failed. Please try again.",n:"If you do not know your code, please ask our staff."},
+zh:{t:"请输入 4 位数字",ok:"已确认",s:"即预订电话号码的后 4 位，与大门钥匙相同。退房前都可以使用此页面。",go:"进入",nm:"姓名（预订时的姓名）",need:"有相同号码的预订，请同时输入姓名。",bad:"号码不正确，请再确认一次。",lock:"这部手机暂时无法输入，请在 {M} 分钟后再试。如有急事，请联系工作人员。",no:"没有找到有效的预订。",net:"连接失败，请再试一次。",n:"不知道号码时，请询问工作人员。"},
+ko:{t:"4자리 번호를 입력하세요",ok:"확인되었습니다",s:"예약하신 전화번호의 마지막 4자리입니다. 현관 열쇠와 같은 번호이며, 체크아웃까지 이 페이지를 이용할 수 있습니다.",go:"들어가기",nm:"성함 (예약하신 이름)",need:"같은 번호의 예약이 있습니다. 성함도 입력해 주세요.",bad:"번호가 맞지 않습니다. 다시 확인해 주세요.",lock:"이 휴대폰은 잠시 입력할 수 없습니다. {M}분 후에 다시 시도하시거나, 급하시면 직원에게 알려 주세요.",no:"유효한 예약을 찾을 수 없습니다.",net:"연결에 실패했습니다. 다시 시도해 주세요.",n:"번호를 모르시면 직원에게 문의해 주세요."}};
 let L=(()=>{try{const q=new URLSearchParams(location.search).get("lang");if(q&&T[q])return q}catch(e){}const n=(navigator.language||"en").toLowerCase();return n.startsWith("ja")?"ja":n.startsWith("zh")?"zh":n.startsWith("ko")?"ko":"en"})();
 const $=id=>document.getElementById(id);let busy=false;
 /* 4 桁が合ったら、コンシェルジュの前に短いホログラム (約 11 秒・1 回だけ。public/holo/intro.html)。
@@ -194,8 +196,9 @@ function regOffer(g){return new Promise(done=>{const t=RT[L]||RT.en,o=document.c
   o.classList.add("rk-ok");q(".ct").textContent=t.ok;q(".cp").textContent=t.oks;q("#rk1").style.display="none";q("#rk0").style.display="none";end(2600)}})}
 async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)return;busy=true;$("go").disabled=true;$("er").textContent="";
  const name=$("nm").value.trim();let r=null,j=null;
- try{r=A.entranceSlug?await fetch("/api/key/"+encodeURIComponent(A.entranceSlug)+"/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({digits:pin,name})})
-  :await fetch("/api/room/"+encodeURIComponent(A.roomSlug||"")+"/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,name})});j=await r.json().catch(()=>null)}catch(e){}
+ /* 共用のページ (ロビー・車の中のカード) は any: 鶴屋でも鶴屋 2 でも探す (サーバーで 1 回に) */
+ if(A.entranceSlug){try{r=await fetch("/api/key/"+encodeURIComponent(A.entranceSlug)+"/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({digits:pin,name,any:!!(A.alt&&A.alt.length)})});j=await r.json().catch(()=>null)}catch(e){}}
+ else{try{r=await fetch("/api/room/"+encodeURIComponent(A.roomSlug||"")+"/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,name})});j=await r.json().catch(()=>null)}catch(e){}}
  if(r&&r.ok&&j&&j.ok){window.__pin.blur();window.__pin.ok();$("go").classList.add("ok");$("go").disabled=false;$("gt").textContent=t.ok;await new Promise(z=>setTimeout(z,900));const jy=j.guest&&window.__w2gate?await window.__w2gate(j.guest):false;if(!jy)await intro(j.intro);if(j.reg&&!j.reg.full)await regOffer(j.reg);location.reload();return}
  busy=false;$("go").disabled=false;
  if(!r){$("er").textContent=t.net;return}
