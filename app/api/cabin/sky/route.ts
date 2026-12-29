@@ -20,6 +20,20 @@ type Rec = { n: string; s: ReturnType<typeof twoline2satrec> };
 let mem: { at: number; recs: Rec[] } | null = null;
 let lastTry = 0;
 let last: { t: number; body: any } | null = null;
+let wxMem: { t: number; mm: number; code: number; cloud: number } | null = null;
+
+// 鶴屋の今の天気 (Open-Meteo)。10 分に 1 回だけ取る。取れなければ null (= 雨なし)
+async function weather() {
+  if (wxMem && Date.now() - wxMem.t < 10 * 60e3) return wxMem;
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=34.389&longitude=135.33&current=precipitation,weather_code,cloud_cover&timezone=Asia%2FTokyo", { cache: "no-store", signal: AbortSignal.timeout(2500) });
+    if (!r.ok) return wxMem;
+    const c = (await r.json())?.current;
+    if (!c || typeof c.precipitation !== "number") return wxMem;
+    wxMem = { t: Date.now(), mm: c.precipitation, code: Number(c.weather_code) || 0, cloud: Number(c.cloud_cover) || 0 };
+    return wxMem;
+  } catch { return wxMem; }
+}
 
 function parse(txt: string): Rec[] {
   const L = txt.split(/\r?\n/).map(s => s.trimEnd()).filter(Boolean);
@@ -80,7 +94,7 @@ async function sats(): Promise<Rec[] | null> {
 export async function GET() {
   const H = { "cache-control": "no-store" };
   if (last && Date.now() - last.t < 15000) return NextResponse.json(last.body, { headers: H });
-  const recs = await sats();
+  const [recs, wx] = await Promise.all([sats(), weather()]);
   if (!recs) return NextResponse.json({ ok: false }, { status: 503, headers: H });
   const now = new Date(), g = gstime(now);
   let total = 0, v25 = 0, v40 = 0;
@@ -98,14 +112,19 @@ export async function GET() {
   }
   if (!v25) return NextResponse.json({ ok: false }, { status: 503, headers: H });
   // 切り替え待機は仰角 40° 以上の数で決める (多いほど次の衛星の候補が多い)
-  const sb = v40 >= 18 ? 2 : v40 >= 8 ? 1 : 0;
+  // 雨: 0.5mm/h 未満 = なし、4mm/h 未満 = 雨、それ以上 = 強い雨 (速度が落ち、遅延が増え、待機が 1 機減る)
+  const mm = wx ? Math.round(wx.mm * 10) / 10 : 0;
+  const rain = mm >= 4 ? 2 : mm >= 0.5 ? 1 : 0;
+  const wxs = !wx ? null : rain ? "rain" : (wx.cloud >= 60 || [2, 3, 45, 48].includes(wx.code)) ? "cloud" : "clear";
+  const sb = Math.max(0, (v40 >= 18 ? 2 : v40 >= 8 ? 1 : 0) - (rain ? 1 : 0));
   const hops = 2 + (best.el < 65 ? 1 : 0) + (v40 < 10 ? 1 : 0);
   const j = () => Math.random() * 2 - 1;
-  const lat = Math.round(20 + hops * 3 + (90 - best.el) * 0.15 + j() * 2);
-  const dl = Math.round(Math.min(260, 110 + v40 * 6 + j() * 12));
-  const ul = Math.round(Math.min(38, 10 + v40 * 0.9 + j() * 3));
+  const slow = rain === 2 ? 0.65 : rain ? 0.85 : 1;
+  const lat = Math.round(20 + hops * 3 + (90 - best.el) * 0.15 + j() * 2 + (rain === 2 ? 8 : rain ? 3 : 0));
+  const dl = Math.round(Math.min(260, 110 + v40 * 6 + j() * 12) * slow);
+  const ul = Math.round(Math.min(38, 10 + v40 * 0.9 + j() * 3) * slow);
   const body = {
-    ok: true, total, v25, v40, sb, hops, lat, dl, ul,
+    ok: true, total, v25, v40, sb, hops, lat, dl, ul, rain, mm, wx: wxs,
     best: { n: best.n, el: Math.round(best.el), az: Math.round(best.az), km: Math.round(best.km) },
     tle: mem ? new Date(mem.at).toISOString() : null,
   };
