@@ -24,7 +24,7 @@ export const runtime = "nodejs";
  * POST /api/key/[entrance]/verify   body: { digits, name? }
  */
 export async function POST(req: NextRequest, { params }: { params: { entrance: string } }) {
-  const body = (await req.json().catch(() => ({}))) as { name?: string; digits?: string; any?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { name?: string; digits?: string; any?: boolean; room?: string };
   const name = String(body.name ?? "").trim().slice(0, 60);
   const digits = String(body.digits ?? "").replace(/\D/g, "").slice(0, 6);
   if (digits.length < 4) {
@@ -65,12 +65,16 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
     candidates = ((res.data ?? []) as any[]).map((r) => withEffectiveTimes(r));
   }
 
-  const picked = pickReservation(candidates, { name, digits }, roomIds, now);
+  // 同じ 4 桁で部屋が複数のときは、画面で選んだお部屋 (body.room = slug)
+  const roomPick = body.room ? rooms.find((x) => String(x.slug) === String(body.room))?.id ?? null : null;
+  const picked = pickReservation(candidates, { name, digits, roomId: roomPick }, roomIds, now);
   if (!picked.ok) {
     if (picked.error === "BAD_CODE") await pinFail(pk, String(entrance.display_name || entrance.slug));
     await logEntrance({ entrance_id: entrance.id, guest_name: name || null, action: "verify_fail", success: false });
     // 名前なしで決められない → 画面で名前を聞く (名前を入れても決まらなければサポートへ)
-    return withVid(NextResponse.json({ ok: false, error: picked.error, needName: picked.error === "AMBIGUOUS" && !name }, { status: picked.error === "AMBIGUOUS" ? 409 : 401 }), pk);
+    // 部屋が複数 → お部屋を選んでもらう (4 桁が合った人にだけ、その 4 桁の予約の部屋を出す)
+    const choices = picked.error === "AMBIGUOUS" ? (picked.roomIds ?? []).map((id) => rooms.find((x) => x.id === id)).filter(Boolean).map((x: any) => ({ code: String(x.slug), k: toCabinRoom(x).kanji || String(x.display_name || "") })) : [];
+    return withVid(NextResponse.json({ ok: false, error: picked.error, needRoom: choices.length > 1, rooms: choices, needName: picked.error === "AMBIGUOUS" && choices.length < 2 && !name }, { status: picked.error === "AMBIGUOUS" ? 409 : 401 }), pk);
   }
 
   const r = picked.reservation;
