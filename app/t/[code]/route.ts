@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolveGuestKey } from "@/lib/smartkey";
 import { gateHtml, guideKeyFor } from "@/lib/nfcGate";
+import { tapRoomHtml, wrongRoomHtml } from "@/lib/gateUi";
+import { deviceCookieName, verifyDevice, deviceActive } from "@/lib/roomDeviceKeys";
+import { logEntrance } from "@/lib/smartkey";
+import { cookies } from "next/headers";
 import { signTap } from "@/lib/tapKey";
 import { toCabinRoom } from "@/lib/cabinData";
 
@@ -17,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   const code = decodeURIComponent(params.code || "").trim().toLowerCase();
   const [{ data: rs }, { data: es }] = await Promise.all([
     supabaseAdmin.from("rooms").select("*").eq("is_active", true),
-    supabaseAdmin.from("entrances").select("slug, building").eq("is_active", true).order("slug"),
+    supabaseAdmin.from("entrances").select("id, slug, building").eq("is_active", true).order("slug"),
   ]);
   const rooms = (rs ?? []) as any[], ents = (es ?? []) as any[];
   // 部屋は slug のほか、漢字 (春) や英語の名前 (haru) でも (コンシェルジュの /g/ と同じ)
@@ -29,8 +33,12 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   if (!ent) return NextResponse.redirect(new URL(`/g/${encodeURIComponent(room.slug)}`, req.url), { status: 302, headers: noStore });
 
   const ctx = await resolveGuestKey(ent.slug).catch(() => null);
+  const rc = room ? toCabinRoom(room) : null;
+  /* お部屋のシール: 本人確認がまだ → お部屋の鍵の 4 桁 (合えば「このスマホを鍵にしますか？」) */
+  const roomGate = () => new NextResponse(tapRoomHtml({ code: String(room.slug), kanji: rc?.kanji || String(room.display_name || ""), en: rc?.en || "" }), { headers: H });
   if (!ctx || ctx.state === "verify" || !ctx.reservation || !ctx.room) {
-    return new NextResponse(gateHtml({ entranceSlug: ent.slug, roomSlug: room ? String(room.slug) : null, roomKanji: room ? toCabinRoom(room).kanji : null }), { headers: H });
+    if (room) return roomGate();
+    return new NextResponse(gateHtml({ entranceSlug: ent.slug, roomSlug: null, roomKanji: null }), { headers: H });
   }
   const own = ctx.room;
   const u = new URL(`/g/${encodeURIComponent(own.slug)}`, req.url);
@@ -38,7 +46,17 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   if (lang) u.searchParams.set("lang", lang);
   if (ctx.state !== "active") return NextResponse.redirect(u, { status: 302, headers: noStore });
   u.searchParams.set("k", guideKeyFor({ rid: String(ctx.reservation.id), roomSlug: String(own.slug), checkOut: String(ctx.reservation.check_out) }));
-  if (room && String(room.id) !== String(own.id)) u.searchParams.set("tapw", toCabinRoom(room).kanji || String(room.display_name || ""));
-  else u.searchParams.set("tap", signTap(room ? "room" : "ent", String(ctx.reservation.id)));
+  const rid = String(ctx.reservation.id);
+  if (room && String(room.id) !== String(own.id)) {
+    /* 他の部屋のシール: コンシェルジュには移らず、はっきり止める (記録を残す) */
+    await logEntrance({ entrance_id: ent.id ?? null, room_id: String(room.id), reservation_id: rid, action: "tap_wrong_room", success: false });
+    return new NextResponse(wrongRoomHtml({ k: rc?.kanji || String(room.display_name || ""), own: toCabinRoom(own).kanji || String(own.display_name || ""), url: u.pathname + u.search }), { headers: H });
+  }
+  if (room) {
+    /* 自分の部屋: このスマホが鍵として登録されているときだけ、タッチで開く。まだなら 4 桁 → 登録 */
+    const dv = verifyDevice(cookies().get(deviceCookieName(String(own.slug)))?.value);
+    if (!dv || dv.rid !== rid || !(await deviceActive(rid, dv.devId))) return roomGate();
+  }
+  u.searchParams.set("tap", signTap(room ? "room" : "ent", rid));
   return NextResponse.redirect(u, { status: 302, headers: noStore });
 }
