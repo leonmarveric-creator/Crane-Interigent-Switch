@@ -23,6 +23,7 @@ import type { AdminLang } from "@/lib/adminI18n";
 import { saveEntrance, saveSmartKeySettings, setAppUnlockEnabled } from "./smartkeyActions";
 import type { Room, Reservation } from "./AdminClient";
 import { SesameLocksSection, LockSelect, type AdminSesameLock } from "./SesameLocks";
+import RoomKeysPanel from "./RoomKeysPanel";
 
 export interface AdminEntrance {
   id: string; slug: string; display_name: string; building: string; is_active: boolean;
@@ -227,6 +228,8 @@ export default function SmartKeyTab({
       <EmergencyCard enabled={settings.app_unlock_enabled} t={t} />
 
       <SesameLocksSection locks={locks} missing={locksMissing} lang={lang} />
+
+      <RoomKeysPanel rooms={rooms} />
 
       <EntrancesSection entrances={entrances} buildings={buildings} rooms={rooms} reservations={reservations} t={t} lang={lang} locks={locks} locksMissing={locksMissing} />
 
