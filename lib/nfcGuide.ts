@@ -20,6 +20,8 @@ import { WAKE_T, type WakeState } from "@/lib/wakeAutoLogic";
 import type { GuideCheckout } from "@/lib/nfcGate";
 import { lightState, type LightPref } from "@/lib/arrivalLight";
 import { toCountryCode } from "@/lib/countryCode";
+import { cookies } from "next/headers";
+import { listDevices, deviceCookieName, verifyDevice, MAX_DEVICES } from "@/lib/roomDeviceKeys";
 import { airportGuideFromDrop, airportGuideFromStartedTrip, findAirportReservation, findCurrentReservation, isOwnDepartureDrop, type GuestAirportGuide } from "@/lib/guestAirportGuide";
 
 export interface NfcData {
@@ -48,6 +50,8 @@ export interface NfcData {
   wifi?: { ssid: string; pass: string } | null;
   /** 新しいコンシェルジュ (v2) 用: お迎えの送迎で今まさに乗っている (場面「送迎中」) */
   riding?: boolean;
+  /** お部屋の鍵として登録したスマホ (null = 表がまだ無い)。me = このスマホ */
+  rkeys?: { id: string; label: string; method: string; at: string; me: boolean }[] | null; rmax?: number;
   /** 新しいコンシェルジュ (v2) 用: お部屋の操作 (本人確認済み・宿泊中だけ)。銀河の自動 OFF 時刻・Dream Fade の開始・光目覚まし・最後に操作した状態 */
   /** 鍵のシート (タッチで開く・コンシェルジュの「エントランス」)。lib/tapKey.ts */
   key?: import("@/lib/tapKey").TapKeyInfo | null;
@@ -138,6 +142,17 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
     if (rid && cur && cur.id === rid) {
       const { data: act } = await supabaseAdmin.from("cabin_trips").select("id").eq("reservation_id", cur.id).neq("direction", "out").eq("status", "active").limit(1).then((r) => r, () => ({ data: null } as any));
       out.riding = !!(act ?? []).length;
+    }
+    // v2: お部屋の鍵として登録したスマホの一覧 (鍵の画面)。表が無ければ出さない
+    if (rid && cur && cur.id === rid && !co?.done && hit.raw.slug) {
+      try {
+        const devs = await listDevices(rid);
+        if (devs) {
+          const dv = verifyDevice(cookies().get(deviceCookieName(String(hit.raw.slug)))?.value);
+          out.rkeys = devs.map((d) => ({ id: d.id, label: d.label || "", method: d.method, at: d.created_at, me: !!dv && dv.devId === d.id }));
+          out.rmax = MAX_DEVICES;
+        }
+      } catch { /* 一覧が出せなくても画面は出す */ }
     }
     // v2: お部屋の操作 (本人確認済み・宿泊中のゲスト)。失敗しても画面は出す (操作は今のお部屋のページへ)
     if (rid && cur && cur.id === rid && !co?.done && hit.raw.slug) {
