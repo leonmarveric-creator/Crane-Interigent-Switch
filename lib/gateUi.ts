@@ -32,6 +32,20 @@ paint()})();`;
 export function esc(s: unknown): string { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string)); }
 export const gateHead = (title: string) => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)}</title><meta name="robots" content="noindex"><meta name="theme-color" content="#f4efe4"><style>${GATE_CSS}</style></head><body>`;
 
+
+/* 「登録したのに毎回番号を聞かれる」ときの案内 (プライベートブラウズ)。4 桁の画面の下に、たたんだ形で出す */
+export const PRIV_HTML = `<div class="pvh" id="pvh"><button type="button" class="pvq" id="pvq"><span class="pvi">?</span><span id="pvqt"></span><span class="pva">›</span></button><div class="pvb" id="pvb" hidden></div></div>`;
+export const PRIV_CSS = `.pvh{margin:16px auto 0;max-width:340px;text-align:left}.pvq{display:flex;align-items:center;gap:9px;width:100%;padding:11px 12px;border:1px solid rgba(184,146,79,.45);background:rgba(255,253,247,.75);font:inherit;font-size:12.5px;color:#5a4d3e;text-align:left}.pvq .pvi{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:50%;background:#1d1814;color:#f1dfae;font-size:12px;font-weight:700}.pvq #pvqt{flex:1}.pvq .pva{transition:transform .25s;color:#b8924f;font-size:16px}.pvh.on .pva{transform:rotate(90deg)}.pvb{padding:12px 14px 4px;border:1px solid rgba(184,146,79,.45);border-top:0;background:#fffdf8;font-size:12.5px;color:#5a4d3e;line-height:1.7}.pvb p{margin:0 0 8px}.pvb ol{margin:0 0 8px;padding-left:20px}.pvb li{margin:0 0 4px}.pvb b{color:#1d1814}.pvb .pvd{display:inline-block;width:42px;height:14px;vertical-align:-2px;margin:0 3px;border-radius:7px;background:#2b2b2e}.pvb small{display:block;margin:6px 0 8px;color:#8c7c68;font-size:11.5px}`;
+export const PRIV_JS = `(function(){const PT={
+ja:{q:"登録したのに、毎回番号を聞かれる場合",p:"Safari が<b>プライベートモード</b>になっていると、登録が保存されません。アドレスバーが<span class=\\"pvd\\"></span>のように黒っぽいときはプライベートモードです。",s:["Safari の<b>タブ一覧</b>を開く（四角が 2 つ重なったボタン。見当たらないときは「…」から）","下の<b>「プライベート」</b>を<b>「〇個のタブ」</b>に切り替える","もう一度シールにタッチして、4 桁と登録をやり直す"],a:"Android（Chrome）の場合は、シークレットタブを閉じて、ふつうのタブで開いてください。"},
+en:{q:"Registered, but asked for the code every time?",p:"Registration isn't saved in Safari <b>Private Browsing</b>. If the address bar looks dark <span class=\\"pvd\\"></span>, you're in Private mode.",s:["Open Safari’s <b>tab overview</b> (the two-squares button, or via “…”)","At the bottom, switch from <b>“Private”</b> to <b>“# Tabs”</b>","Tap the sticker again and redo the code and registration"],a:"On Android (Chrome), close the Incognito tab and open it in a normal tab."},
+zh:{q:"已经登记了，却每次都要输入号码？",p:"Safari 处于<b>无痕浏览</b>时，登记不会被保存。地址栏像<span class=\\"pvd\\"></span>这样颜色发黑时，就是无痕模式。",s:["打开 Safari 的<b>标签页一览</b>（两个重叠方块的按钮，找不到时从“…”里打开）","在下方把<b>“无痕浏览”</b>切换到<b>“〇个标签页”</b>","再碰一下贴纸，重新输入号码并登记"],a:"安卓（Chrome）请关闭无痕标签页，用普通标签页打开。"},
+ko:{q:"등록했는데 매번 번호를 물어보나요?",p:"Safari가 <b>개인정보 보호 브라우징</b>이면 등록이 저장되지 않습니다. 주소창이 <span class=\\"pvd\\"></span>처럼 어두우면 개인정보 보호 모드입니다.",s:["Safari의 <b>탭 목록</b> 열기(사각형 두 개가 겹친 버튼, 없으면 “…”에서)","아래에서 <b>‘개인정보 보호’</b>를 <b>‘〇개의 탭’</b>으로 전환","스티커에 다시 대고 번호 입력과 등록을 다시 하기"],a:"안드로이드(Chrome)는 시크릿 탭을 닫고 일반 탭에서 열어 주세요."}};
+ const box=document.getElementById("pvh");if(!box)return;const q=document.getElementById("pvq"),b=document.getElementById("pvb");
+ function draw(){const l=(typeof L!=="undefined"&&PT[L])?L:"en",t=PT[l];document.getElementById("pvqt").textContent=t.q;b.innerHTML="<p>"+t.p+"</p><ol>"+t.s.map(x=>"<li>"+x+"</li>").join("")+"</ol><small>"+t.a+"</small>"}
+ q.onclick=()=>{const on=b.hidden;b.hidden=!on;box.classList.toggle("on",on)};
+ document.querySelectorAll("[data-l]").forEach(x=>x.addEventListener("click",()=>setTimeout(draw,0)));draw()})();`;
+
 const LANG_BTNS = `<div class="lg"><button data-l="en">EN</button><button data-l="zh">中文</button><button data-l="ko">한국어</button><button data-l="ja">日本語</button></div>`;
 export const ICON_PHONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>`;
 const ICON_ONCE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>`;
@@ -81,7 +95,7 @@ export function tapRoomHtml(a: { code: string; kanji: string; en: string }): str
   return `${gateHead("CRANE NEST · Room key")}${gateFrame("", "")}<main>${LANG_BTNS}
 <div class="hd mn"><span>CRANE NEST · <b>ROOM KEY</b></span><span id="hdr">JST <b id="tm"></b></span></div>
 <section class="sc on" id="sc-pin">${ensoHtml(a.kanji, a.en.toUpperCase())}<h1 class="mi" id="t"></h1><p class="sb" id="s"></p>
-${PIN_HTML}<input id="nm" autocomplete="name"><button class="btn" id="go" disabled><span class="sq"><i></i></span><span id="gt"></span></button><div id="er"></div><div class="ft"><span id="n"></span><span class="mn">CRANE NEST · IZUMISANO · N34.40° E135.31°</span></div></section>
+${PIN_HTML}<input id="nm" autocomplete="name"><button class="btn" id="go" disabled><span class="sq"><i></i></span><span id="gt"></span></button><div id="er"></div><style>${PRIV_CSS}</style>${PRIV_HTML}<div class="ft"><span id="n"></span><span class="mn">CRANE NEST · IZUMISANO · N34.40° E135.31°</span></div></section>
 <section class="sc" id="sc-reg"><div class="cd"><div class="cs"><span id="rg"></span>REGISTER</div><div class="ct mi" id="rq"></div><p class="cp" id="rp"></p>
 <button class="op pri" id="r1"><span class="ic">${ICON_PHONE}</span><span><b id="r1t"></b><small id="r1s"></small></span></button>
 <button class="op lt" id="r0"><span id="r0t"></span></button><div id="rer" style="min-height:20px;margin-top:8px;font-size:13px;color:#a93226;text-align:center"></div><p id="rpv" style="margin:6px 0 0;font-size:11px;line-height:1.6;color:#8c7c68"></p></div></section>
@@ -111,7 +125,7 @@ async function reg(mode){const t=T[L];$("r1").disabled=true;$("r0").disabled=tru
  $("r1").disabled=false;$("r0").disabled=false;$("rp").textContent=t.rp;
  if(j&&j.full){full=true;cnt=j.count||cnt;draw();return}
  $("rer").textContent=r?t.no:t.net}
-$("go").onclick=send;window.__pinInput=v=>{$("er").textContent="";if(v.length===4&&!$("nm").classList.contains("on"))send()};
+$("go").onclick=send;window.__pinInput=v=>{$("er").textContent="";if(v.length===4&&!$("nm").classList.contains("on"))send()};${PRIV_JS}
 $("pin-i").addEventListener("keydown",e=>{if(e.key==="Enter")send()});$("nm").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
 $("r1").onclick=()=>reg("device");$("r0").onclick=()=>reg("once");
 draw();setTimeout(()=>window.__pin.focus(),400);</script><script>${ROOM_MOTIF_JS}</script><script>${GATE_WELCOME_JS}</script></body></html>`;

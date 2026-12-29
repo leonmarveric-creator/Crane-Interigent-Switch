@@ -15,7 +15,7 @@ import { keyStateFor, SESSION_GRACE_MS } from "@/lib/smartkeyLogic";
 import { withEffectiveTimes, isMissingColumn } from "@/lib/stayTimes";
 import { toCabinRoom } from "@/lib/cabinData";
 import { INTRO_JS, INTRO_PAGE } from "@/lib/cabinHolo";
-import { gateHead, gateFrame, ensoHtml, ENSO_JS, PIN_HTML, PIN_JS, ICON_PHONE } from "@/lib/gateUi";
+import { gateHead, gateFrame, ensoHtml, ENSO_JS, PIN_HTML, PIN_JS, ICON_PHONE, PRIV_HTML, PRIV_CSS, PRIV_JS } from "@/lib/gateUi";
 
 export interface GuideCodes { ent: string | null; room: string | null }
 /** チェックアウトのボタン用 (このゲストの予約の、実際のチェックアウト時刻と、済んでいればその時刻) */
@@ -150,7 +150,7 @@ export function gateHtml(a: { entranceSlug: string | null; roomSlug: string | nu
 ${ensoHtml(a.roomKanji || "鶴", a.roomEn ? String(a.roomEn).toUpperCase() : a.roomKanji ? "" : "CRANE NEST")}
 <h1 class="mi" id="t"></h1><p class="sb" id="s"></p>
 ${PIN_HTML}<input id="nm" autocomplete="name">
-<button class="btn" id="go" disabled><span class="sq"><i></i></span><span id="gt"></span></button><div id="er"></div><div class="ft"><span id="n"></span><span class="mn">CRANE NEST · IZUMISANO · N34.40° E135.31°</span></div></main>
+<button class="btn" id="go" disabled><span class="sq"><i></i></span><span id="gt"></span></button><div id="er"></div><style>${PRIV_CSS}</style>${PRIV_HTML}<div class="ft"><span id="n"></span><span class="mn">CRANE NEST · IZUMISANO · N34.40° E135.31°</span></div></main>
 <script>${ENSO_JS}${PIN_JS}</script>
 <script>
 const A=${D};
@@ -212,7 +212,7 @@ async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)
  if(r.status===409||(j&&j.needName)){$("nm").classList.add("on");$("er").textContent=t.need;$("nm").focus();return}
  if(r.status===403||r.status===404){$("er").textContent=t.no;return}
  $("er").textContent=t.bad;window.__pin.bad();window.__pin.clear();window.__pin.focus()}
-$("go").onclick=send;window.__pinInput=v=>{$("er").textContent="";if(v.length===4&&!$("nm").classList.contains("on"))send()};
+$("go").onclick=send;window.__pinInput=v=>{$("er").textContent="";if(v.length===4&&!$("nm").classList.contains("on"))send()};${PRIV_JS}
 $("pin-i").addEventListener("keydown",e=>{if(e.key==="Enter")send()});$("nm").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
 draw();
 </script><script>${ROOM_MOTIF_JS}</script><script>${GATE_WELCOME_JS}</script></body></html>`;
