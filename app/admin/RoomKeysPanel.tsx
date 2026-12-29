@@ -9,7 +9,7 @@ type Log = { created_at: string; room_id: string | null; reservation_id: string 
 const md = (t: string) => { const d = new Date(Date.parse(t) + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 
 export default function RoomKeysPanel({ rooms }: { rooms: Room[] }) {
-  const [st, setSt] = useState<{ missing: boolean; max: number; devices: Dev[]; logs: Log[] } | null>(null);
+  const [st, setSt] = useState<{ missing: boolean; max: number; devices: Dev[]; logs: Log[]; pin?: { fails: number; locked: number } } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const load = () => fetch("/api/admin/room-keys", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.ok) setSt(j); }).catch(() => {});
   useEffect(() => { load(); }, []);
@@ -25,6 +25,18 @@ export default function RoomKeysPanel({ rooms }: { rooms: Room[] }) {
         <button onClick={load} className="rounded-lg border border-white/10 p-1.5 text-white/60"><RefreshCw className="h-3.5 w-3.5" /></button>
       </div>
       <p className="mt-1 text-[11px] leading-relaxed text-white/45">NFC シールで「このスマホを鍵として登録」したもの。1 予約 {st?.max ?? 5} 台まで、チェックアウトで自動的に消えます。おかしな登録はここから解除できます。</p>
+      {st?.pin && (
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+          <span className="min-w-0 flex-1 text-[11px] leading-relaxed text-white/60">
+            <b className="block text-xs text-white/85">4 桁の入力ロック</b>
+            この 10 分の間違い {st.pin.fails} 回 · ロック中 {st.pin.locked} 件（間違えたスマホだけ 10 分ロック。建物全体はロックしません）
+          </span>
+          <button disabled={busy === "pins"} onClick={async () => { setBusy("pins"); await fetch("/api/admin/room-keys", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ resetPins: true }) }).catch(() => null); setBusy(null); load(); }}
+            className="shrink-0 rounded-lg border border-amber-300/40 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-100 disabled:opacity-50">
+            {busy === "pins" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "ロックを解除"}
+          </button>
+        </div>
+      )}
       {!st && <div className="mt-3 flex items-center gap-2 text-xs text-white/50"><Loader2 className="h-3.5 w-3.5 animate-spin" /> 読み込み中…</div>}
       {st?.missing && <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-[11px] text-amber-100"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Supabase で supabase/migration_room_device_keys.sql を実行すると、一覧と解除が使えます (実行前でも登録・タッチで開くは動きます)。</div>}
       {st && !st.missing && byRes.size === 0 && <p className="mt-3 text-xs text-white/40">いま登録されたスマホはありません。</p>}
