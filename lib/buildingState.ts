@@ -36,6 +36,8 @@ export const ACTION_EFFECT: Record<string, Partial<Record<Part, boolean>>> = {
   ac_on: { ac: ON }, ac_off: { ac: OFF }, ac_comfort: { ac: ON },
   wafu_on: { wa: ON }, wafu_off: { wa: OFF }, wafu_on_warm: { wa: ON }, wafu_mode: { wa: ON, ceil: OFF, galaxy: OFF, nest: OFF }, hana_mode: { wa: ON, ceil: OFF, galaxy: OFF, nest: OFF },
   wafu_prewake: { wa: ON }, wafu_wake_auto_off: { wa: OFF },
+  // 光目覚まし: 時刻にメインライト (天井) をつける
+  wake_auto: { ceil: ON }, wake_manual: { ceil: ON },
   galaxy_on: { galaxy: ON, ceil: OFF, nest: OFF, wa: OFF }, galaxy_off: { galaxy: OFF },
   nest_on: { nest: ON, ceil: OFF, galaxy: OFF, wa: OFF }, nest_off: { nest: OFF },
   welcome: { ac: ON, ceil: ON }, welcome_cozy: { ac: ON, wa: ON, ceil: OFF, galaxy: OFF, nest: OFF }, welcome_hana: { ac: ON, wa: ON, ceil: OFF, galaxy: OFF, nest: OFF },
