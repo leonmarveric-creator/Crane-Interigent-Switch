@@ -80,7 +80,7 @@ document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{L=b.dataset.l;dr
  *  4 桁 → (合えば) 「このスマホを鍵にしますか？」→ 登録 / 今回だけ → コンシェルジュで自動で開く。
  *  他の部屋の 4 桁だったら、他の部屋の画面。
  */
-export function tapRoomHtml(a: { code: string; kanji: string; en: string }): string {
+export function tapRoomHtml(a: { code: string; kanji: string; en: string; nite?: boolean }): string {
   const D = JSON.stringify(a).replace(/</g, "\\u003c");
   const T = {
     ja: { t: "お部屋の鍵 · 4 桁を入力", s: "ご予約の電話番号の下 4 桁です。お部屋の鍵は、はじめにこのスマホで確認します。", go: "確認する", ok: "確認しました", nm: "お名前（ご予約のお名前）", need: "同じ番号のご予約があります。お名前も入力してください。", bad: "番号が違います。もう一度お確かめください。", lock: "このスマホはしばらく入力できません。{M} 分後にもう一度お試しください。お急ぎのときはスタッフにお知らせください。", no: "いま有効なご予約が見つかりません。", net: "通信できませんでした。もう一度お試しください。", n: "番号が分からないときは、スタッフにお尋ねください。",
@@ -120,7 +120,7 @@ async function send(){const pin=window.__pin.val(),t=T[L];if(pin.length<4||busy)
  if(r.status===403||r.status===404){$("er").textContent=t.no;return}
  $("er").textContent=t.bad;window.__pin.bad();window.__pin.clear();window.__pin.focus()}
 async function reg(mode){const t=T[L];$("r1").disabled=true;$("r0").disabled=true;$("rer").textContent="";$("rp").textContent=t.wait;
- const {r,j}=await post("/api/tap/"+encodeURIComponent(A.code)+"/register",{fresh,mode});
+ const {r,j}=await post("/api/tap/"+encodeURIComponent(A.code)+"/register",{fresh,mode,nite:!!A.nite});
  if(r&&r.ok&&j&&j.url){location.replace(j.url);return}
  $("r1").disabled=false;$("r0").disabled=false;$("rp").textContent=t.rp;
  if(j&&j.full){full=true;cnt=j.count||cnt;draw();return}

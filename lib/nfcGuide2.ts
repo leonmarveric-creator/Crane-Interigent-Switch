@@ -4,6 +4,7 @@
  */
 import { NFC2_HTML } from "@/lib/nfcPage2";
 import type { NfcData } from "@/lib/nfcGuide";
+import { NITE_JS } from "@/lib/niteSheet";
 
 /** 名前などに使えない文字を外す (HTML・JS の文字列の中にそのまま入るので) */
 const clean = (v: string) => v.replace(/[<>&"'`\\$@]/g, "").replace(/\s+/g, " ").trim();
@@ -44,5 +45,7 @@ export function nfcHtml2(d: NfcData): string {
   };
   let html = NFC2_HTML.replace(/@@[A-Z]+@@/g, (m) => map[m] ?? "");
   html = html.replace("<!--HOME-->", head).replace("__DATA__", JSON.stringify(d).replace(/</g, "\\u003c"));
+  // おやすみタグから開いたときだけ、おやすみのシートを足す (ふだんのコンシェルジュは何も変わらない)
+  if (d.nite) html = html.replace(/<\/body>(?![\s\S]*<\/body>)/, () => "<script>" + NITE_JS + "</script></body>");
   return html;
 }

@@ -55,6 +55,10 @@ export interface NfcData {
   /** 新しいコンシェルジュ (v2) 用: お部屋の操作 (本人確認済み・宿泊中だけ)。銀河の自動 OFF 時刻・Dream Fade の開始・光目覚まし・最後に操作した状態 */
   /** 鍵のシート (タッチで開く・コンシェルジュの「エントランス」)。lib/tapKey.ts */
   key?: import("@/lib/tapKey").TapKeyInfo | null;
+  /** おやすみタグ: 出発の日のチェックアウト時刻と送迎予約 (行き先・出発・便) */
+  plan?: { co: string; drop: { date: string | null; dep: string | null; dest: string | null; term: string | null; intent: string | null; flightAt: string | null; pax: number } | null } | null;
+  /** おやすみタグ (/n/[部屋]) から開いた */
+  nite?: boolean;
   ctl?: { slug: string; wafu: boolean; galaxy: boolean; gxOff: string | null; df: string | null; alarm: { at: string; mode: string | null } | null; last: { light?: 0 | 1; wafu?: 0 | 1; ac?: 0 | 1 } } | null;
 }
 
@@ -198,6 +202,7 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
       const rawDrop = (drops as any)[leave.id];
       const d = airportRid && !isOwnDepartureDrop(rawDrop, leave.checkOut) ? null : rawDrop;
       if (airportRid && leave.id === airportRid) out.airportGuide = airportGuideFromDrop(d, leave.checkOut);
+      out.plan = { co: String(leave.checkOut), drop: d ? { date: d.date ?? null, dep: d.departAt ?? null, dest: d.dest ?? null, term: d.terminal ?? null, intent: d.intent ?? null, flightAt: d.flightAt ?? null, pax: Number(d.pax) || 1 } : null };
       const dest = String(d?.dest || ""), t = String(d?.terminal || "") === "2" ? "t2" : "t1";
       if (d && /りんくう|臨空|rinku/i.test(dest) && d.intent !== "nankai") out.trip = `rinku-${t}`;
       // 駅で降りるゲスト → 電車の案内 (りんくうタウン = 関空方面・日根野 = 大阪方面を最初に出す)
