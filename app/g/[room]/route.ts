@@ -56,6 +56,7 @@ export async function GET(req: NextRequest, { params }: { params: { room: string
           key.tap = t && t.rid === a.rid ? { door: t.door } : w ? { door: "wrong", w } : null;
           d.key = key;
         }
+        if (req.nextUrl.searchParams.get("nite") === "1") d.nite = true;
       }
       const res = new NextResponse(render(req, d), { headers: H });
       for (const c of a.cookies) res.cookies.set(c.name, c.value, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires: c.expires });
