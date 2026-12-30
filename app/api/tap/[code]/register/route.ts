@@ -18,7 +18,7 @@ const J = (v: any, status = 200) => NextResponse.json(v, { status, headers: { "c
  * POST /api/tap/[code]/register  { fresh, mode: "device" | "once" }
  */
 export async function POST(req: NextRequest, { params }: { params: { code: string } }) {
-  const b = (await req.json().catch(() => ({}))) as { fresh?: string; mode?: string };
+  const b = (await req.json().catch(() => ({}))) as { fresh?: string; mode?: string; nite?: boolean };
   const rid = verifyFresh(b.fresh);
   if (!rid) return J({ ok: false, error: "EXPIRED" }, 401);
   const hit = await tapRoomOf(params.code);
@@ -32,7 +32,8 @@ export async function POST(req: NextRequest, { params }: { params: { code: strin
   if (String(r.assigned_room_id || r.room_id) !== String(room.id)) return J({ ok: false, error: "OTHER_ROOM" }, 403);
   const url = new URL(`/g/${encodeURIComponent(room.slug)}`, req.url);
   url.searchParams.set("k", guideKeyFor({ rid, roomSlug: String(room.slug), checkOut: String(r.check_out) }));
-  url.searchParams.set("tap", signTap("room", rid));
+  // おやすみタグ (枕元) から来たときは、ドアは開けずにおやすみのシートを出す
+  if (b.nite) url.searchParams.set("nite", "1"); else url.searchParams.set("tap", signTap("room", rid));
   const out = (v: any) => J({ ok: true, url: url.pathname + url.search, ...v });
   if (b.mode !== "device") return out({ registered: false });
   const add = await addDevice(rid, String(room.id), deviceLabel(req.headers.get("user-agent")), "tap");
