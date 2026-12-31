@@ -145,7 +145,8 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
     // v2: お迎えの送迎中か (今動いている乗車)
     if (rid && cur && cur.id === rid) {
       const { data: act } = await supabaseAdmin.from("cabin_trips").select("id").eq("reservation_id", cur.id).neq("direction", "out").eq("status", "active").limit(1).then((r) => r, () => ({ data: null } as any));
-      out.riding = !!(act ?? []).length;
+      // お部屋の鍵を一度でも開けた (welcomed_at) = もう着いている → 送迎の記録が残っていても「送迎中」にしない (部屋の操作を出す)
+      out.riding = !!(act ?? []).length && !(out.arrive && out.arrive.arrived);
     }
     // v2: お部屋の鍵として登録したスマホの一覧 (鍵の画面)。表が無ければ出さない
     if (rid && cur && cur.id === rid && !co?.done && hit.raw.slug) {
