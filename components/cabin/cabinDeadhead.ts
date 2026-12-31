@@ -112,6 +112,9 @@ export function createDeadhead(c: DhCtx): Deadhead {
     const line = DH_LINES[k]; if (!line) return Q;
     Q = Q.then(async () => {
       if (!onNow) return; /* 回送が終わったあとに残っていたひと言は流さない */
+      // 出発シーケンスなどの演出が出ている間は、ASTRAEA の声と重ねない (終わるまで待つ。最大 100 秒)
+      for (let i = 0; i < 200 && onNow && c.quiet?.(); i++) await new Promise((r) => setTimeout(r, 500));
+      if (!onNow) return;
       $("dhJ").textContent = line.ja; $("dhE").textContent = line.en; $("dhSub").classList.add("talk"); talking = true;
       // スマホが鳴らし始めたら iPad は音を消して長さだけ合わせる。返事が無ければ iPad が鳴らす
       const rm = c.remote() ? await c.say(dhAudio(k), line.en) : false;
