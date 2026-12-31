@@ -47,7 +47,8 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   if (!isStaff()) return J({ ok: false, error: "UNAUTHORIZED" }, 401);
   const n = Math.max(1, Math.min(1000, Number(req.nextUrl.searchParams.get("n")) || 200));
-  const now = Date.now(), m0 = month(now), m1 = month(now - 32 * 864e5);
+  // 先月 = 今月 1 日の前の日の月 (32 日前だと、1 日には先々月を読んでしまい、先月の記録が抜けていた)
+  const now = Date.now(), m0 = month(now), m1 = month(Date.parse(`${m0}-01T00:00:00+09:00`) - 864e5);
   const a = (await Promise.all([m1 === m0 ? [] : load(m1), load(m0)])).flat();
   return J({ ok: true, recs: a.slice(-n).reverse() });
 }
