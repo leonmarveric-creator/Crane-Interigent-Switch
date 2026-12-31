@@ -148,6 +148,8 @@ export function createAirport(c: AirportCtx) {
     setTimeout(() => { if (!el?.classList.contains("on")) fx(false); }, (window as any).__CAB_LITE ? 3000 : 1200); // スマホ: 演出の片づけと、地図の描き直し (新しい場所のタイルを一気に読む) を重ねない
     setTimeout(() => { if (!cur) fxRun(null); }, (window as any).__CAB_LITE ? 9000 : 6000); // 描き直しの途中で落ちても「この演出で落ちた」とわかるように、印は少しあとで消す
     c.duck(1); // すぐ音楽を戻す (1 秒後)
+    // スマホ: 演出を閉じたあと 15 秒は、地図・舞うものを軽く描く (3D の片づけと地図の描き直しが重なって落ちていた: 12/31 22:53・1/1 6:54)
+    if ((window as any).__CAB_LITE) (window as any).__CAB_CALM = Date.now() + 15000;
     try { c.onClose?.(); } catch { /* */ }
   }
   function open(cmd: string) {

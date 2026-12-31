@@ -666,7 +666,8 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
     const loop = () => {
       if (generation !== ptGeneration) return;
       if (!ptOn) { px.clearRect(0, 0, w, h); return; }
-      if (LT) { const nw = performance.now(); if ((window as any).__CAB_BG || nw - lastF < 32) { requestAnimationFrame(loop); return; } lastF = nw; }
+      if (LT) { const nw = performance.now(), W0 = window as any; if (W0.__CAB_BG || nw - lastF < 50) { requestAnimationFrame(loop); return; } lastF = nw;
+        /* スマホが重くて冷ましている間は、舞うものを止めておく (消して待つ) */ if (Date.now() < Math.max(Number(W0.__CAB_COOL) || 0, Number(W0.__CAB_CALM) || 0)) { px.clearRect(0, 0, w, h); requestAnimationFrame(loop); return; } }
       px.clearRect(0, 0, w, h); const t = performance.now() / 1000;
       for (const p of pts) {
         if (fx === "firefly") {

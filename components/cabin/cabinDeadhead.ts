@@ -413,7 +413,7 @@ export function createDeadhead(c: DhCtx): Deadhead {
   }
   document.addEventListener?.("visibilitychange", syncRadarVisibility);
   let lf = 0;
-  function loop(n?: number) { raf = requestAnimationFrame(loop); syncRadarVisibility(); const W = window as any; if (W.__CAB_BG || document.hidden) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < (idleNow() ? 1000 : Date.now() - dhAt > 25000 ? 200 : 60)) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ。出てから 25 秒たったら 1 秒 5 コマ (ゲストが乗る前の回送で iPhone を熱くしない。乗車の瞬間に落ちにくくする)
+  function loop(n?: number) { raf = requestAnimationFrame(loop); syncRadarVisibility(); const W = window as any; if (W.__CAB_BG || document.hidden) return; if (W.__CAB_LITE) { const t = n ?? 0; if (t - lf < (idleNow() || Date.now() < Math.max(Number(W.__CAB_COOL) || 0, Number(W.__CAB_CALM) || 0) ? 1000 : Date.now() - dhAt > 25000 ? 200 : 60)) return; lf = t; } radar(); stars(); npTick(); } // スマホは 1 秒 16 コマ。出てから 25 秒たったら 1 秒 5 コマ (ゲストが乗る前の回送で iPhone を熱くしない。乗車の瞬間に落ちにくくする)
   function hide() { if (!onNow) return; onNow = false; fxLogEnd("dh"); syncRadarVisibility(); trip = null; npShown = false; host.classList.remove("on", "boost", "over", "np", "npp"); c.stage.classList.remove("dh-on"); $("dhWbP").classList.remove("on"); cancelAnimationFrame(raf); clearInterval(iv); stopVoice(el); jvCar();
     if ((window as any).__CAB_LITE && map) {
       if (routeLayout !== null) { clearTimeout(routeLayout); routeLayout = null; }

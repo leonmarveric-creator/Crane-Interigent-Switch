@@ -66,12 +66,15 @@ export function createHoloMap(host: HTMLElement, opt: { anchor?: Element | null;
     return true;
   }
 
+  let glow = true;
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
     const W = window as any; if (dead || W.__CAB_BG || document.hidden) return;
     const idle = (opt.idle && opt.idle()) || (moveAt && now - moveAt > 30000);
     // スマホは 1 秒 15 コマ (前は 30)。重くて「カクついたので演出を休む」見張りが働き、演出が出なくなるのを防ぐ
-    if (now - last < (idle ? 1000 : W.__CAB_LITE ? 66 : 33)) return; last = now;
+    // スマホが重くなって「冷ます」中 (__CAB_COOL: 1 秒 10 コマを切った) → 1 秒 4 コマ・光のにじみ無しで描いて、iPhone の熱とメモリを下げる (落ちる前に軽くする)
+    const cool = !!W.__CAB_LITE && Date.now() < Math.max(Number(W.__CAB_COOL) || 0, Number(W.__CAB_CALM) || 0);
+    if (now - last < (idle ? 1000 : cool ? 250 : W.__CAB_LITE ? 66 : 33)) return; last = now; glow = !cool;
     if (!size()) return;
     // カメラ: 車について行く・進む向きを上に・速いときは少し引く
     const tgt = car ?? (RT.length ? RT[0] : mk.home ? toM(mk.home) : [0, 0]);
@@ -129,7 +132,7 @@ export function createHoloMap(host: HTMLElement, opt: { anchor?: Element | null;
     // 遠くは霧で消す
     const fog = g.createLinearGradient(0, 0, 0, CH * 0.45); fog.addColorStop(0, "rgba(1,4,10,1)"); fog.addColorStop(0.55, "rgba(2,8,18,.75)"); fog.addColorStop(1, "rgba(2,8,18,0)"); g.fillStyle = fog; g.fillRect(0, 0, CW, CH * 0.45);
     // 光のにじみ (1/4 に縮めて重ねるだけ)
-    if (bl.width > 0) { blg.clearRect(0, 0, bl.width, bl.height); blg.drawImage(cv, 0, 0, bl.width, bl.height); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.4; g.drawImage(bl, 0, 0, cv.width, cv.height); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
+    if (glow && bl.width > 0) { blg.clearRect(0, 0, bl.width, bl.height); blg.drawImage(cv, 0, 0, bl.width, bl.height); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.4; g.drawImage(bl, 0, 0, cv.width, cv.height); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
   }
 
   raf = requestAnimationFrame(frame);
