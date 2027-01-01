@@ -5,6 +5,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { toCabinRoom } from "@/lib/cabinData";
 import { craneNestOn, craneNestReport, type CnReportRow } from "@/lib/craneNest";
+import { linkCnDrop } from "@/app/staff/cnLink";
 
 type L = "ja" | "zh";
 const TX = {
@@ -15,7 +16,8 @@ const TX = {
 function whyZh(s: string) {
   return s.replace(/^合言葉に合う予約がありません（期間外・キャンセル）$/, "找不到与二维码对应的预约（不在期间内或已取消）")
     .replace(/^お部屋「(.*)」がわかりません$/, "无法识别房间「$1」")
-    .replace(/^(\S+) にチェックアウトする「(.)」の予約がありません$/, "没有 $1 退房的「$2」房间预约");
+    .replace(/^(\S+) にチェックアウトする「(.)」の予約がありません$/, "没有 $1 退房的「$2」房间预约")
+    .replace(/^(\S+) に「(.)」の予約が 2 つあり（振替など）、どちらの送迎か決められません。下で選んでください$/, "$1 有 2 个「$2」房间的预约（换房等），无法自动判断是谁的送机。请在下面选择");
 }
 
 const D = 86400e3;
@@ -95,6 +97,17 @@ function Row({ r, lang }: { r: CnReportRow; lang: L }) {
           <>⚠ {t.notLinked}：{lang === "zh" ? whyZh(r.why ?? "") : r.why}{r.hasToken ? "" : <span className="ml-1 text-xs text-[#8a7a66]">{t.notQr}</span>}</>
         )}
       </div>
+      {!r.res && r.cands && r.cands.length > 1 ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-[#8a7a66]">{lang === "zh" ? "是谁的送机？" : "どの予約の送迎？"}</span>
+          {r.cands.map((c) => (
+            <form key={c.id} action={linkCnDrop}>
+              <input type="hidden" name="drop" value={d.id} /><input type="hidden" name="rid" value={c.id} />
+              <button className="rounded-full border border-[#3b3228] bg-white px-3 py-1 font-semibold">{c.room} · {c.guest ?? t.noName}</button>
+            </form>
+          ))}
+        </div>
+      ) : null}
       {r.createdAt ? <div className="mt-1 text-right text-xs text-[#b7a891]">{t.at} {md(r.createdAt)} {hm(r.createdAt)}</div> : null}
     </div>
   );
