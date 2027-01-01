@@ -2,6 +2,7 @@ import { guestJourneyFor } from "@/lib/guestJourney";
 import { NextRequest, NextResponse } from "next/server";
 import { holoRoomOf, holo2RoomOf, introName, INTRO2_PAGE } from "@/lib/cabinHolo";
 import { toCabinRoom } from "@/lib/cabinData";
+import { bookedShowRoom, seasonKeyOf } from "@/lib/roomView";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { signSession, roomCookieName, signScopedSession } from "@/lib/roomSession";
 import {
@@ -95,7 +96,9 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
   const hk = room ? holoRoomOf(toCabinRoom(room)) : null;
   const h2 = !hk && room ? holo2RoomOf(room) : null;
   const iname = introName(name || r.guest_name || r.entrance_name);
-  const intro = hk ? { room: hk, name: iname } : h2 ? { room: h2, name: iname, page: INTRO2_PAGE } : null;
+  // お部屋の振替で「予約の部屋として案内」: 模型は実際の部屋のまま、名前だけ予約の部屋
+  const asKey = hk || h2 ? seasonKeyOf(await bookedShowRoom(String(r.id)).then((b) => (b ? toCabinRoom(b) : null), () => null)) : null;
+  const intro = hk ? { room: hk, name: iname, ...(asKey ? { as: asKey } : {}) } : h2 ? { room: h2, name: iname, page: INTRO2_PAGE, ...(asKey ? { as: asKey } : {}) } : null;
   // パスポート登録が済んでいれば、名前と国 (4 桁が合った本人にだけ。丸窓の旅に使う)
   const cr = room ? toCabinRoom(room) : null;
   const guest = cr ? await guestJourneyFor(String(r.id), { kanji: cr.kanji, en: cr.en }) : null;
