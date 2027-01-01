@@ -1278,14 +1278,14 @@ const overlaps = (a: Reservation, b: Reservation) => Date.parse(a.check_in) < Da
 const fitOf = (from: string, to: string) => SAME_LAYOUT[from] === to ? 3 : !SIZE_GROUP[from] || !SIZE_GROUP[to] ? 0 : SIZE_GROUP[from] === SIZE_GROUP[to] ? 2 : SIZE_GROUP[to] === "L" ? 1 : SIZE_GROUP[from] === "L" ? -1 : 0;
 const md = (iso: string) => { const d = new Date(Date.parse(iso) + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 
-/** 振替の印: 「春 → 松〔春として案内〕」。here = 今日の表 (泊まる部屋の行) に出すとき */
+/** 振替の印: 予約の行「振替 → 松（お客さんには春）」/ 今日の表の泊まる部屋の行「振替：予約は春（お客さんには春）」 */
 function SwapBadge({ r, rooms, here }: { r: Reservation; rooms: Room[]; here?: boolean }) {
   const byId = new Map(rooms.map((x) => [x.id, x]));
   const bk = roomLabel(byId.get(r.room_id || "")), to = roomLabel(byId.get(r.assigned_room_id || ""));
   const as = String(r.assigned_view || "").startsWith(VIEW_BOOKED);
   return (
     <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
-      {here ? `振替 ${bk} → ここ` : `${bk} → ${to}`}{as ? `〔${bk}として案内中〕` : ""}
+      {here ? `振替：予約は${bk}` : `振替 → ${to}`}{as ? `（お客さんには${bk}）` : ""}
     </span>
   );
 }

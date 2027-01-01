@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireAdmin } from "@/lib/adminAuth";
 import { runIcalSync } from "@/lib/syncIcal";
 import { viewValue } from "@/lib/roomViewCore";
+import { notifySignBack } from "@/lib/swapNotify";
 import { isMissingColumn } from "@/lib/stayTimes";
 
 /**
@@ -182,12 +183,25 @@ export async function swapRoom(formData: FormData): Promise<{ ok: boolean; error
   const id = String(formData.get("id") || "");
   const room = String(formData.get("room") || "").trim();
   if (!id) return { ok: false, error: "NO_ID" };
-  const { data: r } = await supabaseAdmin.from("reservations").select("id, room_id").eq("id", id).maybeSingle();
+  const { data: r } = await supabaseAdmin.from("reservations").select("id, room_id, assigned_room_id, check_in, check_out").eq("id", id).maybeSingle();
   if (!r) return { ok: false, error: "NO_RES" };
   const to = room && room !== String(r.room_id) ? room : null; // 元の部屋を選んだら、振替なし
+  // 移す先 (元の部屋に戻すときは元の部屋) に、日にちが重なるほかの予約がないか (画面が古いままでも二重にならないように)
+  const dest = to || String(r.room_id);
+  {
+    const { data: others } = await supabaseAdmin.from("reservations").select("id, guest_name, entrance_name").neq("id", id).neq("status", "cancelled")
+      .lt("check_in", r.check_out).gt("check_out", r.check_in)
+      .or(`assigned_room_id.eq.${dest},and(assigned_room_id.is.null,room_id.eq.${dest})`);
+    const o = ((others ?? []) as any[])[0];
+    if (o) return { ok: false, error: `その部屋には日にちが重なる予約があります（${o.entrance_name || o.guest_name || "ゲスト"}）` };
+  }
   const view = to ? viewValue(String(formData.get("view") || "") === "booked", String(formData.get("notice") || "") === "1") : null;
   let { error } = await supabaseAdmin.from("reservations").update({ assigned_room_id: to, assigned_view: view }).eq("id", id);
   if (error && isMissingColumn(error)) ({ error } = await supabaseAdmin.from("reservations").update({ assigned_room_id: to }).eq("id", id)); // SQL 未実行: 部屋だけ
+  // 走っている送迎があれば、車内の部屋 (準備・操作する部屋) も新しい部屋に (元の部屋のお客さんの機器を動かさないように)
+  if (!error) await supabaseAdmin.from("cabin_trips").update({ room_id: dest }).eq("reservation_id", id).eq("status", "active").then(() => null, () => null);
+  // 前の振替先に看板を付けていたら、戻すお知らせ (取り消し・別の部屋への変更)
+  if (!error && r.assigned_room_id && String(r.assigned_room_id) !== String(r.room_id) && String(r.assigned_room_id) !== String(to || "")) await notifySignBack(id, String(r.assigned_room_id), String(r.room_id));
   revalidatePath("/admin");
   return error ? { ok: false, error: error.message } : { ok: true };
 }
