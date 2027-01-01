@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { toCabinRoom } from "@/lib/cabinData";
+import { showsBooked } from "@/lib/roomViewCore";
 import { CRANENEST_APP_URL } from "@/lib/craneNest";
 import { partyOf } from "@/lib/party";
 
@@ -28,7 +29,10 @@ export async function GET(req: NextRequest) {
   const p = await partyOf(res);
   const roomId = (res as any).assigned_room_id || (res as any).room_id;
   const { data: room } = roomId ? await supabaseAdmin.from("rooms").select("*").eq("id", roomId).maybeSingle() : { data: null };
-  const cr = room ? toCabinRoom(room) : null;
+  // お部屋の振替で「予約の部屋として案内」: お客さんには予約の部屋の名前 (建物は実際の部屋)
+  const { data: shown } = showsBooked(res as any) ? await supabaseAdmin.from("rooms").select("*").eq("id", (res as any).room_id).maybeSingle() : { data: null };
+  const cr0 = room ? toCabinRoom(room) : null, sc = shown ? toCabinRoom(shown) : null;
+  const cr = cr0 && sc ? { ...cr0, kanji: sc.kanji, en: sc.en } : cr0;
   return NextResponse.json({
     ok: true,
     expected: p.expected,
@@ -36,7 +40,7 @@ export async function GET(req: NextRequest) {
     done: p.done,
     // 名前は登録した本人たちが見るだけ。長い名前は切る
     people: p.people.map((x) => ({ n: x.name.slice(0, 32), k: x.kind === "infant" ? "i" : "p" })),
-    room: cr ? { name: String((room as any).display_name || cr.kanji || ""), kanji: cr.kanji ?? null, en: cr.en, building: cr.building } : null,
+    room: cr ? { name: String(((shown ?? room) as any).display_name || cr.kanji || ""), kanji: cr.kanji ?? null, en: cr.en, building: cr.building, ...(sc ? { actual: cr0!.kanji } : {}) } : null,
     checkOut: new Date(Date.parse(out) + 9 * 3600e3).toISOString().slice(0, 10),
   }, { headers: h });
 }
