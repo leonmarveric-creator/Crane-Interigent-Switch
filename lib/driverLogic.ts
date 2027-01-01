@@ -27,6 +27,8 @@ export interface DRes {
   pickupPlace: string | null; pickupAt: string | null; pickupNone: boolean;
   flightNo: string | null; flightInfo: FlightInfo | null; flightCheckedAt: string | null;
   preparedAt: string | null;
+  /** お部屋の振替: 予約の部屋 (振替していなければ null)・お客さんに予約の部屋として見せているか */
+  bookedRoomId?: string | null; swapAs?: boolean;
   /** Crane Nest のシステムの お見送り送迎予約 + パスポート登録 (紐づいたときだけ) */
   drop?: import("@/lib/craneNest").CnDrop | null;
 }

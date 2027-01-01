@@ -22,6 +22,7 @@ import { lightState, type LightPref } from "@/lib/arrivalLight";
 import { toCountryCode } from "@/lib/countryCode";
 import { cookies } from "next/headers";
 import { listDevices, deviceCookieName, verifyDevice, MAX_DEVICES } from "@/lib/roomDeviceKeys";
+import { reservationView, isSwapped, showsBooked, swapQuiet, SAME_LAYOUT } from "@/lib/roomView";
 import { airportGuideFromDrop, airportGuideFromStartedTrip, findAirportReservation, findCurrentReservation, isOwnDepartureDrop, type GuestAirportGuide } from "@/lib/guestAirportGuide";
 
 export interface NfcData {
@@ -59,6 +60,8 @@ export interface NfcData {
   plan?: { co: string; drop: { date: string | null; dep: string | null; dest: string | null; term: string | null; intent: string | null; flightAt: string | null; pax: number } | null } | null;
   /** おやすみタグ (/n/[部屋]) から開いた */
   nite?: boolean;
+  /** お部屋の振替 (本人確認済みのゲスト): 実際の建物・見せている部屋の名前・予約の部屋・同じ間取りか。quiet = お知らせカードを出さない */
+  swap?: { id: string; b: string; show: string; en: string; booked: string; as: boolean; same: boolean; quiet: boolean } | null;
   ctl?: { slug: string; wafu: boolean; galaxy: boolean; gxOff: string | null; df: string | null; alarm: { at: string; mode: string | null } | null; last: { light?: 0 | 1; wafu?: 0 | 1; ac?: 0 | 1 } } | null;
 }
 
@@ -222,6 +225,21 @@ export async function nfcData(key: string, codes: { ent: string | null; room: st
         .in("place_key", ["kix", "kix2"]).gt("started_at", since).lte("started_at", new Date(now).toISOString())
         .order("started_at", { ascending: false }).limit(1).then((r) => r, () => ({ data: null }));
       out.airportGuide = airportGuideFromStartedTrip(trips?.[0], airportRid, now);
+    }
+    // お部屋の振替: 「予約の部屋として案内」なら名前・イラスト・季節は予約の部屋 (鍵・道順・建物・操作は実際の部屋のまま)
+    if (rid) {
+      const v = await reservationView(rid);
+      if (v && isSwapped(v) && String(v.assigned_room_id) === String(hit.raw.id)) {
+        const bk = rooms.find((x) => String(x.raw.id) === String(v.room_id)) ?? null;
+        const as = !!bk && showsBooked(v);
+        if (as && bk) {
+          out.room = { kanji: bk.c.kanji, en: bk.c.en || "" };
+          out.icon = (await roomIcon(String(bk.raw.id), bk.c.kanji)).url;
+          out.home = { icon: homeIconFor(bk.c.kanji), title: `Crane Nest ${bk.c.kanji}` };
+        }
+        out.swap = { id: String(rid).slice(0, 8), b: String(hit.c.building || hit.raw.building || "Crane Nest"), show: out.room?.kanji || hit.c.kanji, en: out.room?.en || hit.c.en || "",
+          booked: bk?.c.kanji || "", as, same: !!bk && SAME_LAYOUT[bk.c.kanji] === hit.c.kanji, quiet: swapQuiet(v) };
+      }
     }
   } catch { /* 読めなくてもページは出す */ }
   if (codes) out.wifi = await guestWifi().catch(() => null);

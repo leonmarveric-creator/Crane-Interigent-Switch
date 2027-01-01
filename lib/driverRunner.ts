@@ -14,6 +14,7 @@ import { pickupBase, batteryTargets, batteryLow, jstDay } from "@/lib/driverLogi
 import { sendWxPusher } from "@/lib/wxpusher";
 import { runTripNotify } from "@/lib/tripNotify";
 import { runFlightLandNotify } from "@/lib/flightLandNotify";
+import { runSwapNotify } from "@/lib/swapNotify";
 import { toCabinRoom } from "@/lib/cabinData";
 
 export async function runDriverAuto(nowMs = Date.now()) {
@@ -33,6 +34,8 @@ export async function runDriverAuto(nowMs = Date.now()) {
     const rooms = new Map((roomRows ?? []).map((r: any) => { const c = toCabinRoom(r, nowMs); return [r.id, { name: String(r.display_name || r.slug || ""), kanji: c.kanji }]; }));
     out.notified += await runFlightLandNotify(res, rooms, nowMs);
   } catch (e) { console.error("flightLandNotify", e); }
+  // 0''. お部屋の振替 (ダブルブッキング・看板を付ける / 戻す)
+  try { out.notified += await runSwapNotify(nowMs); } catch (e) { console.error("swapNotify", e); }
 
   // 1. 自動準備 (時刻で部屋をつけるのはやめた): お迎えのゲストは乗車したとき (lib/cabinRoomPrep)、
   //    自分で来るゲストは部屋の鍵を初めて開けたときのウェルカム (エアコン + 明かり)。チェックイン時刻 (15 時など) には入れない

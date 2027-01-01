@@ -23,6 +23,10 @@ export interface CabinRoom {
   roomCode: string | null;
   /** 和風ライトがあるか (ゲストの「明かりをつけて」で使う) */
   hasWafu: boolean;
+  /** お部屋の振替で「予約の部屋として案内」のとき: 実際の部屋の名前 (kanji / en は見せる部屋の名前になる) */
+  phys?: { kanji: string; en: string };
+  /** そのときの見せる部屋の季節のキー (haru など。鶴屋2のホログラムの名前と声に使う) */
+  asKey?: string | null;
 }
 export interface CabinDevice { id: string; name: string; hasGps: boolean | null; lastSeen: string | null }
 export interface CabinTrip {

@@ -4,6 +4,7 @@ import { getSmartKeySettings } from "@/lib/smartkey";
 import { keyStateFor, hasGeofence } from "@/lib/smartkeyLogic";
 import { withEffectiveTimes, isMissingColumn } from "@/lib/stayTimes";
 import { toCabinRoom } from "@/lib/cabinData";
+import { bookedShowRoom } from "@/lib/roomView";
 
 /**
  * タッチで開く (NFC シール)。
@@ -52,13 +53,14 @@ export async function tapKeyInfo(rid: string): Promise<TapKeyInfo | null> {
       getSmartKeySettings(),
     ]);
     if (!room) return null;
+    const show = await bookedShowRoom(rid).catch(() => null); // 振替で予約の部屋として案内: 名前だけ予約の部屋 (鍵は実際の部屋)
     const b = room.building || "Crane Nest";
     const ent: any = ((ents ?? []) as any[]).find((e) => (e.building || "Crane Nest") === b);
     if (!ent) return null;
     return {
       ent: ent.slug, entName: ent.display_name || ent.slug, building: b, geo: hasGeofence(ent),
       name: String(r.guest_name || r.entrance_name || "").slice(0, 40), out: r.check_out,
-      room: room.display_name || "", roomKanji: toCabinRoom(room).kanji || room.display_name || "",
+      room: (show ?? room).display_name || "", roomKanji: toCabinRoom(show ?? room).kanji || (show ?? room).display_name || "",
       roomLock: !!(room.sesame_device_uuid && room.sesame_secret_key && room.sesame_api_key),
       sec: { ent: st.tap_ent_sec, room: st.tap_room_sec }, enabled: st.app_unlock_enabled,
     };

@@ -60,6 +60,7 @@ export function toDRes(r: any): DRes {
     pickupPlace: r.pickup_place ?? null, pickupAt: r.pickup_at ?? null, pickupNone: !!r.pickup_none,
     flightNo: r.flight_no ?? null, flightInfo: r.flight_info ?? null, flightCheckedAt: r.flight_checked_at ?? null,
     preparedAt: r.prepared_at ?? null,
+    bookedRoomId: r.assigned_room_id && r.room_id && r.assigned_room_id !== r.room_id ? r.room_id : null,
   };
 }
 
@@ -77,7 +78,14 @@ export async function loadReservations(fromMs: number, toMs: number): Promise<{ 
   const rows = (r.data ?? []) as any[];
   const tokens: Record<string, string> = {};
   for (const x of rows) if (x.guest_token) tokens[x.id] = String(x.guest_token);
-  return { res: rows.map(toDRes), missing, tokens };
+  const res = rows.map(toDRes);
+  // お部屋の振替の見せ方 (migration_room_view.sql 未実行なら読めない → 印だけ)
+  const sw = res.filter((x) => x.bookedRoomId).map((x) => x.id);
+  if (sw.length) {
+    const { data: av, error } = await supabaseAdmin.from("reservations").select("id, assigned_view").in("id", sw).then((x) => x, () => ({ data: null, error: true } as any));
+    if (!error) for (const x of (av ?? []) as any[]) { const d = res.find((y) => y.id === x.id); if (d) d.swapAs = String(x.assigned_view || "").startsWith("booked"); }
+  }
+  return { res, missing, tokens };
 }
 
 export async function loadDriverData(nowMs = Date.now()): Promise<DriverData> {

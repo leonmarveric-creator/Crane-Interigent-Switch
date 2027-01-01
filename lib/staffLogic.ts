@@ -22,6 +22,8 @@ export interface StaffRes {
   check_out: string;
   early_checkin_at: string | null;
   late_checkout_at: string | null;
+  /** お部屋の振替: 予約の部屋の名前 (漢字)・お客さんに予約の部屋として見せているか。振替していなければ無し */
+  swap?: { from: string; as: boolean } | null;
   /** 宿泊人数 (Airbnb 予約確定メールから取り込んだ値。分からなければ null) */
   guests?: number | null;
 }

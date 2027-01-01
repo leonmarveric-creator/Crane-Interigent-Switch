@@ -8,7 +8,7 @@
  */
 export const HOLO_PAGE = "/cabin/holo/index.html";
 /** public/cabin/holo/index.html が読み込む JS (中身を作り直したら v を合わせる) */
-export const HOLO_JS = "/cabin/holo/holo.js?v=6441c55eca";
+export const HOLO_JS = "/cabin/holo/holo.js?v=db5f2c077c";
 /** ホログラムの画質: std = 標準 (iPad) / lite = 軽量 / ul = 超軽量 (画質 0.6 倍・30 コマ・にじみ無し)
  *   xs = 最軽量 (画質 0.8 倍・30 コマ・にじみ無し・演出の間は後ろの画面を止める。スマホの最初の値。演出はそのまま全部出す) / off = 演出なし (今は選べない。前に選んでいたら xs として扱う) */
 export type HoloQ = "std" | "lite" | "ul" | "xs" | "off" | "cine"; // cine = 超軽量（シネマ版）: 演出は xs と同じ + 地図は画像を使わないホログラム地図 (スマホだけ・選んだときだけ)
@@ -48,7 +48,9 @@ const VOICES = ["boot", "scan", "orbit", "explode", "f_haru", "f_natsu", "f_aki"
   "c2_scan", "c2_welcome", ...["matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [`c2_f_${k}`, `c2_r_${k}`]),
   // ✿ ブルーム (スペシャルゲスト) のやさしい声
   "b_boot", "b_scan", "b_orbit", "b_explode", "b_welcome", "b_room_cool", "b_room_heat", "b_room_none",
-  ...["matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [`b_f_${k}`, `b_r_${k}`])];
+  ...["matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [`b_f_${k}`, `b_r_${k}`]),
+  // お部屋の振替 (予約の部屋の名前で案内): 見せる部屋の名前 × 実際の部屋の階 (1 号館・2 号館のホログラムどちらでも使う)
+  ...["haru", "natsu", "aki", "fuyu", "matsu", "take", "hayashi", "ume", "ni"].flatMap((k) => [1, 2].flatMap((f) => [`c2_f_${k}${f}`, `b_f_${k}${f}`]))];
 const SFX = ["boot", "scan", "split", "lock", "route", "room", "welcome", "c2boot", "c2scan", "c2split", "c2lock", "c2route", "c2room", "c2welcome",
   "bboot", "bscan", "bsplit", "block", "broute", "broom", "bwelcome"];
 /** 声・効果音 (iPad と iPhone に先に保存する) */
@@ -58,16 +60,17 @@ export const isHoloVoice = (k: unknown): k is string => typeof k === "string" &&
 export const isHoloSfx = (k: unknown): k is string => typeof k === "string" && SFX.some((v) => k === "holo/sfx-" + v);
 
 /** このお部屋はホログラムを出せるか (Crane Nest の季節のお部屋だけ) → 模型の部屋の名前 */
-export function holoRoomOf(room: { en?: string | null; building?: string | null } | null | undefined): HoloRoom | null {
-  if (!room?.en) return null;
-  if (room.building && !/crane/i.test(room.building)) return null;
-  const k = room.en.trim().toLowerCase();
+export function holoRoomOf(room: { en?: string | null; building?: string | null; phys?: { en: string } } | null | undefined): HoloRoom | null {
+  const en = room?.phys?.en ?? room?.en; // 振替で名前だけ予約の部屋にしているときも、模型は実際の部屋
+  if (!en) return null;
+  if (room?.building && !/crane/i.test(room.building)) return null;
+  const k = en.trim().toLowerCase();
   return (HOLO_ROOMS as readonly string[]).includes(k) ? (k as HoloRoom) : null;
 }
 
 /* ---------- コンシェルジュの入口: 4 桁が合ったあとの短いホログラム (public/holo/intro.html・約 11 秒) ---------- */
 /** intro.js を作り直したら v を合わせる (public/holo/intro.html と同じ) */
-export const INTRO_JS = "/holo/intro.js?v=12cf7c14ae";
+export const INTRO_JS = "/holo/intro.js?v=d48138b280";
 export const INTRO_PAGE = "/holo/intro.html";
 /** Crane Nest 2 版の入口ホログラム (public/holo/intro2.html)。部屋の鍵は slug の room- を外したもの */
 export const INTRO2_PAGE = "/holo/intro2.html";
