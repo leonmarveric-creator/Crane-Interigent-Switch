@@ -1,3 +1,4 @@
+import { bookedShowRoom } from "@/lib/roomView";
 import { cookies, headers } from "next/headers";
 import ConciergeLink from "@/components/ConciergeLink";
 import { getActiveStays } from "@/lib/auth";
@@ -95,6 +96,9 @@ export default async function RoomPage({
     const pn = await passportNameFor(nameRow, stays.room);
     if (pn) (nameRow as any).guest_name = pn;
   }
+  // お部屋の振替で予約の部屋として案内: 名前と季節のデザインは予約の部屋 (操作する機器は実際の部屋)
+  const shown = await bookedShowRoom(matched.id).catch(() => null);
+  const shownName: string = shown?.display_name || stays.room.display_name;
   const ent = ((entRes as any)?.data ?? []).find((e: any) => e.building === (stays.room.building || "Crane Nest")) ?? null;
   const guestName = (nameRow as any)?.guest_name || (nameRow as any)?.entrance_name || null;
   const entranceHref = ent?.slug ? `/key/${ent.slug}` : null;
@@ -125,7 +129,7 @@ export default async function RoomPage({
       guestName={guestName}
       entranceHref={entranceHref}
       roomSlug={params.room_id}
-      roomName={stays.room.display_name}
+      roomName={shownName}
       checkOut={matched.check_out}
       initialLang={lang}
       imageUrl={stays.room.image_url}
@@ -139,7 +143,7 @@ export default async function RoomPage({
       bootVoice={bootVoice}
       myLink={myLink}
       welcome={welcome}
-      season={seasonOf(stays.room.display_name)}
+      season={seasonOf(shownName)}
     />
     <ConciergeLink room={params.room_id} lang={lang} />
     </>
