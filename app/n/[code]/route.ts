@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { tapRoomOf } from "@/lib/tapRoom";
 import { toCabinRoom } from "@/lib/cabinData";
 import { shownNameForRoom, shownNameForRes } from "@/lib/roomView";
+import { deviceForRoom } from "@/lib/swapDevice";
 
 /** おやすみタグ (枕元の NFC シール)。例: /n/room-autumn · /n/秋
  *  このスマホがお部屋の鍵として登録済み → /g/[自分の部屋]?k=…&nite=1 (コンシェルジュの上に「おやすみ」のシート。ドアは開けない)
@@ -36,8 +37,10 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
     await logEntrance({ entrance_id: ent.id ?? null, room_id: String(room.id), reservation_id: rid, action: "nite_wrong_room", success: false }).catch(() => {});
     return new NextResponse(wrongRoomHtml({ k: sn?.kanji || rc?.kanji || String(room.display_name || ""), own: (await shownNameForRes(rid, own)).kanji, url: u.pathname + u.search }), { headers: H });
   }
-  const dv = verifyDevice(cookies().get(deviceCookieName(String(own.slug)))?.value);
-  if (!dv || dv.rid !== rid || !(await deviceActive(rid, dv.devId))) return gate();
+  const d = await deviceForRoom(rid, String(own.slug), String(ctx.reservation.check_out)); // 振替の前に元の部屋で登録したスマホも
+  if (!d.ok) return gate();
   u.searchParams.set("nite", "1");
-  return NextResponse.redirect(u, { status: 302, headers: noStore });
+  const out = NextResponse.redirect(u, { status: 302, headers: noStore });
+  if (d.cookie) out.cookies.set(d.cookie.name, d.cookie.value, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires: d.cookie.expires });
+  return out;
 }
