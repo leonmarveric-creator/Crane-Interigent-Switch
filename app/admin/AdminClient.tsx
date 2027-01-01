@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef, Fragment } from "react";
-import { useFormStatus } from "react-dom";
+import { useFormStatus, createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Copy, Check, Download, RefreshCw, Ban, LogOut, DoorOpen, KeyRound,
@@ -1365,8 +1365,9 @@ export function SwapDialog({ r, rooms, reservations, onClose }: { r: Reservation
       <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-violet-500 text-[10px] font-bold tracking-normal text-white">{n}</span>{children}
     </div>
   );
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
+  // body に直接出す (画面の切り替えの動きの中だと、下のメニューの後ろに隠れるため)
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
       <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0c1019] shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="overflow-y-auto px-5 pb-2 pt-5">
           <h3 className="text-base font-semibold text-white">お部屋の振替</h3>
@@ -1426,6 +1427,7 @@ export function SwapDialog({ r, rooms, reservations, onClose }: { r: Reservation
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
