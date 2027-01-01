@@ -318,7 +318,7 @@ function TodayTab({ t, lang, rooms, states, reservations, roomById, now, ach, ge
                   </span>
                   {room && <RoomBubble room={room} size="sm" />}
                   <span className="min-w-0 flex-1 truncate font-semibold">{room ? <RoomName room={room} /> : "—"}
-                    <span className="ml-1.5 text-sm font-normal text-[#7a6d5c]">{e.r.guest_name ?? ""}</span>
+                    <span className="ml-1.5 text-sm font-normal text-[#7a6d5c]">{e.r.guest_name ?? ""}</span><SwapChip r={e.r} lang={lang} />
                   </span>
                   {shifted && <span className="rounded-full bg-[#f5c542] px-2 py-0.5 text-xs font-bold text-[#5a4300]">{e.kind === "in" ? t.early : t.late}</span>}
                 </li>
@@ -463,7 +463,7 @@ function RoomCard({ t, lang, room, st, now }: { t: ST; lang: Lang; room: StaffRo
       <div className="mt-2 space-y-1.5 text-[16px]">
         {st.status === "staying" && st.current && (
           <p className="flex items-center gap-2"><BedDouble className="h-5 w-5 text-[#3b7dd8]" />
-            <span className="font-semibold">{st.current.guest_name ?? t.guestAirbnb}</span>
+            <span className="font-semibold">{st.current.guest_name ?? t.guestAirbnb}</span><SwapChip r={st.current} lang={lang} />
             <span className="text-[#7a6d5c]">· {t.checkout} {fmtDay(t, effOut(st.current), now)} {jstTime(effOut(st.current))}</span>
             {st.current.late_checkout_at && <Badge>{t.late}</Badge>}
           </p>
@@ -1531,5 +1531,16 @@ function BottomNav({ t, tab, setTab }: { t: ST; tab: Tab; setTab: (t: Tab) => vo
         })}
       </div>
     </nav>
+  );
+}
+
+/** お部屋の振替の印: 「振替 春 → ここ〔春として案内中〕」(看板を付け替えている) */
+function SwapChip({ r, lang }: { r: StaffRes | null | undefined; lang: Lang }) {
+  if (!r?.swap) return null;
+  const zh = lang === "zh", f = r.swap.from || "?";
+  return (
+    <span className="ml-1.5 inline-block whitespace-nowrap rounded-full bg-[#ece6ff] px-2 py-0.5 align-middle text-xs font-bold text-[#5b4bd1]">
+      {zh ? `换房 ${f} → 这里` : `振替 ${f} → ここ`}{r.swap.as ? (zh ? `（挂「${f}」的牌子）` : `〔${f}として案内中〕`) : ""}
+    </span>
   );
 }
