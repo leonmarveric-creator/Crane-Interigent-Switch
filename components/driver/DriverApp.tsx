@@ -17,6 +17,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import type { DriverData, DriverPlace } from "@/lib/driverData";
+import { roomKanji } from "@/lib/staffLogic";
 import { todayBoard, upcomingArrivals, nextArrival, pickupBase, jstTime, jstDay, roomColor, FLIGHT_MONTHLY_FREE, aboardVoice, type DRes, type DRoom, type FlightInfo } from "@/lib/driverLogic";
 import { sfx, say, roomVoice, vib, setDriverMute, onVoiceChange } from "@/lib/driverSfx";
 import { makeT, type UiLang } from "@/lib/driverI18n";
@@ -125,9 +126,11 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   // お部屋の振替: 「振替 春 → 松 · 鶴屋2」(行き先を間違えないように)
   const swapTag = (r: DRes | null | undefined) => {
     if (!r?.bookedRoomId) return null;
-    const to = roomOf(r.roomId), bk = roomOf(r.bookedRoomId)?.name ?? "—";
+    // 部屋名は漢字と今の名前の両方 (例: 春（HARU）。鶴屋2は 松 のまま)
+    const both = (x: DRoom | null | undefined) => { if (!x) return "—"; const k = roomKanji(x); return k && k !== x.name ? `${k}（${x.name}）` : x.name; };
+    const to = roomOf(r.roomId), b0 = roomOf(r.bookedRoomId), bk = b0 ? roomKanji(b0) : "—";
     return <span className="swp" style={{ display: "inline-block", marginLeft: 6, padding: "1px 8px", borderRadius: 99, fontSize: "0.8em", fontWeight: 700, color: "#ffd27a", background: "rgba(255,196,80,.14)", border: "1px solid rgba(255,196,80,.45)", whiteSpace: "nowrap" }}>
-      {t("振替")} {bk} → {to?.name ?? "—"} · {(to?.building || "Crane Nest").replace(/^Crane Nest 2$/, "鶴屋2")}{r.swapAs ? `〔${bk}${t("として案内")}〕` : ""}</span>;
+      {t("振替")} {both(b0)} → {both(to)} · {(to?.building || "Crane Nest").replace(/^Crane Nest 2$/, "鶴屋2")}{r.swapAs ? `〔${bk}${t("として案内")}〕` : ""}</span>;
   };
   const gName = (r: DRes | null | undefined) => (r?.guest ? `${r.guest} ${t("様")}` : t("ゲスト"));
 
