@@ -270,6 +270,8 @@ if(FOC&&RM[FOC]){const fo=RM[FOC];if(fo.y<1){G2.visible=false;root.children.forE
 // ================= 演出 (1 号館 intro と同じ流れ・約 12 秒) =================
 const Q=new URLSearchParams(location.search),LANG=["ja","en","zh","ko"].includes(Q.get("lang"))?Q.get("lang"):"en",ROOM=RM[Q.get("room")]&&!RM[Q.get("room")].lg?Q.get("room"):"matsu",TR=RM[ROOM],TF=TR.y<1?1:2;
 const EN={matsu:"MATSU",take:"TAKE",hayashi:"HAYASHI",ume:"UME",ni:"NI"};
+// お部屋の振替: 実際の部屋 (ROOM) の場所のまま、名前だけ予約の部屋 (季節) にする (?as=haru など)
+{const a={haru:["春","HARU","Haru","하루"],natsu:["夏","NATSU","Natsu","나츠"],aki:["秋","AKI","Aki","아키"],fuyu:["冬","FUYU","Fuyu","후유"],matsu:["松","MATSU","Matsu","마츠"],take:["竹","TAKE","Take","다케"],hayashi:["林","HAYASHI","Hayashi","하야시"],ume:["梅","UME","Ume","우메"],ni:["荷","NI","Ni","니"]}[Q.get("as")];if(a&&Q.get("as")!==ROOM){TR.n=a[0];EN[ROOM]=a[1];try{[F1,F2].forEach(F=>F.rooms.forEach(q=>{if(q.k===ROOM)q.n=a[0]}))}catch(_){}}}
 const TYPE={matsu:0,take:0,hayashi:0,ume:0,ni:1},TYN=[["和室","Japanese room","和室","다다미방"],["洋室","Western room","西式房间","양실"]],LI={ja:0,en:1,zh:2,ko:3}[LANG];
 const VT={boot:0,scan:.7,orbit:3.4,explode:3.9,focus:5.4,room:5.9,route:6.8,welcome:9,end:11.8};
 const $=id=>document.getElementById(id);let NAME="";
