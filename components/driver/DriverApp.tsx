@@ -122,6 +122,13 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
   const next = nextArrival(board);
   const nextOut = board.departures.find((r) => Date.parse(r.checkOut) > nowMs) ?? board.departures[0] ?? null;
   const rName = (r: DRes | null | undefined) => (r ? roomOf(r.roomId)?.name ?? "—" : "—");
+  // お部屋の振替: 「振替 春 → 松 · 鶴屋2」(行き先を間違えないように)
+  const swapTag = (r: DRes | null | undefined) => {
+    if (!r?.bookedRoomId) return null;
+    const to = roomOf(r.roomId), bk = roomOf(r.bookedRoomId)?.name ?? "—";
+    return <span className="swp" style={{ display: "inline-block", marginLeft: 6, padding: "1px 8px", borderRadius: 99, fontSize: "0.8em", fontWeight: 700, color: "#ffd27a", background: "rgba(255,196,80,.14)", border: "1px solid rgba(255,196,80,.45)", whiteSpace: "nowrap" }}>
+      {t("振替")} {bk} → {to?.name ?? "—"} · {(to?.building || "Crane Nest").replace(/^Crane Nest 2$/, "鶴屋2")}{r.swapAs ? `〔${bk}${t("として案内")}〕` : ""}</span>;
+  };
   const gName = (r: DRes | null | undefined) => (r?.guest ? `${r.guest} ${t("様")}` : t("ゲスト"));
 
   /* ---------------- 天気 ---------------- */
@@ -493,7 +500,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
     if (!open) return (
       <div className="card pc sub" style={{ ["--rc" as any]: roomColor(room?.slug ?? "") }}>
         {head}
-        <div className="collapsed">{t("お部屋")} <b>{rName(r)}</b>{r.pickupPlace ? ` ・ ${r.pickupPlace}` : ""}{r.preparedAt ? <span className="okc2"> ・ ✓</span> : null}
+        <div className="collapsed">{t("お部屋")} <b>{rName(r)}</b>{swapTag(r)}{r.pickupPlace ? ` ・ ${r.pickupPlace}` : ""}{r.preparedAt ? <span className="okc2"> ・ ✓</span> : null}
           <button onClick={() => { sfx.tick(); onOpen(); }}>{t("開く")}</button></div>
       </div>
     );
@@ -502,7 +509,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
     return (
       <div className="card pc sel" style={{ ["--rc" as any]: roomColor(room?.slug ?? "") }}>
         {head}
-        <div className="r2">{t("お部屋")} <b>{rName(r)}</b> ・ {t("{n}泊", { n: nights(r) })} ・ {r.lang.toUpperCase()}</div>
+        <div className="r2">{t("お部屋")} <b>{rName(r)}</b>{swapTag(r)} ・ {t("{n}泊", { n: nights(r) })} ・ {r.lang.toUpperCase()}</div>
         {today && <PartyLine resId={r.id} t={t} />}
         <button className="line" onClick={() => openPickSheet(r)}>
           <span className="ic">📍</span>
@@ -654,7 +661,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
             return (
               <div key={r.id + dir} className={`sg-card ${dir} ${done ? "done" : ""}`} style={{ ["--rc" as any]: roomColor(roomOf(r.roomId)?.slug ?? "") }}>
                 <div className="sg-tm"><span className={`sg-tag ${dir}`}>{dir === "in" ? t("お迎え") : t("お見送り")}</span><b>{hm(at)}</b></div>
-                <div className="sg-nm">{r.guest ?? t("ゲスト")}<em>{rName(r)}</em></div>
+                <div className="sg-nm">{r.guest ?? t("ゲスト")}<em>{rName(r)}</em>{swapTag(r)}</div>
                 {dir === "in" ? (flightEdit === r.id
                   ? <div className="sg-fl"><input className="sg-fli" autoFocus defaultValue={r.flightNo ?? ""} placeholder={t("例: CI152")} onBlur={(e) => void saveFlight(r, flightKey(pickFlightNo(e.target.value, knownAirline)))} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /></div>
                   : r.flightNo
@@ -883,7 +890,7 @@ export default function DriverApp({ data: initial, now: serverNow, simple }: { d
                   <div key={r.id} className="card" style={{ ["--rc" as any]: roomColor(roomOf(r.roomId)?.slug ?? "") }}>
                     <div className="row1"><span className="time">{jstTime(r.checkOut)}</span><span className="kind out">{t("お見送り")}</span><span className="eta">{eta(r.checkOut)}</span></div>
                     <div className="who">{gName(r)}<small>{r.lang.toUpperCase()}</small></div>
-                    <div className="meta">{t("お部屋")} <b>{rName(r)}</b></div>
+                    <div className="meta">{t("お部屋")} <b>{rName(r)}</b>{swapTag(r)}</div>
                     <DropInfo d={r.drop ?? null} t={t} />
                     {QuickGo({ r, dir: "out" })}
                     <div className="btns">
