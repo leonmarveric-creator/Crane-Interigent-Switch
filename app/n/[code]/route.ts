@@ -6,6 +6,7 @@ import { deviceCookieName, verifyDevice, deviceActive } from "@/lib/roomDeviceKe
 import { cookies } from "next/headers";
 import { tapRoomOf } from "@/lib/tapRoom";
 import { toCabinRoom } from "@/lib/cabinData";
+import { shownNameForRoom, shownNameForRes } from "@/lib/roomView";
 
 /** おやすみタグ (枕元の NFC シール)。例: /n/room-autumn · /n/秋
  *  このスマホがお部屋の鍵として登録済み → /g/[自分の部屋]?k=…&nite=1 (コンシェルジュの上に「おやすみ」のシート。ドアは開けない)
@@ -20,7 +21,8 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   if (!hit) return NextResponse.redirect(new URL("/g/lounge", req.url), { status: 302, headers: noStore });
   const { room, ent } = hit;
   const rc = toCabinRoom(room);
-  const gate = () => new NextResponse(tapRoomHtml({ code: String(room.slug), kanji: rc?.kanji || String(room.display_name || ""), en: rc?.en || "", nite: true }), { headers: H });
+  const sn = await shownNameForRoom(room).catch(() => null); // 振替で看板を付け替えている部屋は、看板と同じ名前
+  const gate = () => new NextResponse(tapRoomHtml({ code: String(room.slug), kanji: sn?.kanji || rc?.kanji || String(room.display_name || ""), en: sn?.en || rc?.en || "", nite: true }), { headers: H });
   const ctx = await resolveGuestKey(ent.slug).catch(() => null);
   if (!ctx || ctx.state === "verify" || !ctx.reservation || !ctx.room) return gate();
   const own = ctx.room;
@@ -32,7 +34,7 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   u.searchParams.set("k", guideKeyFor({ rid, roomSlug: String(own.slug), checkOut: String(ctx.reservation.check_out) }));
   if (String(room.id) !== String(own.id)) {
     await logEntrance({ entrance_id: ent.id ?? null, room_id: String(room.id), reservation_id: rid, action: "nite_wrong_room", success: false }).catch(() => {});
-    return new NextResponse(wrongRoomHtml({ k: rc?.kanji || String(room.display_name || ""), own: toCabinRoom(own).kanji || String(own.display_name || ""), url: u.pathname + u.search }), { headers: H });
+    return new NextResponse(wrongRoomHtml({ k: sn?.kanji || rc?.kanji || String(room.display_name || ""), own: (await shownNameForRes(rid, own)).kanji, url: u.pathname + u.search }), { headers: H });
   }
   const dv = verifyDevice(cookies().get(deviceCookieName(String(own.slug)))?.value);
   if (!dv || dv.rid !== rid || !(await deviceActive(rid, dv.devId))) return gate();
