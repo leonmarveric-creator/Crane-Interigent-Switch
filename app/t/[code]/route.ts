@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { signTap } from "@/lib/tapKey";
 import { toCabinRoom } from "@/lib/cabinData";
 import { shownNameForRoom, shownNameForRes } from "@/lib/roomView";
+import { deviceForRoom } from "@/lib/swapDevice";
 
 /** NFC シール (タッチで開く)。例: /t/crane-nest (エントランス) · /t/haru (お部屋)
  *  確認済みのゲスト → /g/[自分の部屋]?k=…&tap=… (コンシェルジュが下から鍵のシートを出して自動で開く)
@@ -55,11 +56,16 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
     await logEntrance({ entrance_id: ent.id ?? null, room_id: String(room.id), reservation_id: rid, action: "tap_wrong_room", success: false });
     return new NextResponse(wrongRoomHtml({ k: sn?.kanji || rc?.kanji || String(room.display_name || ""), own: (await shownNameForRes(rid, own)).kanji, url: u.pathname + u.search }), { headers: H });
   }
+  let mv: { name: string; value: string; expires: Date } | undefined;
   if (room) {
-    /* 自分の部屋: このスマホが鍵として登録されているときだけ、タッチで開く。まだなら 4 桁 → 登録 */
-    const dv = verifyDevice(cookies().get(deviceCookieName(String(own.slug)))?.value);
-    if (!dv || dv.rid !== rid || !(await deviceActive(rid, dv.devId))) return roomGate();
+    /* 自分の部屋: このスマホが鍵として登録されているときだけ、タッチで開く。まだなら 4 桁 → 登録
+     * (振替の前に元の部屋で登録したスマホは、ここで新しい部屋の鍵に移す) */
+    const d = await deviceForRoom(rid, String(own.slug), String(ctx.reservation.check_out));
+    if (!d.ok) return roomGate();
+    mv = d.cookie;
   }
   u.searchParams.set("tap", signTap(room ? "room" : "ent", rid));
-  return NextResponse.redirect(u, { status: 302, headers: noStore });
+  const out = NextResponse.redirect(u, { status: 302, headers: noStore });
+  if (mv) out.cookies.set(mv.name, mv.value, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires: mv.expires });
+  return out;
 }
