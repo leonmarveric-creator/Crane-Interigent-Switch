@@ -81,6 +81,8 @@ export async function runSwapNotify(nowMs = Date.now()): Promise<number> {
     if (!ended(x)) {
       const inDay = day(Date.parse(x.check_in)), today = day(nowMs);
       if (inDay > today || (inDay === today && hr < 9)) continue; // 入る日の朝 9 時から
+      // その部屋の前のお客さんがまだいる (チェックアウト前) なら、出てから知らせる
+      if (res.some((y) => y.id !== x.id && y.status !== "cancelled" && eff(y) === eff(x) && Date.parse(y.check_in) < Date.parse(x.check_in) && !ended(y))) continue;
       if (await send(rs, `swapsign:${x.id}:${x.assigned_room_id}`,
         (l) => l === "ja" ? `🪧 看板の付け替え：${to} → 「${bk}」` : `🪧 换牌子：${to} → 「${bk}」`,
         (l) => [l === "ja" ? `${guest(x)}（${md(x.check_in)}〜${md(x.check_out)}）が ${bj(x.assigned_room_id, l)} の「${to}」に泊まります。` : `${guest(x)}（${md(x.check_in)}〜${md(x.check_out)}）住在${bj(x.assigned_room_id, l)}的「${to}」。`,
@@ -88,6 +90,8 @@ export async function runSwapNotify(nowMs = Date.now()): Promise<number> {
     } else {
       const endAt = x.guest_checkout_at && Date.parse(x.guest_checkout_at) <= nowMs ? Date.parse(x.guest_checkout_at) : Date.parse(x.check_out);
       if (nowMs - endAt > 24 * 3600e3) continue;
+      // 次にこの部屋に入るお客さんも同じ看板 (同じ予約の部屋として案内) なら、戻さなくてよい
+      if (res.some((y) => y.id !== x.id && y.status !== "cancelled" && eff(y) === eff(x) && showsBooked(y) && String(y.room_id) === String(x.room_id) && !ended(y) && Date.parse(y.check_in) - endAt < 24 * 3600e3)) continue;
       if (await send(rs, `swapunsign:${x.id}:${x.assigned_room_id}`,
         (l) => l === "ja" ? `🪧 看板を戻す：「${to}」` : `🪧 换回牌子：「${to}」`,
         (l) => [l === "ja" ? `${guest(x)} がチェックアウトしました。` : `${guest(x)} 已退房。`,
@@ -95,4 +99,21 @@ export async function runSwapNotify(nowMs = Date.now()): Promise<number> {
     }
   }
   return n;
+}
+
+/** 振替を取り消した・別の部屋に変えたとき: 前の部屋にもう看板を付けていたら (付ける知らせを送っていたら)、すぐ「戻す」を知らせる */
+export async function notifySignBack(rid: string, prevRoomId: string, bookedRoomId: string): Promise<void> {
+  try {
+    const { data: sent } = await supabaseAdmin.from("notify_log").select("key").eq("key", `swapsign:${rid}:${prevRoomId}`).maybeSingle();
+    if (!sent) return; // まだ付けていない
+    const [a, b] = await Promise.all([recipientsFor("trip").catch(() => null), recipientsFor("auto").catch(() => null)]);
+    const seen = new Set<string>(); const rs = [...(a ?? []), ...(b ?? [])].filter((r) => !seen.has(r.uid) && !!seen.add(r.uid));
+    if (!rs.length) return;
+    const { data: rows } = await supabaseAdmin.from("rooms").select("*").in("id", [prevRoomId, bookedRoomId]);
+    const k = (id: string) => { const x = ((rows ?? []) as any[]).find((y) => String(y.id) === id); return x ? toCabinRoom(x).kanji || String(x.display_name || "") : "?"; };
+    const to = k(prevRoomId), bk = k(bookedRoomId);
+    await send(rs, `swapback:${rid}:${prevRoomId}:${Date.now()}`,
+      (l) => l === "ja" ? `🪧 看板を戻す：「${to}」` : `🪧 换回牌子：「${to}」`,
+      (l) => [l === "ja" ? `振替を変更しました。「${to}」のドアの「${bk}」の看板を「${to}」に戻してください。` : `换房已更改。请把「${to}」门上「${bk}」的牌子换回「${to}」。`]);
+  } catch { /* お知らせは失敗しても振替は続ける */ }
 }
