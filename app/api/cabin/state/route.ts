@@ -12,6 +12,7 @@ import { pendingInviteFor } from "@/lib/keepsake";
 import { guideKeyFor } from "@/lib/nfcGate";
 import { isGuestLang, saveGuestLang } from "@/lib/guestLang";
 import { APP_VER } from "@/lib/appVer";
+import { bookedShowRoom, applyShow } from "@/lib/roomView";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30; // 花あかり (hana_mode) は開花の続きを裏で流す (waitUntil)
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
   const phq = req.nextUrl.searchParams.get("ph"), ph = phq && /^[a-z0-9]{8,32}$/i.test(phq) ? phq : null; // スマホの中の車内画面: このスマホの送迎
   const trip = await activeTrip(device?.id ?? null, device ? null : ph);
   const have = req.nextUrl.searchParams.get("np") || "";
-  const [room, track, checkin, checkinLink, humor, boostSfx] = await Promise.all([
+  const [room0, track, checkin, checkinLink, humor, boostSfx] = await Promise.all([
     trip ? cabinRoomById(trip.roomId) : null,
     trip?.np && trip.np.id !== have ? cabinTrackById(trip.np.id).catch(() => null) : null,
     trip ? checkinQrUrl().catch(() => null) : null,
@@ -68,6 +69,9 @@ export async function GET(req: NextRequest) {
     trip ? aiHumorOn().catch(() => false) : false,
     boostSfxId().catch(() => null),
   ]);
+  // お部屋の振替で「予約の部屋として案内」: 名前・色・季節の演出は予約の部屋、写真・建物・鍵・機器は実際の部屋
+  const show = room0 && trip?.resId ? await bookedShowRoom(trip.resId).catch(() => null) : null;
+  const room = room0 && show ? applyShow(room0, toCabinRoom(show)) : room0;
   // 回送中 (ゲストなし): 迎えに行くゲストの情報・お部屋の準備・鍵の電池 (父向けの画面に出す)
   let dh: any = null;
   if (trip?.phase === "dead") {
