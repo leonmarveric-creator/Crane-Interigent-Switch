@@ -939,7 +939,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
       started: startedAt, paceStart: rerouteBase || startedAt, total: R.total, d, toDest: carLL ? dist(carLL, dest) : R.total, baseMin, kmh: kmhNow, ll: carLL,
       arrived, offroute, boosting: bs.phase === "on" || warpOn || prepSt > 0, prep: prepSt > 0 || (boostLive && Date.now() - boostAt < 9000), // "done" (橋を渡り終えた直後) は話してよい
       crossesBridge: pois.some((p) => p.k === "bridge"), hasIzumiPoi: pois.some((p) => p.k === "izumi"), weather: lastWx,
-      wa: !!room && /[春夏秋冬]/.test(room.kanji),
+      wa: !!room && /[春夏秋冬]/.test(room.phys?.kanji ?? room.kanji),
     }),
   });
   const engineTick = setInterval(() => { if (disposed) return; wcTick(); slTick(); if (!guide.on() && !toilet.on() && !lock.on() && !holo.on() && !air.on() && !sp?.on() && !holoHush && air.since() > 8000) ai.tick(); holoTick(); sp?.tick(); }, 1000);
@@ -1049,7 +1049,7 @@ export function createEngine(root: HTMLElement, routes: Record<string, [number, 
   function holoStart(_manual: boolean) {
     const rk = cabinHoloOf(room);
     if (!trip || trip.dir !== "in" || arrived || !rk || holo.on() || phoneTransitOn() || (window as any).__CAB_HQ === "off") return false;
-    if (!holo.start({ room: rk, lang, ac: trip.ac === "heat" ? "heat" : trip.ac === "none" ? "none" : "cool", eta: etaNow, ...((window as any).__CAB_BLOOM ? { theme: "bloom" } : {}) })) return false;
+    if (!holo.start({ room: rk, lang, ac: trip.ac === "heat" ? "heat" : trip.ac === "none" ? "none" : "cool", eta: etaNow, ...((window as any).__CAB_BLOOM ? { theme: "bloom" } : {}), ...(room?.asKey ? { as: room.asKey } : {}) })) return false;
     holoDone = true; holoAt = Date.now(); holoHush = false; $("map").classList.add("holo-on"); markDone({ holo: true });
     // 効果音が聞こえるように、その間だけ音楽を小さく
     if (!trip.id.startsWith("demo")) hooks.onCmd?.(trip.id, "duck", Math.ceil(HOLO_LEN_MS / 1000));

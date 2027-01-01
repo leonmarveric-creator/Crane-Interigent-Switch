@@ -35,7 +35,7 @@ export function createHolo(c: { host: () => HTMLElement | null; say: (k: string)
     lite(false);
     c.onEnd?.();
   }
-  function start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null; theme?: string }) {
+  function start(o: { room: CabinHoloRoom; lang: string; ac: string; eta: number | null; theme?: string; as?: string }) {
     const host = c.host(); if (!host || fr) return false;
     c.beforeStart?.();
     fxSafeInit(); opts = o; window.addEventListener("message", onMsg); fxRun("holo"); fxLogStart("holo", () => (fr?.contentWindow as Window | null) ?? null, { safe: fxSafe("holo") });
