@@ -2,7 +2,7 @@ import { guestJourneyFor } from "@/lib/guestJourney";
 import { NextRequest, NextResponse } from "next/server";
 import { holoRoomOf, holo2RoomOf, introName, INTRO2_PAGE } from "@/lib/cabinHolo";
 import { toCabinRoom } from "@/lib/cabinData";
-import { bookedShowRoom, seasonKeyOf } from "@/lib/roomView";
+import { bookedShowRoom, seasonKeyOf, swappedFromSlug } from "@/lib/roomView";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { signSession, roomCookieName, signScopedSession } from "@/lib/roomSession";
 import {
@@ -97,16 +97,20 @@ export async function POST(req: NextRequest, { params }: { params: { entrance: s
   const h2 = !hk && room ? holo2RoomOf(room) : null;
   const iname = introName(name || r.guest_name || r.entrance_name);
   // お部屋の振替で「予約の部屋として案内」: 模型は実際の部屋のまま、名前だけ予約の部屋
-  const asKey = hk || h2 ? seasonKeyOf(await bookedShowRoom(String(r.id)).then((b) => (b ? toCabinRoom(b) : null), () => null)) : null;
+  const showRow = room ? await bookedShowRoom(String(r.id)).catch(() => null) : null;
+  const showC = showRow ? toCabinRoom(showRow) : null; // 予約の部屋として案内しているときの見せる部屋
+  const asKey = hk || h2 ? seasonKeyOf(showC) : null;
   const intro = hk ? { room: hk, name: iname, ...(asKey ? { as: asKey } : {}) } : h2 ? { room: h2, name: iname, page: INTRO2_PAGE, ...(asKey ? { as: asKey } : {}) } : null;
   // パスポート登録が済んでいれば、名前と国 (4 桁が合った本人にだけ。丸窓の旅に使う)
-  const cr = room ? toCabinRoom(room) : null;
+  const cr = room ? (showC ?? toCabinRoom(room)) : null; // 画面に出す部屋の名前 (振替で予約の部屋として案内なら予約の部屋)
   const guest = cr ? await guestJourneyFor(String(r.id), { kanji: cr.kanji, en: cr.en }) : null;
   // このスマホをお部屋の鍵として登録するか (車の中で 4 桁を入れたときも)。登録済みなら聞かない。ここではドアは開けない
   let reg: { code: string; k: string; fresh: string; full: boolean; count: number } | null = null;
   if (room) {
     try {
-      const dv = verifyDevice(req.cookies.get(deviceCookieName(String(room.slug)))?.value);
+      // 振替の前に元の部屋で登録したスマホも、登録済みとして扱う (下の /t で新しい部屋の鍵に移す)
+      const dv = verifyDevice(req.cookies.get(deviceCookieName(String(room.slug)))?.value)
+        ?? (showRow || r.assigned_room_id ? verifyDevice(req.cookies.get(deviceCookieName(String((await swappedFromSlug(String(r.id))) || "")))?.value) : null);
       const has = !!dv && dv.rid === String(r.id) && (await deviceActive(String(r.id), dv.devId));
       if (!has) {
         const cur = await listDevices(String(r.id));
