@@ -423,7 +423,14 @@ function petals(t,e,hy,sc){if(!PET)return;const p=PET.pts.geometry.attributes.po
  PET.pts.geometry.attributes.position.needsUpdate=true;PET.pts.material.opacity=.9*dn(t,1,3)}
 // ---- 部屋を決めて始める ----
 let others=[];
-function setup(o){if(o.theme==="bloom")applyBloom();ROOM=RM[o.room]&&!RM[o.room].lg?o.room:ROOM;LANG=["ja","zh","ko","en"].includes(o.lang)?o.lang:"en";ACM=["cool","heat","none"].includes(o.ac)?o.ac:"cool";ETA=o.eta??ETA;
+// ---- お部屋の振替: 実際の部屋 (ROOM) の場所を出して、名前だけ予約の部屋 (季節) にする ----
+const AS_SEA={haru:["春","HARU","Haru","하루"],natsu:["夏","NATSU","Natsu","나츠"],aki:["秋","AKI","Aki","아키"],fuyu:["冬","FUYU","Fuyu","후유"],matsu:["松","MATSU","Matsu","마츠"],take:["竹","TAKE","Take","다케"],hayashi:["林","HAYASHI","Hayashi","하야시"],ume:["梅","UME","Ume","우메"],ni:["荷","NI","Ni","니"]};let AS=null;
+function asRoom(k){const a=AS_SEA[k];if(!a||!RM[ROOM]||k===ROOM)return;AS=k;const f=RM[ROOM].y<1?1:2,j=a[0],e=a[2];
+ RM[ROOM].n=j;EN[ROOM]=a[1];KO[ROOM]=j+"("+a[3]+")";try{[F1,F2].forEach(F=>F.rooms.forEach(q=>{if(q.k===ROOM)q.n=j}))}catch(_){}
+ ZG["c2_f_"+k+f]={ja:`見つけました。あなたのお部屋は「${j}」、${f} 階です。`,zh:`已锁定。您的房间是「${j}」，在${f===1?"一":"二"}楼。`,ko:`찾았습니다. 고객님의 객실은 「${KO[ROOM]}」, ${f}층입니다.`,en:`Target acquired. Your room, ${e}. ${f===1?"First":"Second"} floor.`};
+ ZG["b_f_"+k+f]={ja:`こちらです。あなたのお部屋は「${j}」、${f} 階です。`,zh:`就是这里。您的房间是「${j}」，在${f===1?"一":"二"}楼。`,ko:`바로 여기예요. 당신의 객실은 「${KO[ROOM]}」, ${f}층이에요.`,en:`And here it is. Your room, ${e}, on the ${f===1?"first":"second"} floor.`}}
+const FKEY=()=>AS?"c2_f_"+AS+(RM[ROOM].y<1?1:2):"c2_f_"+ROOM;
+function setup(o){if(o.theme==="bloom")applyBloom();ROOM=RM[o.room]&&!RM[o.room].lg?o.room:ROOM;asRoom(o.as);LANG=["ja","zh","ko","en"].includes(o.lang)?o.lang:"en";ACM=["cool","heat","none"].includes(o.ac)?o.ac:"cool";ETA=o.eta??ETA;
  TR=RM[ROOM];TF=TR.y<1?1:2;others=Object.values(RM).filter(x=>x!==TR);Object.values(RM).forEach(x=>{x.wall.base=x.wall.base||{a:x.wall.mat.uniforms.a.value,l:x.wall.ls.material.opacity}});
  pil.scale.set(Math.min(TR.w,TR.d)*.42,1,Math.min(TR.w,TR.d)*.42);pil.position.set(TR.cx,3.5,TR.cz);
  const big=$("big");big.querySelector("b").textContent=BLOOM?"WELCOME, SPECIAL GUEST":"WELCOME TO CRANE NEST 2";big.querySelector("small").textContent=BLOOM?"CRANE NEST 2 · FOR YOU":"ARRIVAL SEQUENCE COMPLETE";big.querySelector("span").textContent=(BLOOM?{ja:"あなたのためのお部屋が整いました",zh:"为您准备的房间已就绪",ko:"당신을 위한 객실이 준비되었어요",en:"Your room is ready, just for you"}:{ja:"お部屋の準備ができています",zh:"您的房间已准备就绪",ko:"객실 준비가 완료되었습니다",en:"Your room is ready"})[LANG];
@@ -434,7 +441,7 @@ const S_=k=>BLOOM?{c2boot:"bboot",c2scan:"bscan",c2room:"broom",c2split:"bsplit"
 let CUE=[];function makeCue(){CUE=[[.05,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.012}sfx(S_("c2boot"))}],[.5,()=>say(V_("boot"))],
  ...(()=>BLOOM?SYSB:SYS)().map(([a,b],i)=>[.7+i*.42,()=>{const li=document.createElement("li");li.innerHTML=`<span>${a}</span><i></i><b>${b}</b>`;$("sys").appendChild(li);setTimeout(()=>li.classList.add("ok"),260)}]),
  [3,()=>sfx(S_("c2scan"))],[5.8,()=>say(V_("c2_scan"))],[9.6,()=>sfx(S_("c2room"))],[11.4,()=>say(V_("orbit"))],[15.55,()=>sfx(S_("c2split"))],[16.3,()=>say(V_("explode"))],[16.0,()=>{shake=BLOOM?.25:.8;ab=BLOOM?.002:.007;wave(FH+GAP+.35,BLOOM?0xffd6dc:0x8fe6ff);wave(.36,BLOOM?0xf0aab4:0x48c8ff,7)}],
- [21,()=>sfx(S_("c2lock"))],[22.3,()=>say(V_("c2_f_"+ROOM))],[24.5,()=>sfx(S_("c2route"))],[26.1,()=>say(V_("c2_r_"+ROOM))],[30,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.006}sfx(S_("c2room"))}],[30.8,()=>say(V_("room_"+ACM))],
+ [21,()=>sfx(S_("c2lock"))],[22.3,()=>say(V_(FKEY()))],[24.5,()=>sfx(S_("c2route"))],[26.1,()=>say(V_("c2_r_"+ROOM))],[30,()=>{if(!BLOOM){$("glitch").classList.remove("on");void $("glitch").offsetWidth;$("glitch").classList.add("on");ab=.006}sfx(S_("c2room"))}],[30.8,()=>say(V_("room_"+ACM))],
  [38,()=>{sfx(S_("c2welcome"));ab=BLOOM?.002:.005;wave(.36,BLOOM?0xffc49a:0xffb347,11);decode($("big").querySelector("b"),BLOOM?"WELCOME, SPECIAL GUEST":"WELCOME TO CRANE NEST 2",1.1)}],[38.8,()=>say(V_("c2_welcome"))]]}makeCue();
 
 let lift=0,roofA=1,foc=0,shake=0,lastStage="",ended=false;G2.position.y=FH;roof.position.y=FH;
@@ -488,7 +495,7 @@ window.__start=o=>setup(Object.assign({room:ROOM,lang:LANG,ac:ACM},o||{}));windo
 requestAnimationFrame(frame);post({ready:1});
 // 単体で開いたとき (確認用): ?room=&lang=&ac= で、タップすると音つきで始まる
 if(!PAR){const b=document.createElement("button");b.textContent="TAP TO START";b.style.cssText="position:fixed;inset:0;z-index:9;background:rgba(2,6,12,.75);color:#8fe6ff;border:0;font:600 20px var(--hud);letter-spacing:.4em;cursor:pointer";document.body.appendChild(b);
- b.onclick=()=>{b.remove();LOC=!/[?&]mute=1/.test(location.search);setup({room:Q.get("room")||"matsu",lang:Q.get("lang")||"ja",ac:Q.get("ac")||"cool",eta:12,theme:Q.get("theme")||""})};if(/[?&]auto=1/.test(location.search))b.click()}
+ b.onclick=()=>{b.remove();LOC=!/[?&]mute=1/.test(location.search);setup({room:Q.get("room")||"matsu",as:Q.get("as")||"",lang:Q.get("lang")||"ja",ac:Q.get("ac")||"cool",eta:12,theme:Q.get("theme")||""})};if(/[?&]auto=1/.test(location.search))b.click()}
 })();
 </script>
 </body></html>
