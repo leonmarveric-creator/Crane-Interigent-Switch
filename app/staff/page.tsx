@@ -7,6 +7,7 @@ import { airbnbCode } from "@/lib/staffLogic";
 import type { StaffRoom, StaffRes, HistoryItem } from "@/lib/staffLogic";
 import StaffClient from "@/components/staff/StaffClient";
 import { cheerCounts } from "@/lib/guestCheers";
+import { roomKanji } from "@/lib/staffLogic";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,16 @@ export default async function StaffPage() {
     guest_name: r.entrance_name || r.guest_name || null, lang: r.guest_lang || "en", pin: r.unlock_pin ?? null,
     status: r.status, check_in: r.check_in, check_out: r.check_out,
     early_checkin_at: r.early_checkin_at ?? null, late_checkout_at: r.late_checkout_at ?? null,
+    swap: r.assigned_room_id && r.room_id && r.assigned_room_id !== r.room_id ? { from: (() => { const b = rooms.find((x) => x.id === r.room_id); return b ? roomKanji(b) : ""; })(), as: false } : null,
   }));
+  // 振替の見せ方 (migration_room_view.sql 未実行なら読めない → 「振替」の印だけ)
+  {
+    const sw = reservations.filter((r) => r.swap).map((r) => r.id);
+    if (sw.length) {
+      const { data: av, error } = await supabaseAdmin.from("reservations").select("id, assigned_view").in("id", sw).then((x) => x, () => ({ data: null, error: true } as any));
+      if (!error) for (const x of (av ?? []) as any[]) { const d = reservations.find((y) => y.id === x.id); if (d?.swap) d.swap.as = String(x.assigned_view || "").startsWith("booked"); }
+    }
+  }
 
   // 宿泊人数: Airbnb 予約確定メールの取り込み結果 (stays_ext_reservations) を、予約URLの確認コードで突き合わせる。
   // 取り込み未設定・列やテーブルが無い場合は何もしない (リネンは既定人数の「目安」で計算)。
