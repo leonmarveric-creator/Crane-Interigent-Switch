@@ -8,6 +8,7 @@ import { logEntrance } from "@/lib/smartkey";
 import { cookies } from "next/headers";
 import { signTap } from "@/lib/tapKey";
 import { toCabinRoom } from "@/lib/cabinData";
+import { shownNameForRoom, shownNameForRes } from "@/lib/roomView";
 
 /** NFC シール (タッチで開く)。例: /t/crane-nest (エントランス) · /t/haru (お部屋)
  *  確認済みのゲスト → /g/[自分の部屋]?k=…&tap=… (コンシェルジュが下から鍵のシートを出して自動で開く)
@@ -35,7 +36,9 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   const ctx = await resolveGuestKey(ent.slug).catch(() => null);
   const rc = room ? toCabinRoom(room) : null;
   /* お部屋のシール: 本人確認がまだ → お部屋の鍵の 4 桁 (合えば「このスマホを鍵にしますか？」) */
-  const roomGate = () => new NextResponse(tapRoomHtml({ code: String(room.slug), kanji: rc?.kanji || String(room.display_name || ""), en: rc?.en || "" }), { headers: H });
+  // 振替で看板を付け替えている部屋: シールの画面も看板と同じ名前 (予約の部屋) にする
+  const sn = room ? await shownNameForRoom(room).catch(() => null) : null;
+  const roomGate = () => new NextResponse(tapRoomHtml({ code: String(room.slug), kanji: sn?.kanji || rc?.kanji || String(room.display_name || ""), en: sn?.en || rc?.en || "" }), { headers: H });
   if (!ctx || ctx.state === "verify" || !ctx.reservation || !ctx.room) {
     if (room) return roomGate();
     return new NextResponse(gateHtml({ entranceSlug: ent.slug, roomSlug: null, roomKanji: null }), { headers: H });
@@ -50,7 +53,7 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   if (room && String(room.id) !== String(own.id)) {
     /* 他の部屋のシール: コンシェルジュには移らず、はっきり止める (記録を残す) */
     await logEntrance({ entrance_id: ent.id ?? null, room_id: String(room.id), reservation_id: rid, action: "tap_wrong_room", success: false });
-    return new NextResponse(wrongRoomHtml({ k: rc?.kanji || String(room.display_name || ""), own: toCabinRoom(own).kanji || String(own.display_name || ""), url: u.pathname + u.search }), { headers: H });
+    return new NextResponse(wrongRoomHtml({ k: sn?.kanji || rc?.kanji || String(room.display_name || ""), own: (await shownNameForRes(rid, own)).kanji, url: u.pathname + u.search }), { headers: H });
   }
   if (room) {
     /* 自分の部屋: このスマホが鍵として登録されているときだけ、タッチで開く。まだなら 4 桁 → 登録 */
