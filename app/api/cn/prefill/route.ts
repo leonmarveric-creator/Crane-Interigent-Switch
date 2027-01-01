@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { toCabinRoom } from "@/lib/cabinData";
+import { showsBooked } from "@/lib/roomViewCore";
 import { CRANENEST_APP_URL } from "@/lib/craneNest";
 import { getRegFlow } from "@/lib/regFlow";
 
@@ -27,8 +28,11 @@ export async function GET(req: NextRequest) {
   if (!res || !out || Date.parse(out) < Date.now() - 86400e3) return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404, headers: h });
   const roomId = (res as any).assigned_room_id || (res as any).room_id;
   const { data: room } = await supabaseAdmin.from("rooms").select("*").eq("id", roomId).maybeSingle();
-  const kanji = room ? toCabinRoom(room).kanji : null;
+  // お部屋の振替で「予約の部屋として案内」: お客さんには予約の部屋の名前 (actualRoom = 実際の部屋。記録用)
+  const { data: shown } = showsBooked(res as any) ? await supabaseAdmin.from("rooms").select("*").eq("id", (res as any).room_id).maybeSingle() : { data: null };
+  const actual = room ? toCabinRoom(room).kanji : null;
+  const kanji = shown ? toCabinRoom(shown).kanji : actual;
   const d = new Date(Date.parse(out) + 9 * 3600e3).toISOString().slice(0, 10);
   const name = String((res as any).entrance_name || (res as any).guest_name || "").trim();
-  return NextResponse.json({ ok: true, room: kanji, checkOut: d, guest: name ? name.split(/\s+/)[0] : null, lang: (res as any).guest_lang ?? null, flow: await getRegFlow() }, { headers: h });
+  return NextResponse.json({ ok: true, room: kanji, ...(shown ? { actualRoom: actual } : {}), checkOut: d, guest: name ? name.split(/\s+/)[0] : null, lang: (res as any).guest_lang ?? null, flow: await getRegFlow() }, { headers: h });
 }
