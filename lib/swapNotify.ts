@@ -10,6 +10,7 @@ import { sendWxPusher } from "@/lib/wxpusher";
 import { claimNotify, recipientsFor, unclaimNotify, type Recipient } from "@/lib/notifyRecipients";
 import { toCabinRoom } from "@/lib/cabinData";
 import { isMissingColumn } from "@/lib/stayTimes";
+import { craneNestOn, craneNestReport } from "@/lib/craneNest";
 import { isSwapped, showsBooked, SAME_LAYOUT, SIZE_GROUP } from "@/lib/roomViewCore";
 
 type L = "ja" | "zh";
@@ -35,7 +36,7 @@ export async function runSwapNotify(nowMs = Date.now()): Promise<number> {
   const [a, b] = await Promise.all([recipientsFor("trip").catch(() => null), recipientsFor("auto").catch(() => null)]);
   const seen = new Set<string>(); const rs = [...(a ?? []), ...(b ?? [])].filter((r) => !seen.has(r.uid) && !!seen.add(r.uid));
   if (!rs.length) return 0;
-  const cols = "id, room_id, assigned_room_id, guest_name, entrance_name, check_in, check_out, status";
+  const cols = "id, room_id, assigned_room_id, guest_name, entrance_name, check_in, check_out, status, guest_token";
   const q = (c: string) => supabaseAdmin.from("reservations").select(c).neq("status", "cancelled")
     .lt("check_in", new Date(nowMs + 14 * 86400e3).toISOString()).gt("check_out", new Date(nowMs - 86400e3).toISOString());
   let r: any = await q(cols + ", assigned_view, guest_checkout_at");
@@ -98,6 +99,24 @@ export async function runSwapNotify(nowMs = Date.now()): Promise<number> {
           l === "ja" ? `「${to}」のドアの看板を「${to}」に戻してください。` : `请把「${to}」门上的牌子换回「${to}」。`])) n++;
     }
   }
+  // ④ お見送りの送迎予約が、部屋の名前だけでは誰のものか決められない (振替で同じ部屋名が 2 人など) → 選んでもらう
+  try {
+    const soon = res.filter((x) => x.status === "active" && Date.parse(x.check_out) > nowMs && Date.parse(x.check_out) < nowMs + 3 * 86400e3);
+    if (craneNestOn() && soon.some((x) => isSwapped(x))) {
+      const rr = soon.map((x) => ({ id: String(x.id), roomKanji: nm(eff(x)), checkOut: String(x.check_out), token: x.guest_token ? String(x.guest_token) : null, guest: guest(x), room: nm(eff(x)), checkIn: String(x.check_in) }));
+      const today = day(nowMs), to = day(nowMs + 3 * 86400e3);
+      const rep = await craneNestReport(rr, today, to);
+      for (const row of rep.rows) {
+        if (row.res || !row.cands || row.cands.length < 2 || !row.drop.date || row.drop.date < today) continue;
+        const who = row.cands.map((c) => `${c.room}（${c.guest ?? "ゲスト"}）`).join(" / ");
+        if (await send(rs, `swapdrop:${row.drop.id}`,
+          (l) => l === "ja" ? `⚠ 送迎予約の確認：「${row.roomName}」` : `⚠ 请确认送机预约：「${row.roomName}」`,
+          (l) => [l === "ja" ? `${row.drop.date} の送迎予約（${row.drop.names.join(" / ") || "名前なし"}）が、どの予約のものか決められません。` : `${row.drop.date} 的送机预约（${row.drop.names.join(" / ") || "无名字"}）无法判断属于哪个预约。`,
+            l === "ja" ? `候補：${who}` : `候选：${who}`,
+            l === "ja" ? "「Crane Nest の登録ゲスト」の画面で選んでください。" : "请在「Crane Nest 登记的客人」页面选择。"])) n++;
+      }
+    }
+  } catch (e) { console.error("swapdrop", e); }
   return n;
 }
 

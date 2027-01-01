@@ -109,31 +109,50 @@ async function fetchDrops(c: SupabaseClient, from: string, to: string, tokens: s
 
 type ResKey = { id: string; roomKanji: string | null; checkOut: string; token: string | null };
 /** お部屋の漢字でひも付けるときの材料 (お部屋の振替を考える)
- *   keys: 予約 ID → その予約が登録に使ったかもしれない部屋の漢字 (振替中は 予約の部屋・実際の部屋・見せている部屋 のどれも)
- *   count: "チェックアウト日|漢字" → その漢字を使ったかもしれない予約の数。2 以上ならどちらの送迎か分からないので、ひも付けない */
-type RoomHints = { keys: Map<string, string[]>; count: Map<string, number> };
+ *   keys: 予約 ID → その予約が登録に使ったかもしれない部屋の漢字 (振替中は 予約の部屋・実際の部屋 のどちらも)
+ *   who:  "チェックアウト日|漢字" → その漢字を使ったかもしれない予約 ID。2 人以上なら、合言葉・名前で絞る
+ *   tok / name: 予約 ID → 合言葉 / 名前 (合言葉でもうひも付いた人は候補から外す・名前で見分ける) */
+type RoomHints = { keys: Map<string, string[]>; who: Map<string, string[]>; tok: Map<string, string>; name: Map<string, string>; label: Map<string, string> };
 async function roomHints(dates: string[]): Promise<RoomHints | null> {
   if (!dates.length) return null;
   try {
     const lo = new Date(Date.parse(dates[0]) - 2 * 86400e3).toISOString(), hi = new Date(Date.parse(dates[dates.length - 1]) + 3 * 86400e3).toISOString();
     const q = (c: string) => supabaseAdmin.from("reservations").select(c).neq("status", "cancelled").gte("check_out", lo).lte("check_out", hi);
-    let r: any = await q("id, room_id, assigned_room_id, assigned_view, check_out, late_checkout_at");
-    if (r.error) r = await q("id, room_id, assigned_room_id, check_out");
+    let r: any = await q("id, room_id, assigned_room_id, check_out, late_checkout_at, guest_token, guest_name, entrance_name");
+    if (r.error) r = await q("id, room_id, assigned_room_id, check_out, guest_token, guest_name");
     if (r.error) return null;
     const { data: rooms } = await supabaseAdmin.from("rooms").select("*");
     const k = new Map(((rooms ?? []) as any[]).map((x) => [String(x.id), toCabinRoom(x).kanji || ""]));
-    const keys = new Map<string, string[]>(), count = new Map<string, number>();
+    const h: RoomHints = { keys: new Map(), who: new Map(), tok: new Map(), name: new Map(), label: new Map() };
     for (const x of (r.data ?? []) as any[]) {
-      const phys = String(x.assigned_room_id || x.room_id || "");
+      const id = String(x.id), phys = String(x.assigned_room_id || x.room_id || "");
       const set = new Set<string>([k.get(phys) || ""]);
       if (isSwapped(x)) set.add(k.get(String(x.room_id)) || ""); // 振替中: 予約の部屋でも登録しているかもしれない
       const ks = [...set].filter(Boolean);
-      keys.set(String(x.id), ks);
+      h.keys.set(id, ks);
+      if (x.guest_token) h.tok.set(id, String(x.guest_token));
+      const nm = String(x.entrance_name || x.guest_name || "").trim(); if (nm) h.name.set(id, nm);
+      h.label.set(id, `${k.get(phys) || "?"}${isSwapped(x) ? `（振替：${k.get(String(x.room_id)) || "?"}）` : ""}`);
       const d = jstDate(x.late_checkout_at || x.check_out);
-      for (const kk of ks) count.set(`${d}|${kk}`, (count.get(`${d}|${kk}`) ?? 0) + 1);
+      for (const kk of ks) h.who.set(`${d}|${kk}`, [...(h.who.get(`${d}|${kk}`) ?? []), id]);
     }
-    return { keys, count };
+    return h;
   } catch { return null; }
+}
+/** 名前が合うか (大文字・記号なしで、2 文字以上の語が送迎予約の名前に入っている) */
+const nameHit = (resName: string | undefined, dropNames: string[]) => {
+  if (!resName) return false;
+  const all = dropNames.join(" ").toUpperCase().replace(/[^\p{L}\p{N} ]/gu, " ");
+  return resName.toUpperCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).some((w) => w.length >= 2 && all.includes(w));
+};
+/** 部屋の漢字で送迎予約 x をひも付けてよい予約 (1 人に決まらなければ null)。候補 = その日その漢字を使ったかもしれない予約 − 合言葉でもうひも付いた予約 → 名前で絞る */
+function roomCandidate(x: RawDrop, hints: RoomHints, tokLinked: Set<string>): { pick: string | null; cands: string[] } {
+  const kk = cnRoomKanji(x.raw.room_number);
+  if (!kk || !x.raw.transfer_date) return { pick: null, cands: [] };
+  const cands = (hints.who.get(`${x.raw.transfer_date}|${kk}`) ?? []).filter((id) => !tokLinked.has(id));
+  if (cands.length === 1) return { pick: cands[0], cands };
+  const byName = cands.filter((id) => nameHit(hints.name.get(id), x.drop.names));
+  return { pick: byName.length === 1 ? byName[0] : null, cands };
 }
 
 /** 送迎予約 ⇔ こちらの予約 (① 合言葉 ② お部屋の漢字 + チェックアウト日)。返り値: 予約 ID → 送迎予約
@@ -146,15 +165,18 @@ function matchDrops(rs: ResKey[], list: RawDrop[], hints: RoomHints | null = nul
     const hit = list.find((x) => x.raw.reservation_token && x.raw.reservation_token === r.token);
     if (hit) { out[r.id] = { ...hit.drop, linked: "token" }; used.add(hit.raw.id); }
   }
+  // 合言葉でもうひも付いた予約 (この一覧に無い予約も: 送迎予約の合言葉 = 予約の合言葉)
+  const dropToks = new Set(list.map((x) => x.raw.reservation_token).filter(Boolean) as string[]);
+  const tokLinked = new Set<string>();
+  if (hints) for (const [id, tk] of hints.tok) if (dropToks.has(tk)) tokLinked.add(id);
+  for (const r of rs) if (out[r.id]) tokLinked.add(r.id);
   for (const r of rs) {
     if (out[r.id]) continue;
-    const ks = hints?.keys.get(r.id) ?? (r.roomKanji ? [r.roomKanji] : []);
-    if (!ks.length) continue;
     const d = jstDate(r.checkOut);
     const hit = list.find((x) => {
       if (used.has(x.raw.id) || x.raw.reservation_token || x.raw.transfer_date !== d) return false;
-      const kk = cnRoomKanji(x.raw.room_number);
-      return !!kk && ks.includes(kk) && (!hints || (hints.count.get(`${d}|${kk}`) ?? 0) <= 1);
+      if (hints) return roomCandidate(x, hints, tokLinked).pick === r.id;
+      return !!r.roomKanji && cnRoomKanji(x.raw.room_number) === r.roomKanji; // 材料が読めないときは今までどおり
     });
     if (hit) { out[r.id] = { ...hit.drop, linked: "room" }; used.add(hit.raw.id); }
   }
@@ -177,6 +199,8 @@ export async function loadCraneNestDrops(rs: ResKey[]): Promise<Record<string, C
 
 export interface CnReportRow {
   drop: CnDrop; roomName: string; createdAt: string | null; hasToken: boolean;
+  /** 部屋の名前だけでは決められなかったとき: 候補の予約 (画面で選んでひも付ける) */
+  cands?: { id: string; guest: string | null; room: string }[];
   res: { id: string; guest: string | null; room: string; checkIn: string; checkOut: string } | null;
   /** 紐づかなかった理由 */
   why: string | null;
@@ -188,6 +212,8 @@ export async function craneNestReport(res: (ResKey & { guest: string | null; roo
     const ds = res.map((r) => jstDate(r.checkOut)).sort();
     const [list, hints] = await Promise.all([fetchDrops(c, from, to, res.map((r) => r.token).filter(Boolean) as string[]), roomHints(ds)]);
     const m = matchDrops(res, list, hints);
+    const dropToks = new Set(list.map((x) => x.raw.reservation_token).filter(Boolean) as string[]);
+    const tokLinked = new Set<string>(hints ? [...hints.tok].filter(([, tk]) => dropToks.has(tk)).map(([id]) => id) : []);
     const byDrop = new Map<string, (typeof res)[number]>();
     for (const r of res) if (m[r.id]) byDrop.set(m[r.id].id, r);
     const rows: CnReportRow[] = list.map(({ raw, drop }) => {
@@ -197,11 +223,13 @@ export async function craneNestReport(res: (ResKey & { guest: string | null; roo
         const k = cnRoomKanji(raw.room_number);
         if (raw.reservation_token) why = "合言葉に合う予約がありません（期間外・キャンセル）";
         else if (!k) why = `お部屋「${raw.room_number}」がわかりません`;
-        else if (hints && (hints.count.get(`${raw.transfer_date}|${k}`) ?? 0) > 1) why = `${raw.transfer_date} に「${k}」の予約が 2 つあり（振替など）、どちらの送迎か分かりません。車内の QR から登録してもらうか、手で確認してください`;
+        else if (hints && roomCandidate({ raw, drop }, hints, tokLinked).cands.length > 1) why = `${raw.transfer_date} に「${k}」の予約が 2 つあり（振替など）、どちらの送迎か決められません。下で選んでください`;
         else why = `${raw.transfer_date} にチェックアウトする「${k}」の予約がありません`;
       }
       const linked = r ? m[r.id] : drop;
-      return { drop: linked, roomName: String(raw.room_number ?? ""), createdAt: raw.created_at ?? null, hasToken: !!raw.reservation_token,
+      const cands = !r && !raw.reservation_token && hints ? roomCandidate({ raw, drop }, hints, tokLinked).cands
+        .map((id) => ({ id, guest: hints.name.get(id) ?? null, room: hints.label.get(id) ?? "?" })) : undefined;
+      return { drop: linked, roomName: String(raw.room_number ?? ""), createdAt: raw.created_at ?? null, hasToken: !!raw.reservation_token, ...(cands && cands.length ? { cands } : {}),
         res: r ? { id: r.id, guest: r.guest, room: r.room, checkIn: r.checkIn, checkOut: r.checkOut } : null, why };
     }).sort((a, b) => String(b.drop.date).localeCompare(String(a.drop.date)));
     return { on: true, error: null, rows };
@@ -293,4 +321,14 @@ export async function partyPeopleByToken(token: string): Promise<PartyPerson[] |
     }
     return out;
   } catch { return null; }
+}
+
+/** 手でひも付ける: Crane Nest の送迎予約 (dropId) に、こちらの予約の合言葉を書き込む (以後は合言葉で確実にひも付く)。
+ *   合言葉がもう入っている送迎予約は変えない */
+export async function linkDropToReservation(dropId: string, guestToken: string): Promise<boolean> {
+  const c = cn(); if (!c || !dropId || !guestToken) return false;
+  try {
+    const { data, error } = await c.from("transfer_requests").update({ reservation_token: guestToken }).eq("id", dropId).is("reservation_token", null).select("id");
+    return !error && !!(data ?? []).length;
+  } catch { return false; }
 }
