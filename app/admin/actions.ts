@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireAdmin } from "@/lib/adminAuth";
 import { runIcalSync } from "@/lib/syncIcal";
+import { viewValue } from "@/lib/roomViewCore";
+import { isMissingColumn } from "@/lib/stayTimes";
 
 /**
  * Airbnb iCal を今すぐ手動同期 (Cronを待たずに新規予約を取り込む)。
@@ -168,6 +170,26 @@ export async function assignReservation(formData: FormData) {
     .update({ assigned_room_id: target || null })
     .eq("id", id);
   revalidatePath("/admin");
+}
+
+/**
+ * お部屋の振替 (管理画面の「部屋を変える」)。
+ *   room = 泊まる部屋 (空 = 元の予約の部屋に戻す) / view = "booked" (予約の部屋として案内・看板を付け替える) か "" / notice = "1" でお知らせカード
+ *   鍵・機器・建物・送迎は、泊まる部屋 (assigned_room_id) で動く (今までの割り当てと同じ)
+ */
+export async function swapRoom(formData: FormData): Promise<{ ok: boolean; error?: string }> {
+  requireAdmin();
+  const id = String(formData.get("id") || "");
+  const room = String(formData.get("room") || "").trim();
+  if (!id) return { ok: false, error: "NO_ID" };
+  const { data: r } = await supabaseAdmin.from("reservations").select("id, room_id").eq("id", id).maybeSingle();
+  if (!r) return { ok: false, error: "NO_RES" };
+  const to = room && room !== String(r.room_id) ? room : null; // 元の部屋を選んだら、振替なし
+  const view = to ? viewValue(String(formData.get("view") || "") === "booked", String(formData.get("notice") || "") === "1") : null;
+  let { error } = await supabaseAdmin.from("reservations").update({ assigned_room_id: to, assigned_view: view }).eq("id", id);
+  if (error && isMissingColumn(error)) ({ error } = await supabaseAdmin.from("reservations").update({ assigned_room_id: to }).eq("id", id)); // SQL 未実行: 部屋だけ
+  revalidatePath("/admin");
+  return error ? { ok: false, error: error.message } : { ok: true };
 }
 
 /** 部屋のジオフェンス(座標・半径)を更新。空欄で解除。 */

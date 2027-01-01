@@ -9,6 +9,7 @@ import { listDevices } from "@/lib/switchbot";
 import AdminClient, { type Room, type Reservation, type SwitchBotInfo, type LogEntry } from "./AdminClient";
 import type { AdminEntrance, EntranceLog, AdminSesameLock } from "./SmartKeyTab";
 import { getSmartKeySettings } from "@/lib/smartkey";
+import { toCabinRoom } from "@/lib/cabinData";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function AdminPage() {
         image_url: r.image_url ?? null,
         lat: r.lat ?? null, lng: r.lng ?? null, radius: r.geofence_radius_m ?? 150,
         has_lock: !!(r.sesame_device_uuid && r.sesame_secret_key && r.sesame_api_key),
+        kanji: toCabinRoom(r).kanji,
         url, qr,
       };
     })
@@ -66,6 +68,7 @@ export default async function AdminPage() {
     const aroom = r.assigned_room_id ? roomMap.get(r.assigned_room_id) : undefined;
     return {
       id: r.id,
+      room_id: r.room_id ?? null,
       room_name: room?.display_name ?? "—",
       room_slug: room?.slug ?? "",
       assigned_room_id: r.assigned_room_id ?? null,
@@ -88,6 +91,14 @@ export default async function AdminPage() {
     const sp = ids.length ? await supabaseAdmin.from("reservations").select("id, special_theme").in("id", ids) : { data: [], error: null };
     const m = new Map<string, any>(((sp.data ?? []) as any[]).map((x) => [x.id, x.special_theme]));
     for (const r of enriched) { r.special = sp.error ? undefined : (m.get(r.id) === "bloom" ? "bloom" : null); }
+  }
+
+  // お部屋の振替の見せ方 (列がまだ無ければ undefined → 画面に「SQL を実行してください」)
+  {
+    const ids = enriched.map((r) => r.id);
+    const av = ids.length ? await supabaseAdmin.from("reservations").select("id, assigned_view").in("id", ids) : { data: [], error: null };
+    const m = new Map<string, any>(((av.data ?? []) as any[]).map((x) => [x.id, x.assigned_view]));
+    for (const r of enriched) { r.assigned_view = av.error ? undefined : (m.get(r.id) ?? null); }
   }
 
   // ゲストのチェックアウト (ボタン) の記録

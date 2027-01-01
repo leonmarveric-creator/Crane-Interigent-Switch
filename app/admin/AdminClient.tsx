@@ -9,11 +9,12 @@ import {
   Image as ImageIcon, History, PowerOff, Loader2, Home, Upload, LampFloor, Droplets,
 } from "lucide-react";
 import { LANGS, LANG_LABEL } from "@/lib/i18n";
+import { SAME_LAYOUT, SIZE_GROUP, VIEW_BOOKED } from "@/lib/roomViewCore";
 import {
   AT, ADMIN_LANGS, ADMIN_LANG_LABEL, isAdminLang, type AdminLang,
 } from "@/lib/adminI18n";
 import {
-  addReservation, cancelReservation, regeneratePin, setPin, assignDevices, saveAcClimate, updateRoomImage, uploadRoomImage, updateGeofence, syncNow, renameRoom, addRoom, assignReservation, setSpecialGuest,
+  addReservation, cancelReservation, regeneratePin, setPin, assignDevices, saveAcClimate, updateRoomImage, uploadRoomImage, updateGeofence, syncNow, renameRoom, addRoom, assignReservation, swapRoom, setSpecialGuest,
 } from "./actions";
 import { navTick, blip, confirm as sfxConfirm } from "@/lib/sfx";
 import SmartKeyTab, { SmartKeyPreview, type SmartKeyProps } from "./SmartKeyTab";
@@ -38,12 +39,16 @@ export interface Room {
   image_url: string | null;
   lat: number | null; lng: number | null; radius: number;
   has_lock?: boolean;
+  /** 部屋の漢字 (春・松 など。振替の「同じ間取り」に使う) */
+  kanji?: string;
   sesame_lock_id?: string | null;
   url: string; qr: string;
 }
 export interface Reservation {
-  id: string; room_name: string; room_slug: string;
+  id: string; room_id?: string | null; room_name: string; room_slug: string;
   assigned_room_id: string | null;
+  /** お部屋の振替の見せ方 (lib/roomViewCore.ts)。undefined = 列がまだ無い (migration_room_view.sql 未実行) */
+  assigned_view?: string | null;
   assigned_room_name?: string | null;
   assigned_room_slug?: string | null;
   source: "ical" | "manual"; status: "active" | "cancelled" | "completed";
@@ -341,18 +346,18 @@ function TodayTab({ rooms, reservations, t, lang }: { rooms: Room[]; reservation
     const m = new Map<string, { r: Reservation; state: "staying" | "arriving" | "left" }>();
     for (const room of rooms) {
       const active = reservations.find((r) =>
-        r.room_slug === room.slug && r.status === "active" &&
+        effSlug(r) === room.slug && r.status === "active" &&
         new Date(r.check_in).getTime() <= now && now < new Date(r.check_out).getTime()
       );
       if (active) { m.set(room.slug, { r: active, state: "staying" }); continue; }
       const arriving = reservations
-        .filter((r) => r.room_slug === room.slug && r.status === "active"
+        .filter((r) => effSlug(r) === room.slug && r.status === "active"
           && new Date(r.check_in).getTime() > now && jstDay(r.check_in) === today)
         .sort((a, b) => new Date(a.check_in).getTime() - new Date(b.check_in).getTime())[0];
       if (arriving) { m.set(room.slug, { r: arriving, state: "arriving" }); continue; }
       // 今日チェックアウトの時刻を過ぎた予約 (ボタンで済んだか / 未か を出す)
       const left = reservations
-        .filter((r) => r.room_slug === room.slug && r.status === "active"
+        .filter((r) => effSlug(r) === room.slug && r.status === "active"
           && new Date(r.check_out).getTime() <= now && jstDay(r.check_out) === today)
         .sort((a, b) => new Date(b.check_out).getTime() - new Date(a.check_out).getTime())[0];
       if (left) m.set(room.slug, { r: left, state: "left" });
@@ -361,9 +366,12 @@ function TodayTab({ rooms, reservations, t, lang }: { rooms: Room[]; reservation
   }, [reservations, rooms, now, today]);
 
   const anyToday = rooms.some((r) => todayByRoom.has(r.slug));
+  const [swapFor, setSwapFor] = useState<Reservation | null>(null);
 
   return (
     <section>
+      <DupAlerts rooms={rooms} reservations={reservations} onSwap={setSwapFor} />
+      {swapFor && <SwapDialog r={swapFor} rooms={rooms} reservations={reservations} onClose={() => setSwapFor(null)} />}
       {/* LIVE: 建物のホログラムで、どの部屋の明かり・エアコンがついているか (今の表はそのまま、上に 1 枠足すだけ) */}
       <LiveBuilding lang={lang} />
       <div className="mb-3 flex items-center gap-2 text-sm text-cyan-200">
@@ -397,11 +405,7 @@ function TodayTab({ rooms, reservations, t, lang }: { rooms: Room[]; reservation
                     <div className="flex items-center gap-2">
                       <RoomThumb room={room} size={32} />
                       <span className="font-medium">{room.display_name}</span>
-                      {r?.assigned_room_id && (
-                        <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">
-                          → {r.assigned_room_name}
-                        </span>
-                      )}
+                      {r && isSwap(r) && <SwapBadge r={r} rooms={rooms} here />}
                     </div>
                   </td>
                   <td className="px-2 py-3">
@@ -441,7 +445,7 @@ function TodayTab({ rooms, reservations, t, lang }: { rooms: Room[]; reservation
 /* ---------------- Reservations tab ---------------- */
 function ReservationsTab({ rooms, reservations, t, lang }: { rooms: Room[]; reservations: Reservation[]; t: T; lang: AdminLang }) {
   const [filter, setFilter] = useState<string>("all");
-  const [assignMode, setAssignMode] = useState(false); // 客室割り当て（寄せ）モード
+  const [swapFor, setSwapFor] = useState<Reservation | null>(null); // 「部屋を変える」のダイアログ
   const shown = useMemo(
     () => reservations.filter((r) => filter === "all" || r.room_slug === filter),
     [reservations, filter]
@@ -489,20 +493,15 @@ function ReservationsTab({ rooms, reservations, t, lang }: { rooms: Room[]; rese
         </form>
       </div>
 
+      <DupAlerts rooms={rooms} reservations={reservations} onSwap={setSwapFor} />
+      {swapFor && <SwapDialog r={swapFor} rooms={rooms} reservations={reservations} onClose={() => setSwapFor(null)} />}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterChip active={filter === "all"} onClick={() => setFilter("all")} label={t.all} />
         {rooms.map((r) => <FilterChip key={r.id} active={filter === r.slug} onClick={() => setFilter(r.slug)} label={r.display_name} />)}
-        <button
-          onClick={() => { blip(); setAssignMode((v) => !v); }}
-          className={`ml-auto flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${assignMode ? "border-violet-400/50 bg-violet-500/20 text-violet-100" : "border-white/10 bg-white/5 text-white/55"}`}
-          title="看板の付け替え運用に合わせ、予約を別の部屋に寄せる"
-        >
-          <DoorOpen className="h-3.5 w-3.5" /> 客室割り当て
-        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {shown.map((r) => <ReservationCard key={r.id} r={r} rooms={rooms} assignMode={assignMode} t={t} lang={lang} />)}
+        {shown.map((r) => <ReservationCard key={r.id} r={r} rooms={rooms} onSwap={() => setSwapFor(r)} t={t} lang={lang} />)}
         {shown.length === 0 && <p className="col-span-full py-12 text-center text-sm text-white/40">{t.noReservations}</p>}
       </div>
     </section>
@@ -1174,7 +1173,7 @@ function FilterChip({ active, onClick, label }: { active: boolean; onClick: () =
   );
 }
 
-function ReservationCard({ r, rooms, assignMode, t, lang }: { r: Reservation; rooms: Room[]; assignMode: boolean; t: T; lang: AdminLang }) {
+function ReservationCard({ r, rooms, onSwap, t, lang }: { r: Reservation; rooms: Room[]; onSwap: () => void; t: T; lang: AdminLang }) {
   const [copied, setCopied] = useState(false);
   const active = r.status === "active";
   const assigned = !!r.assigned_room_id;
@@ -1191,11 +1190,7 @@ function ReservationCard({ r, rooms, assignMode, t, lang }: { r: Reservation; ro
           <div className="flex flex-wrap items-center gap-2">
             <DoorOpen className="h-4 w-4 text-cyan-300" />
             <span className="font-medium">{r.room_name}</span>
-            {assigned && (
-              <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
-                → {r.assigned_room_name}
-              </span>
-            )}
+            {assigned && isSwap(r) && <SwapBadge r={r} rooms={rooms} />}
             <span className={`rounded-full px-2 py-0.5 text-[10px] tracking-wide
               ${active ? "bg-emerald-500/15 text-emerald-300" : r.status === "cancelled" ? "bg-rose-500/15 text-rose-300" : "bg-white/10 text-white/50"}`}>
               {r.status}
@@ -1251,6 +1246,12 @@ function ReservationCard({ r, rooms, assignMode, t, lang }: { r: Reservation; ro
           <span className="rounded-lg border border-white/10 px-3 py-1.5 text-[11px] text-white/40">✿ スペシャル: migration_special_guest.sql を実行してください</span>
         )}
         {active && (
+          <button type="button" onClick={() => { blip(); onSwap(); }}
+            className="flex items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-500/10 px-3 py-1.5 text-xs font-semibold text-violet-200">
+            <DoorOpen className="h-3.5 w-3.5" /> {assigned ? "振替を変更" : "部屋を変える"}
+          </button>
+        )}
+        {active && (
           <form action={cancelReservation}>
             <input type="hidden" name="id" value={r.id} />
             <SubmitButton savedText={t.saved} idleIcon={<Ban className="h-3.5 w-3.5" />}
@@ -1261,29 +1262,170 @@ function ReservationCard({ r, rooms, assignMode, t, lang }: { r: Reservation; ro
         )}
       </div>
 
-      {/* 客室割り当て（寄せ）モード時のみ表示。看板を付け替えて別の部屋に泊まらせる。 */}
-      {assignMode && (
-        <form action={assignReservation} className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-          <input type="hidden" name="id" value={r.id} />
-          <span className="text-[11px] font-semibold text-violet-200">泊まる部屋</span>
-          <select
-            name="assigned_room_id"
-            defaultValue={r.assigned_room_id ?? ""}
-            className="rounded-lg border border-violet-400/30 bg-black/40 px-2 py-1.5 text-xs text-violet-100 [&>option]:text-black"
-          >
-            <option value="">元の部屋（{r.room_name}）</option>
-            {rooms.map((room) => (
-              <option key={room.id} value={room.id}>
-                {room.display_name}（{room.building || "Crane Nest"}）
-              </option>
-            ))}
-          </select>
-          <SubmitButton savedText={t.saved}
-            className="rounded-lg border border-violet-400/50 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200">
-            割り当て
-          </SubmitButton>
-        </form>
-      )}
     </motion.div>
+  );
+}
+
+/* ---------------- お部屋の振替 (部屋を変える) ---------------- */
+/** 実際に泊まる部屋 (振替していれば振替先) */
+const effId = (r: Reservation) => r.assigned_room_id || r.room_id || "";
+const effSlug = (r: Reservation) => r.assigned_room_slug || r.room_slug;
+const isSwap = (r: Reservation) => !!r.assigned_room_id && !!r.room_id && r.assigned_room_id !== r.room_id;
+const roomLabel = (rm: Room | undefined) => (rm ? rm.kanji && /[㐀-鿿]/.test(rm.kanji) ? rm.kanji : rm.display_name : "—");
+const bldLabel = (rm: Room | undefined) => (rm?.building || "Crane Nest").replace(/^Crane Nest 2$/, "鶴屋2");
+const overlaps = (a: Reservation, b: Reservation) => Date.parse(a.check_in) < Date.parse(b.check_out) && Date.parse(b.check_in) < Date.parse(a.check_out);
+/** 振替先の合い方: 3 同じ間取り / 2 同じ広さ / 1 広い部屋へ / 0 ふつう / -1 小さめ */
+const fitOf = (from: string, to: string) => SAME_LAYOUT[from] === to ? 3 : !SIZE_GROUP[from] || !SIZE_GROUP[to] ? 0 : SIZE_GROUP[from] === SIZE_GROUP[to] ? 2 : SIZE_GROUP[to] === "L" ? 1 : SIZE_GROUP[from] === "L" ? -1 : 0;
+const md = (iso: string) => { const d = new Date(Date.parse(iso) + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+
+/** 振替の印: 「春 → 松〔春として案内〕」。here = 今日の表 (泊まる部屋の行) に出すとき */
+function SwapBadge({ r, rooms, here }: { r: Reservation; rooms: Room[]; here?: boolean }) {
+  const byId = new Map(rooms.map((x) => [x.id, x]));
+  const bk = roomLabel(byId.get(r.room_id || "")), to = roomLabel(byId.get(r.assigned_room_id || ""));
+  const as = String(r.assigned_view || "").startsWith(VIEW_BOOKED);
+  return (
+    <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+      {here ? `振替 ${bk} → ここ` : `${bk} → ${to}`}{as ? `〔${bk}として案内中〕` : ""}
+    </span>
+  );
+}
+
+/** ダブルブッキング (同じ部屋に日にちが重なる予約)。まだ終わっていないものだけ */
+export function DupAlerts({ rooms, reservations, onSwap }: { rooms: Room[]; reservations: Reservation[]; onSwap: (r: Reservation) => void }) {
+  const now = Date.now();
+  const byId = new Map(rooms.map((x) => [x.id, x]));
+  const act = reservations.filter((r) => r.status === "active" && Date.parse(r.check_out) > now && effId(r));
+  const pairs: [Reservation, Reservation][] = [];
+  for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) if (effId(act[i]) === effId(act[j]) && overlaps(act[i], act[j])) pairs.push([act[i], act[j]]);
+  if (!pairs.length) return null;
+  return (
+    <div className="mb-4 grid gap-2">
+      {pairs.map(([a, b]) => {
+        // 振り替えるのは、あとから入る (まだ入っていない) ほう
+        const mv = Date.parse(a.check_in) <= Date.parse(b.check_in) ? b : a, stay = mv === a ? b : a;
+        const room = byId.get(effId(mv)), k0 = roomLabel(room);
+        const free = rooms.filter((x) => x.is_active && x.id !== effId(mv) && fitOf(k0, roomLabel(x)) >= 2 && !act.some((y) => y.id !== mv.id && effId(y) === x.id && overlaps(y, mv)))
+          .sort((a, b) => fitOf(k0, roomLabel(b)) - fitOf(k0, roomLabel(a)));
+        const same = free[0], sameFree = !!same;
+        return (
+          <div key={a.id + b.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3">
+            <span className="text-lg">⚠</span>
+            <div className="min-w-0 flex-1 text-xs leading-relaxed text-rose-100">
+              <b className="text-rose-200">{roomLabel(room)}</b> に同じ日の予約が 2 件あります：
+              {stay.guest_name || "ゲスト"}（{md(stay.check_in)}〜{md(stay.check_out)}）・{mv.guest_name || "ゲスト"}（{md(mv.check_in)}〜{md(mv.check_out)}）
+              {sameFree && <><br />空いている{fitOf(k0, roomLabel(same)) === 3 ? "同じ間取り" : "同じ広さ"}：<b className="text-rose-200">{roomLabel(same)}（{bldLabel(same)}）</b></>}
+            </div>
+            <button type="button" onClick={() => { blip(); onSwap(mv); }}
+              className="rounded-lg bg-gradient-to-r from-violet-500 to-indigo-400 px-4 py-2 text-xs font-semibold text-white">
+              {mv.guest_name || "あとの予約"} を振り替える
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 「部屋を変える」: 1 どの部屋へ 2 お客さんへの見せ方 3 お知らせ → 振り替える */
+export function SwapDialog({ r, rooms, reservations, onClose }: { r: Reservation; rooms: Room[]; reservations: Reservation[]; onClose: () => void }) {
+  const byId = new Map(rooms.map((x) => [x.id, x]));
+  const booked = byId.get(r.room_id || "");
+  const bk = roomLabel(booked);
+  const others = reservations.filter((x) => x.id !== r.id && x.status === "active" && overlaps(x, r));
+  const busy = (id: string) => others.some((x) => effId(x) === id);
+  const cands = rooms.filter((x) => x.is_active && x.id !== r.room_id)
+    .sort((a, b) => fitOf(bk, roomLabel(b)) - fitOf(bk, roomLabel(a))
+      || Number((b.building || "Crane Nest") === (booked?.building || "Crane Nest")) - Number((a.building || "Crane Nest") === (booked?.building || "Crane Nest"))
+      || Number(busy(a.id)) - Number(busy(b.id)));
+  const first = isSwap(r) ? r.assigned_room_id! : (cands.find((x) => !busy(x.id))?.id ?? "");
+  const [to, setTo] = useState<string>(first);
+  const [asBooked, setAsBooked] = useState<boolean>(isSwap(r) ? String(r.assigned_view || "").startsWith(VIEW_BOOKED) : true);
+  const [notice, setNotice] = useState<boolean>(isSwap(r) ? !String(r.assigned_view || "").includes("quiet") : true);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const dest = byId.get(to);
+  const dl = roomLabel(dest);
+  const noCol = r.assigned_view === undefined;
+  const submit = async (room: string) => {
+    setSaving(true); setErr(null);
+    const fd = new FormData(); fd.set("id", r.id); fd.set("room", room); fd.set("view", asBooked ? "booked" : ""); fd.set("notice", notice ? "1" : "");
+    const res = await swapRoom(fd).catch((e) => ({ ok: false, error: String(e) }));
+    setSaving(false);
+    if (res.ok) { sfxConfirm(); onClose(); } else setErr(res.error || "保存できませんでした");
+  };
+  const opt = (on: boolean, title: string, sub: string, click: () => void) => (
+    <button type="button" onClick={click}
+      className={`mb-2 flex w-full gap-3 rounded-xl border px-3 py-2.5 text-left text-[13px] ${on ? "border-violet-400/70 bg-violet-500/15" : "border-white/10 bg-white/[0.03]"}`}>
+      <span className={`mt-0.5 h-4 w-4 flex-none rounded-full ${on ? "border-[5px] border-violet-400" : "border-2 border-white/30"}`} />
+      <span>{title}<small className="block text-[11px] text-white/50">{sub}</small></span>
+    </button>
+  );
+  const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
+    <div className="mb-2 mt-4 flex items-center gap-2 text-[11px] tracking-widest text-white/55">
+      <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-violet-500 text-[10px] font-bold tracking-normal text-white">{n}</span>{children}
+    </div>
+  );
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
+      <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0c1019] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="overflow-y-auto px-5 pb-2 pt-5">
+          <h3 className="text-base font-semibold text-white">お部屋の振替</h3>
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs">
+            <b className="text-white">{r.guest_name || "ゲスト"}</b>
+            <span className="flex-1 text-white/50">{md(r.check_in)}〜{md(r.check_out)}</span>
+            <span className="rounded-full border border-white/15 px-2 py-0.5 text-white/80">予約：{bk}（{bldLabel(booked)}）</span>
+          </div>
+
+          <Step n={1}>どのお部屋に移す？</Step>
+          {cands.map((x) => {
+            const b = busy(x.id), fit = fitOf(bk, roomLabel(x));
+            return (
+              <button key={x.id} type="button" disabled={b} onClick={() => setTo(x.id)}
+                className={`mb-1.5 flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-[13px] disabled:cursor-not-allowed disabled:opacity-35 ${to === x.id ? "border-violet-400/70 bg-violet-500/15" : "border-white/10 bg-white/[0.03]"}`}>
+                <b className="w-7 text-white">{roomLabel(x)}</b>
+                <span className="flex-1 text-[11px] text-white/50">{bldLabel(x)}</span>
+                {b ? <span className="rounded-full border border-rose-400/30 px-2 py-0.5 text-[10px] text-rose-300/80">予約あり</span>
+                  : fit === 3 ? <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">同じ間取り</span>
+                  : fit === 2 ? <span className="rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-cyan-200">同じ広さ</span>
+                  : fit === 1 ? <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-200">広いお部屋</span>
+                  : fit === -1 ? <span className="rounded-full border border-white/15 px-2 py-0.5 text-[10px] text-white/50">小さめ</span> : null}
+              </button>
+            );
+          })}
+
+          <Step n={2}>お客さんにどう見せる？</Step>
+          {opt(!asBooked, `${dl}として案内`, `部屋名もデザインも「${dl}」`, () => setAsBooked(false))}
+          {opt(asBooked, `${bk}として案内`, `看板を「${bk}」に付け替えます。画面は全部「${bk}」、建物の案内だけ${bldLabel(dest)}`, () => setAsBooked(true))}
+
+          <Step n={3}>お知らせ</Step>
+          <button type="button" onClick={() => setNotice((v) => !v)} className="flex w-full items-center justify-between border-b border-white/10 py-2.5 text-left text-[13px] text-white/90">
+            お客さんにお知らせカードを出す（4か国語）
+            <span className={`relative h-5 w-9 flex-none rounded-full transition ${notice ? "bg-violet-500" : "bg-white/15"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${notice ? "left-[18px]" : "left-0.5"}`} /></span>
+          </button>
+          {asBooked && <p className="mt-2 text-[11px] leading-relaxed text-white/45">看板の付け替え（入る日の朝）と戻し（チェックアウト後）は、スマホにお知らせします。</p>}
+
+          <div className="mb-1 mt-4 text-[11px] tracking-widest text-white/55">振り替えると、こうなります</div>
+          <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl border border-dashed border-white/15 bg-black/30 px-3 py-2.5 text-[11.5px]">
+            <span className="text-white/45">鍵</span><span>{dl}のドア ＋ {dest?.building || "Crane Nest"} エントランス</span>
+            <span className="text-white/45">照明・エアコン</span><span>{dl}（自動準備・自動オフも）</span>
+            <span className="text-white/45">建物の案内</span><span>{bldLabel(dest)}（入口・道順）</span>
+            <span className="text-white/45">送迎の行き先</span><span>{bldLabel(dest)}</span>
+            <span className="text-white/45">画面の表示</span><span>{asBooked ? bk : dl}</span>
+          </div>
+          {noCol && <p className="mt-2 text-[11px] text-amber-300">※ 見せ方の保存には supabase/migration_room_view.sql の実行が必要です（今は部屋だけ変わります）</p>}
+          {err && <p className="mt-2 text-[11px] text-rose-300">{err}</p>}
+        </div>
+        <div className="flex gap-2 border-t border-white/10 bg-[#0c1019] px-5 py-3">
+          {isSwap(r) && (
+            <button type="button" disabled={saving} onClick={() => submit("")} className="rounded-xl border border-white/15 px-3 py-2.5 text-xs text-white/70">元の部屋に戻す</button>
+          )}
+          <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-white/15 py-2.5 text-sm text-white/80">やめる</button>
+          <button type="button" disabled={!to || saving} onClick={() => submit(to)}
+            className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-indigo-400 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}{dl}に振り替える
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
