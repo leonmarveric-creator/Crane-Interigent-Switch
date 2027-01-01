@@ -1340,7 +1340,8 @@ export function SwapDialog({ r, rooms, reservations, onClose }: { r: Reservation
   const first = isSwap(r) ? r.assigned_room_id! : (cands.find((x) => !busy(x.id))?.id ?? "");
   const [to, setTo] = useState<string>(first);
   const [asBooked, setAsBooked] = useState<boolean>(isSwap(r) ? String(r.assigned_view || "").startsWith(VIEW_BOOKED) : true);
-  const [notice, setNotice] = useState<boolean>(isSwap(r) ? !String(r.assigned_view || "").includes("quiet") : true);
+  // お知らせカードは、ふだんは出さない (必要なときだけ ON)
+  const [notice, setNotice] = useState<boolean>(isSwap(r) ? !String(r.assigned_view || "").includes("quiet") : false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const dest = byId.get(to);
