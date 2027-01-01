@@ -1540,7 +1540,7 @@ function SwapChip({ r, lang }: { r: StaffRes | null | undefined; lang: Lang }) {
   const zh = lang === "zh", f = r.swap.from || "?";
   return (
     <span className="ml-1.5 inline-block whitespace-nowrap rounded-full bg-[#ece6ff] px-2 py-0.5 align-middle text-xs font-bold text-[#5b4bd1]">
-      {zh ? `换房 ${f} → 这里` : `振替 ${f} → ここ`}{r.swap.as ? (zh ? `（挂「${f}」的牌子）` : `〔${f}として案内中〕`) : ""}
+      {zh ? `换房：原订「${f}」` : `振替：予約は${f}`}{r.swap.as ? (zh ? `（挂「${f}」的牌子）` : `（お客さんには${f}・看板も${f}）`) : ""}
     </span>
   );
 }
